@@ -11,6 +11,7 @@
 #include "features/persistence.hpp"
 #include "features/roleplay_chat.hpp"
 #include "features/session_keeper.hpp"
+#include "features/staff_commands.hpp"
 
 namespace {
 
@@ -43,11 +44,14 @@ public:
         accounts_ = std::make_unique<rp::infrastructure::AccountGateway>(*rpc_);
         characters_ = std::make_unique<rp::infrastructure::CharacterGateway>(*rpc_);
 
+        admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
+
         // Order matters on leave: persistence reads the player before others forget them.
         features_.push_back(std::make_unique<rp::features::SessionKeeper>(*tasks_, *accounts_));
         features_.push_back(std::make_unique<rp::features::Persistence>(*tasks_, *accounts_, *characters_));
         features_.push_back(std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, *accounts_, *characters_));
         features_.push_back(std::make_unique<rp::features::RoleplayChat>(*tasks_));
+        features_.push_back(std::make_unique<rp::features::StaffCommands>(*tasks_, *admin_));
 
         core_->getEventDispatcher().addEventHandler(this);
         core_->getPlayers().getPlayerConnectDispatcher().addEventHandler(this);
@@ -95,6 +99,7 @@ private:
     std::unique_ptr<rp::infrastructure::Rpc> rpc_;
     std::unique_ptr<rp::infrastructure::AccountGateway> accounts_;
     std::unique_ptr<rp::infrastructure::CharacterGateway> characters_;
+    std::unique_ptr<rp::infrastructure::AdminGateway> admin_;
     std::unique_ptr<rp::core::AsyncDispatcher> io_;
     std::unique_ptr<rp::features::PlayerTasks> tasks_;
     std::vector<std::unique_ptr<rp::features::Feature>> features_;

@@ -24,13 +24,16 @@ if(BUILD_COMPONENT)
         ${PROTO_OUT}/auth/auth.grpc.pb.cc
         ${PROTO_OUT}/character/character.pb.cc
         ${PROTO_OUT}/character/character.grpc.pb.cc
+        ${PROTO_OUT}/admin/admin.pb.cc
+        ${PROTO_OUT}/admin/admin.grpc.pb.cc
         ${PROTO_OUT}/common/types.pb.cc)
     add_custom_command(
         OUTPUT ${PROTO_SOURCES}
         COMMAND ${PROTOC} -I${PROTO_DIR} --cpp_out=${PROTO_OUT} --grpc_out=${PROTO_OUT}
                 --plugin=protoc-gen-grpc=${GRPC_CPP_PLUGIN}
-                auth/auth.proto character/character.proto common/types.proto
-        DEPENDS ${PROTO_DIR}/auth/auth.proto ${PROTO_DIR}/character/character.proto
+                auth/auth.proto character/character.proto admin/admin.proto
+                common/types.proto
+        DEPENDS ${PROTO_DIR}/admin/admin.proto ${PROTO_DIR}/auth/auth.proto ${PROTO_DIR}/character/character.proto
                 ${PROTO_DIR}/common/types.proto)
 
     add_subdirectory(sdk)

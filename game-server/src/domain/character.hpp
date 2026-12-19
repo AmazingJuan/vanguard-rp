@@ -10,7 +10,7 @@ struct Credentials {
     std::string token;
 };
 
-enum class AuthStatus { Ok, WrongPassword, AlreadyOnline, TooManyAttempts, Rejected };
+enum class AuthStatus { Ok, WrongPassword, AlreadyOnline, TooManyAttempts, Banned, Rejected };
 
 struct AuthResult {
     AuthStatus status;

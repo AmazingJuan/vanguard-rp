@@ -154,7 +154,8 @@ private:
             [this](IPlayer& p, rp::core::SessionTicket t, rp::domain::AuthResult result) {
                 using rp::domain::AuthStatus;
                 if (result.status == AuthStatus::AlreadyOnline ||
-                    result.status == AuthStatus::TooManyAttempts) {
+                    result.status == AuthStatus::TooManyAttempts ||
+                    result.status == AuthStatus::Banned) {
                     PlayerTasks::say(p, result.message + ".");
                     tasks_.kickSoon(t);
                     return;
