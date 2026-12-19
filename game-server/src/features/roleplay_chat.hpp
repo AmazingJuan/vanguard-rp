@@ -2,6 +2,7 @@
 
 #include <sdk.hpp>
 
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -19,6 +20,9 @@ class RoleplayChat final : public Feature, public PlayerTextEventHandler {
 public:
     explicit RoleplayChat(PlayerTasks& tasks)
         : tasks_(tasks) {}
+
+    /// Told when someone says or does something in character.
+    void onSpoke(std::function<void(IPlayer&)> listener) { spoke_ = std::move(listener); }
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
@@ -77,6 +81,8 @@ private:
             if (tasks_.inWorld(other->getID())) candidates.push_back(locate(*other));
         }
 
+        if (spoke_ && line.type != rp::domain::ChatType::OocLocal) spoke_(sender);
+
         const StringView name = sender.getName();
         const std::string message = rp::domain::ChatSystem::formatMessage(
             line.type, std::string(name.data(), name.size()),
@@ -90,6 +96,7 @@ private:
     }
 
     PlayerTasks& tasks_;
+    std::function<void(IPlayer&)> spoke_;
     std::unordered_map<int, rp::domain::FloodLimiter> limiters_;
 };
 

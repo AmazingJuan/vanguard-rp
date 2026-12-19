@@ -6,8 +6,10 @@
 #include <Server/Components/TextLabels/textlabels.hpp>
 #include <Server/Components/Vehicles/vehicles.hpp>
 
+#include <functional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #include "domain/text_encoding.hpp"
 #include "features/feature.hpp"
@@ -27,6 +29,14 @@ public:
              Gps& gps)
         : tasks_(tasks), jobs_(jobs), vehicles_(vehicles), pickups_(pickups), labels_(labels),
           interaction_(interaction), hud_(hud), gps_(gps) {}
+
+    static Vector3 depot() { return kDepot; }
+
+    /// Whether they have a parcel and a moped right now.
+    bool working(int playerId) const { return mopeds_.count(playerId) != 0; }
+
+    /// Told whenever a delivery starts, ends or is dropped.
+    void onChange(std::function<void(IPlayer&)> listener) { changed_ = std::move(listener); }
 
     void attach() override {
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
@@ -103,6 +113,7 @@ private:
                     if (!starting) {  // the order expired
                         park(p.getID());
                         gps_.clear(p);
+                        notify(p);
                     }
                     // A package from before reconnecting: pick it up where it was left.
                     if (order.status() == rp::common::STATUS_CODE_ALREADY_EXISTS) {
@@ -117,6 +128,7 @@ private:
                 const auto& to = order.position();
                 gps_.guideTo(p, {order.destination(), {to.x(), to.y(), to.z()}},
                              [this, t](IPlayer& arrived) { finish(arrived, t); });
+                notify(p);
             });
     }
 
@@ -137,6 +149,7 @@ private:
                 hud_.notice(p, "Entregado: +$" + std::to_string(paid.paid()));
                 PlayerTasks::say(p, "Nivel de repartidor: " + std::to_string(paid.level()) +
                                         ". Vuelve a la central por otro paquete.");
+                notify(p);
             });
     }
 
@@ -149,7 +162,12 @@ private:
                 park(p.getID());
                 gps_.clear(p);
                 PlayerTasks::say(p, "Devolviste el paquete.");
+                notify(p);
             });
+    }
+
+    void notify(IPlayer& player) {
+        if (changed_) changed_(player);
     }
 
     /// The moped is only lent for the length of a delivery.
@@ -184,6 +202,7 @@ private:
     Gps& gps_;
     std::unordered_map<int, int> mopeds_;  // player -> vehicle, while working
     bool signed_ = false;
+    std::function<void(IPlayer&)> changed_;
 };
 
 }  // namespace rp::features
