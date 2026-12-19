@@ -9,7 +9,6 @@ services:
       POSTGRES_DB: rp_db
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ../backend/migrations:/docker-entrypoint-initdb.d:ro,z
     healthcheck:
       # -h obliga a TCP: durante la inicialización solo responde el socket local.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rp_user -d rp_db"]

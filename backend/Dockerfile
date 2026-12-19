@@ -10,6 +10,7 @@ FROM docker.io/library/node:24-bookworm-slim
 WORKDIR /app/backend
 COPY --from=build /app/backend/node_modules ./node_modules
 COPY --from=build /app/backend/dist ./dist
+COPY backend/migrations ./migrations
 COPY proto /app/proto
 USER node
 CMD ["node", "dist/main"]

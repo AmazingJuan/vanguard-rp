@@ -21,8 +21,9 @@ docker compose up -d --build
 El servidor queda en `localhost:7777` (UDP) y no se anuncia en la lista pública.
 En los logs (`docker compose logs game`) debe aparecer `[rp] pong from NestJS backend`.
 
-Las tablas de `backend/migrations/001_init.sql` se crean al iniciar Postgres por primera vez.
-Si ya tenías el volumen de una versión anterior, sus credenciales no cambian al editar `.env`.
+El backend aplica al arrancar los archivos pendientes de `backend/migrations/` (en orden de nombre).
+Para cambiar el esquema se añade un archivo nuevo; los ya aplicados no se editan.
+Si ya tenías el volumen de Postgres, sus credenciales no cambian al editar `.env`.
 
 ## Usuario de prueba
 

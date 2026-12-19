@@ -1,8 +1,9 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
+import { migrate } from './migrator';
 
 @Injectable()
-export class DatabaseService implements OnModuleDestroy {
+export class DatabaseService implements OnModuleInit, OnModuleDestroy {
   private readonly pool: Pool;
 
   constructor() {
@@ -12,6 +13,15 @@ export class DatabaseService implements OnModuleDestroy {
         'postgresql://rp_user:rp_password@localhost:5432/rp_db',
       max: 20,
     });
+  }
+
+  async onModuleInit() {
+    const client = await this.pool.connect();
+    try {
+      await migrate(client);
+    } finally {
+      client.release();
+    }
   }
 
   query<T extends QueryResultRow = QueryResultRow>(
