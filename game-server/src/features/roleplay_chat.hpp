@@ -44,26 +44,14 @@ public:
 
     bool onPlayerCommandText(IPlayer& player, StringView message) override {
         const std::string_view input{message.data(), message.size()};
-        if (input == "/ayuda") {
-            help(player);
-            return true;
-        }
         const auto line = rp::domain::parseChatCommand(input);
         if (!line) return false;
-        if (line->text.empty()) PlayerTasks::fail(player, "Falta el texto. Escribe /ayuda.");
+        if (line->text.empty()) PlayerTasks::fail(player, "Falta el texto. Mira /ayuda.");
         else send(player, *line);
         return true;
     }
 
 private:
-    static void help(IPlayer& player) {
-        namespace theme = rp::domain::theme;
-        PlayerTasks::say(player, "VANGUARD RP - cómo moverte por la ciudad", theme::kGold);
-        PlayerTasks::say(player, "Teclas: Y interactuar, N mochila, F cruzar puertas");
-        PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g (gritar) /s (susurrar)", theme::kMuted);
-        PlayerTasks::say(player, "Útil: /gps, /dinero, /pagar id cantidad, /pescar", theme::kMuted);
-    }
-
     static rp::domain::ProximityRecipient locate(IPlayer& p) {
         const Vector3 at = p.getPosition();
         return {p.getID(), {at.x, at.y, at.z}, p.getVirtualWorld(), static_cast<int>(p.getInterior())};

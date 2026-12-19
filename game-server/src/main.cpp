@@ -14,6 +14,7 @@
 #include "features/fishing.hpp"
 #include "features/gps.hpp"
 #include "features/guide.hpp"
+#include "features/help.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
 #include "features/inventory.hpp"
@@ -125,8 +126,10 @@ public:
                                                                         labels_, *dialogs, *interaction, *hud, *gps));
         features_.push_back(std::move(cars));
         features_.push_back(std::make_unique<rp::features::Teleport>(*tasks_, *admin_, *dialogs, *gps));
+        auto help = std::make_unique<rp::features::Help>(*tasks_, *doors, *gps, *interaction);
         features_.push_back(std::move(doors));
         features_.push_back(std::move(inventory));
+        features_.push_back(std::move(help));  // last in the Y menu
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
         features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
         features_.push_back(std::move(gps));  // after the others: it closes the Y menu
