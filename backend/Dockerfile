@@ -12,5 +12,6 @@ COPY --from=build /app/backend/node_modules ./node_modules
 COPY --from=build /app/backend/dist ./dist
 COPY backend/migrations ./migrations
 COPY proto /app/proto
+COPY maps /app/maps
 USER node
 CMD ["node", "dist/main"]

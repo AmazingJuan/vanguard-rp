@@ -26,6 +26,9 @@ services:
       GRPC_BIND_ADDRESS: 0.0.0.0:50051
       SEED_TEST_USER: ${SEED_TEST_USER:-false}
       GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:?define GRPC_SHARED_SECRET en infra/.env}
+    volumes:
+      # El mapeo se edita sin reconstruir: cambiar un .map y escribir /mapas en el juego.
+      - ../maps:/app/maps:ro,z
     depends_on:
       postgres: { condition: service_healthy }
 
