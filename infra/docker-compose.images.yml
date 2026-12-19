@@ -1,0 +1,6 @@
+# Uses prebuilt images (e.g. from GHCR) instead of building on the server.
+services:
+  backend:
+    image: ${BACKEND_IMAGE:?define BACKEND_IMAGE}
+  game:
+    image: ${GAME_IMAGE:?define GAME_IMAGE}

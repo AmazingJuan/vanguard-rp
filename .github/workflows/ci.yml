@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   backend:
@@ -48,3 +49,83 @@ jobs:
           submodules: recursive
       # Compiles the 32-bit component and runs the C++ tests.
       - run: docker build -f game-server/docker/Dockerfile .
+
+  deploy:
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    needs: [backend, game]
+    # Uses ubuntu-24.04 so the 32-bit game-server image builds cleanly.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push images
+        id: images
+        run: |
+          REPO_LC=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
+          BACKEND_IMAGE="ghcr.io/${REPO_LC}/backend:${GITHUB_SHA}"
+          GAME_IMAGE="ghcr.io/${REPO_LC}/game:${GITHUB_SHA}"
+          SOURCE_LABEL="org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
+
+          docker build -f backend/Dockerfile \
+            --label "${SOURCE_LABEL}" \
+            -t "${BACKEND_IMAGE}" \
+            -t "ghcr.io/${REPO_LC}/backend:latest" .
+          docker push "${BACKEND_IMAGE}"
+          docker push "ghcr.io/${REPO_LC}/backend:latest"
+
+          docker build -f game-server/docker/Dockerfile \
+            --label "${SOURCE_LABEL}" \
+            -t "${GAME_IMAGE}" \
+            -t "ghcr.io/${REPO_LC}/game:latest" .
+          docker push "${GAME_IMAGE}"
+          docker push "ghcr.io/${REPO_LC}/game:latest"
+
+          echo "backend_image=${BACKEND_IMAGE}" >> "$GITHUB_OUTPUT"
+          echo "game_image=${GAME_IMAGE}" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to Oracle Cloud VM
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
+          OCI_SSH_KNOWN_HOSTS: ${{ secrets.OCI_SSH_KNOWN_HOSTS }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BACKEND_IMAGE: ${{ steps.images.outputs.backend_image }}
+          GAME_IMAGE: ${{ steps.images.outputs.game_image }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$OCI_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          if [ -n "$OCI_SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$OCI_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -H "$OCI_HOST" >> ~/.ssh/known_hosts
+          fi
+
+          SSH_CMD="ssh -i ~/.ssh/id_deploy -o BatchMode=yes ${OCI_USER}@${OCI_HOST}"
+
+          # Authenticate Docker on the VM via stdin so the token never appears in argv or logs.
+          printf '%s\n' "$GHCR_TOKEN" | $SSH_CMD "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
+
+          $SSH_CMD "BACKEND_IMAGE='${BACKEND_IMAGE}' GAME_IMAGE='${GAME_IMAGE}' bash -s" <<'EOF'
+          set -euo pipefail
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+
+          cd ~/vanguard-rp
+          git fetch origin main
+          git reset --hard origin/main
+
+          BACKEND_IMAGE="$BACKEND_IMAGE" GAME_IMAGE="$GAME_IMAGE" ./infra/deploy.sh
+          EOF
