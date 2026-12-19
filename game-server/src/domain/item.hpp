@@ -13,6 +13,7 @@ struct Item {
     int quantity;
     bool usable;
     long long price;  // shops only
+    int model = 0;
 };
 
 struct GroundItem {

@@ -93,7 +93,8 @@ public:
         auto doors = std::make_unique<rp::features::Doors>(*tasks_, *world_, pickups_, labels_, *dialogs,
                                                            *interaction, *hud, *gps);
         auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, pickups_, labels_,
-                                                                   *dialogs, *interaction, *hud, *doors);
+                                                                   *dialogs, *panels, *interaction, *hud,
+                                                                   *doors);
         features_.push_back(std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, pickups_, labels_,
                                                                      *interaction, *hud, *gps));
         features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps));

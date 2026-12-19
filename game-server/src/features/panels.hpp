@@ -97,6 +97,8 @@ public:
         draws->beginSelection(draw::rgba(rp::domain::theme::kGold));
     }
 
+    bool isOpen(IPlayer& player) const { return open_.count(player.getID()) > 0; }
+
     void close(IPlayer& player) {
         if (!erase(player)) return;
         closedAt_[player.getID()] = Time::now();
