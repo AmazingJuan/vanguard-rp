@@ -62,4 +62,14 @@ export class ModerationController {
   arrived(data: ModerationRequest) {
     return this.moderation.arrived(data);
   }
+
+  @GrpcMethod('ModerationService', 'Bug')
+  bug(data: ModerationRequest) {
+    return this.moderation.bug(data);
+  }
+
+  @GrpcMethod('ModerationService', 'Bugs')
+  bugs(data: ModerationRequest) {
+    return this.moderation.bugs(data);
+  }
 }

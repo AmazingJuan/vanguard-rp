@@ -23,6 +23,7 @@ interface Account {
 @Injectable()
 export class ModerationService {
   private readonly reports = new RateLimiter(3, 5 * 60 * 1000);
+  private readonly bugReports = new RateLimiter(5, 10 * 60 * 1000);
 
   constructor(
     private readonly db: DatabaseService,
@@ -213,6 +214,29 @@ export class ModerationService {
         staffAccountIds: await this.onlineStaff(),
         notice: `[Vigilancia] entró ${res.rows[0].username}: ${res.rows[0].reason}`,
       };
+    });
+  }
+
+  bug(req: ModerationRequest) {
+    return this.answer(async () => {
+      const me = await this.callers.require(req);
+      const text = this.reasonOf(req);
+      if (!this.bugReports.attempt(me.accountId)) {
+        throw new Rejected(Status.TOO_MANY_ATTEMPTS, 'Espera unos minutos antes de enviar otro');
+      }
+      await this.db.query('INSERT INTO bug_reports (character_id, text) VALUES ($1, $2)', [me.id, text]);
+      return { lines: ['Gracias: el fallo quedó anotado.'] };
+    });
+  }
+
+  bugs(req: ModerationRequest) {
+    return this.answer(async () => {
+      await this.staff(req, MODERATOR);
+      const res = await this.db.query<{ id: number; name: string | null; text: string }>(
+        `SELECT b.id, c.name, b.text FROM bug_reports b LEFT JOIN characters c ON c.id = b.character_id
+         ORDER BY b.id DESC LIMIT 10`,
+      );
+      return { lines: res.rows.map((r) => `#${r.id} ${r.name ?? '?'}: ${r.text}`) };
     });
   }
 

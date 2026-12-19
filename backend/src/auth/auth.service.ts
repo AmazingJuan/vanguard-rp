@@ -111,6 +111,7 @@ export class AuthService {
     if (!(await this.sessions.acquire(accountId, serverId, sessionToken))) {
       return failure(Status.ALREADY_ONLINE, 'Esa cuenta ya está conectada');
     }
+    await this.db.query('INSERT INTO logins (account_id) VALUES ($1)', [accountId]);
     return { status: Status.OK, message: '', accountId, sessionToken };
   }
 

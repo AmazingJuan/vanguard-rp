@@ -19,6 +19,9 @@ service ModerationService {
   rpc SetStaffLevel (ModerationRequest) returns (ModerationResponse);
   // Someone entered the world: tells the staff when they are being watched.
   rpc Arrived (ModerationRequest) returns (ModerationResponse);
+  // Something broken, told by whoever ran into it; `reason` is the description.
+  rpc Bug (ModerationRequest) returns (ModerationResponse);
+  rpc Bugs (ModerationRequest) returns (ModerationResponse);
 }
 
 message ModerationRequest {
