@@ -13,7 +13,8 @@ PLAYERS=50 MINUTES=1440 ./infra/load-test.sh    # 24 horas
 llamadas, ningún fallo, p95 de 12 ms o menos. Memoria al final: backend 64 MiB, base 36 MiB.
 
 ## Lo que no mide
-- **El juego con clientes conectados.** No hay clientes simulados de SA-MP. Los ciclos del juego
+- **El juego con clientes conectados.** No hay clientes simulados de SA-MP (open.mp trae un componente de NPCs que no se ha probado
+  para esto). Los ciclos del juego
   se miden solos (alerta si uno pasa de 200 ms): hay que mirarlo durante la beta.
 - **24 horas seguidas.** Falta hacer esa pasada; la memoria del juego, además, con
   `docker stats` durante una sesión real.

@@ -27,7 +27,7 @@ services:
   game:
     <<: *logging
     volumes:
-      - ./prod/config.json:/opt/Server/config.json:ro,z
+      - ./prod/config.local.json:/opt/Server/config.json:ro,z
 
   backup:
     <<: *logging

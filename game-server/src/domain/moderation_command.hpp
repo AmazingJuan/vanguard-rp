@@ -6,7 +6,7 @@
 
 namespace rp::domain {
 
-enum class ModerationAction { Report, Reports, Watch, Unwatch, Watchlist, History, Ban, Unban, Rank };
+enum class ModerationAction { Report, Reports, Watch, Unwatch, Watchlist, History, Ban, Unban, Rank, Bug, Bugs, Rules };
 
 struct ModerationCommand {
     ModerationAction action;
@@ -18,7 +18,7 @@ struct ModerationCommand {
 
 /// "/reportar id motivo", "/reportes", "/vigilar nombre motivo", "/novigilar nombre",
 /// "/vigilados", "/historial nombre", "/bannick nombre horas motivo", "/desban nombre",
-/// "/rango nombre nivel". Only syntax: who may do what is decided by the backend.
+/// "/rango nombre nivel", "/bug texto", "/bugs", "/reglas". Only syntax: who may do what is decided by the backend.
 inline std::optional<ModerationCommand> parseModerationCommand(std::string_view input) {
     auto next = [&input] {
         while (!input.empty() && input.front() == ' ') input.remove_prefix(1);
@@ -47,6 +47,13 @@ inline std::optional<ModerationCommand> parseModerationCommand(std::string_view 
         c.complete = c.number >= 0 && !c.reason.empty();
     } else if (word == "/reportes" || word == "/vigilados") {
         c.action = word == "/reportes" ? A::Reports : A::Watchlist;
+        c.complete = true;
+    } else if (word == "/bug") {
+        c.action = A::Bug;
+        c.reason = rest();
+        c.complete = !c.reason.empty();
+    } else if (word == "/bugs" || word == "/reglas") {
+        c.action = word == "/bugs" ? A::Bugs : A::Rules;
         c.complete = true;
     } else if (word == "/vigilar") {
         c.action = A::Watch;

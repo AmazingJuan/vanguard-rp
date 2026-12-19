@@ -2,6 +2,7 @@
     "announce": false,
     "name": "Vanguard RP | Beta cerrada",
     "max_players": 50,
+    "password": "",
     "rcon": {
         "enable": false
     },

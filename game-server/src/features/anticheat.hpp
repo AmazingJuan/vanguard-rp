@@ -14,7 +14,7 @@
 
 namespace rp::features {
 
-/// Puts back what a client changes on its own and tells the staff. Three times in a
+/// Puts back what a client changes on its own and tells the staff. Three strikes in a
 /// minute is a kick.
 class Anticheat final : public Feature, public PlayerUpdateEventHandler, public PlayerTextEventHandler {
 public:
@@ -49,7 +49,12 @@ public:
         if (const auto real = watch.claims({player.getHealth(), player.getArmour()}, now)) {
             player.setHealth(real->health);
             player.setArmour(real->armour);
-            caught(player, "vida", "vida o chaleco sin motivo", now);
+            // Not a strike: the game's own vending machines heal on the client's side.
+            Seen& seen = seen_[player.getID()];
+            if (now - seen.lastHeal > std::chrono::seconds(30)) {
+                seen.lastHeal = now;
+                caught(player, "vida", "vida o chaleco sin motivo", now, false);
+            }
         }
         // Nothing on this server hands out weapons or jetpacks yet.
         if (const auto weapon = player.getArmedWeapon()) {
@@ -79,16 +84,18 @@ private:
         rp::domain::Window strikes{std::chrono::seconds(60)};
         rp::domain::Window commands{std::chrono::seconds(5)};
         TimePoint lastReport{};
+        TimePoint lastHeal{};
     };
 
     /// One strike a second at most: a single glitch is seen in many updates.
-    void caught(IPlayer& player, const std::string& kind, const std::string& detail, TimePoint now) {
+    void caught(IPlayer& player, const std::string& kind, const std::string& detail, TimePoint now,
+                bool counts = true) {
         const auto ticket = tasks_.inWorld(player.getID());
         if (!ticket) return;
         Seen& seen = seen_[player.getID()];
         if (now - seen.lastReport < std::chrono::seconds(1)) return;
         seen.lastReport = now;
-        const bool out = seen.strikes.add(now) >= kStrikes;
+        const bool out = counts && seen.strikes.add(now) >= kStrikes;
 
         const auto* session = tasks_.sessions.find(*ticket);
         const StringView nick = player.getName();
