@@ -16,6 +16,7 @@ enum Action {
   ACTION_BAN = 2;
   ACTION_GOTO = 3;
   ACTION_BRING = 4;
+  ACTION_SUICIDE = 5;  // on oneself, to test death and respawn
 }
 
 message AuthorizeRequest {

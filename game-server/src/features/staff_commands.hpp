@@ -31,7 +31,9 @@ public:
 
         const auto actor = inWorld(player.getID());
         if (!actor) return true;
-        const auto target = command->targetId < 0 ? std::nullopt : inWorld(command->targetId);
+        const bool onSelf = command->action == rp::domain::StaffAction::Suicide;
+        const auto target = onSelf ? actor
+            : command->targetId < 0 ? std::nullopt : inWorld(command->targetId);
         if (!target) {
             PlayerTasks::say(player, "Uso: /kick id motivo, /ban id horas motivo, /ir id, /traer id");
             return true;
@@ -82,6 +84,7 @@ private:
         switch (action) {
             case StaffAction::Goto: moveNextTo(staff, *other); break;
             case StaffAction::Bring: moveNextTo(*other, staff); break;
+            case StaffAction::Suicide: staff.setHealth(0.0f); break;
             case StaffAction::Kick:
             case StaffAction::Ban:
                 PlayerTasks::say(*other, action == StaffAction::Ban

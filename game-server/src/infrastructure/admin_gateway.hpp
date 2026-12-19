@@ -43,6 +43,7 @@ private:
             case rp::domain::StaffAction::Ban: return rp::admin::ACTION_BAN;
             case rp::domain::StaffAction::Goto: return rp::admin::ACTION_GOTO;
             case rp::domain::StaffAction::Bring: return rp::admin::ACTION_BRING;
+            case rp::domain::StaffAction::Suicide: return rp::admin::ACTION_SUICIDE;
         }
         return rp::admin::ACTION_UNSPECIFIED;
     }

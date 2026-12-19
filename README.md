@@ -51,6 +51,7 @@ La posición se guarda al salir y cada 30 segundos.
 | `/ayuda` | Lista de comandos |
 | `/kick id motivo`, `/ban id horas motivo` | Staff: expulsar, suspender |
 | `/ir id`, `/traer id` | Staff: ir a alguien, traerlo |
+| `/matarme` | Staff: morir, para probar la reaparición |
 
 ## Tests
 
