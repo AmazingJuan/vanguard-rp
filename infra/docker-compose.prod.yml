@@ -14,7 +14,9 @@ services:
     <<: *logging
     environment:
       RP_ENV: production
-      SEED_TEST_USER: "false"
+      # Closed beta: Prueba (staff) and Prueba2, with TEST_USER_PASSWORD of .env. "false" shuts them.
+      SEED_TEST_USER: "true"
+      TEST_USER_PASSWORD: ${TEST_USER_PASSWORD:-}
       # Closed beta: everything together at the airport. "false" here and in game: the real city.
       AIRPORT_TEST: "true"
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}

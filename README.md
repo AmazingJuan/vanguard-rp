@@ -50,8 +50,8 @@ tiendas e interiores, concesionario, gasolinera, taller y depósito. Los cinco v
 a la acera norte y al patio de la terminal. Unos carteles dicen qué probar. Con `false` cada cosa vuelve a su
 sitio. Tras cambiarlo: `docker compose up -d` en `infra/`. Las pagas por distancia salen bajas porque todo queda cerca.
 
-En producción también está activado mientras dure la beta: ver `docs/produccion.md`. `SEED_TEST_USER`, en cambio,
-nunca: la contraseña de esos usuarios es pública.
+En producción también está activado mientras dure la beta: ver `docs/produccion.md`. Los usuarios de prueba,
+también.
 
 ## En el juego
 

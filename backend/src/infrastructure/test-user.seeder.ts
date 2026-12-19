@@ -7,10 +7,13 @@ import { goalState } from '../goals/goals';
 import { INTERIORS } from '../world/interiors';
 import { DatabaseService } from './database.service';
 
+/// TEST_USER_PASSWORD changes it where strangers can connect.
+const TEST_PASSWORD = process.env.TEST_USER_PASSWORD || 'prueba123';
+
 /// The first one is staff, the second a regular player to try things on.
 export const TEST_USERS = [
-  { username: 'Prueba', password: 'prueba123', character: 'Carlos_Prueba', staffLevel: 3 },
-  { username: 'Prueba2', password: 'prueba123', character: 'Ana_Prueba', staffLevel: 0 },
+  { username: 'Prueba', password: TEST_PASSWORD, character: 'Carlos_Prueba', staffLevel: 3 },
+  { username: 'Prueba2', password: TEST_PASSWORD, character: 'Ana_Prueba', staffLevel: 0 },
 ];
 
 /// In front of the airport, one door to every interior there is.
@@ -32,7 +35,7 @@ export const TEST_DOORS: { name: string; x: number; interior: string; price: num
 ];
 export const TEST_DOOR_SPOTS = TEST_DOORS.map((d) => ({ name: d.name, x: d.x, y: DOOR_Y, z: DOOR_Z }));
 
-/// Development only (SEED_TEST_USER=true): keeps a known account to try the server.
+/// SEED_TEST_USER=true (also in production while the beta lasts): keeps two known accounts to try the server.
 @Injectable()
 export class TestUserSeeder implements OnApplicationBootstrap {
   private readonly logger = new Logger(TestUserSeeder.name);
@@ -40,15 +43,14 @@ export class TestUserSeeder implements OnApplicationBootstrap {
   constructor(private readonly db: DatabaseService) {}
 
   async onApplicationBootstrap() {
-    // Their password is public, so in production they are shut, even if a copied
-    // development database brought them along.
     if (process.env.RP_ENV === 'production') {
-      await this.disableTestUsers();
+      // Their password is known: without the variable they are shut, even if a copied database brought them along.
+      if (process.env.SEED_TEST_USER !== 'true') await this.disableTestUsers();
       // The airport test needs its doors; they give nobody an account.
       if (AIRPORT_TEST) await this.doors();
-      return;
     }
     if (process.env.SEED_TEST_USER !== 'true') return;
+    if (await this.namesTaken()) return;
 
     for (const user of TEST_USERS) {
       const hash = await argon2.hash(user.password, { type: argon2.argon2id });
@@ -177,6 +179,24 @@ export class TestUserSeeder implements OnApplicationBootstrap {
       kind,
       Math.max(1, Math.ceil(state.goal.minimum / 2 / weight)),
     ]);
+  }
+
+  /// Someone real may have registered with one of these names: their account is never touched.
+  private async namesTaken(): Promise<boolean> {
+    for (const user of TEST_USERS) {
+      const taken = await this.db.query(
+        `SELECT 1 FROM accounts a WHERE lower(a.username) = lower($1)
+           AND NOT EXISTS (SELECT 1 FROM characters c WHERE c.account_id = a.id AND c.name = $2)
+         UNION ALL
+         SELECT 1 FROM characters c JOIN accounts a ON a.id = c.account_id
+         WHERE lower(c.name) = lower($2) AND a.username <> $1`,
+        [user.username, user.character],
+      );
+      if (!taken.rowCount) continue;
+      this.logger.warn(`Test users not created: ${user.username} or ${user.character} belongs to someone else`);
+      return true;
+    }
+    return false;
   }
 
   private async disableTestUsers() {
