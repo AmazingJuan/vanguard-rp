@@ -27,6 +27,19 @@ public:
         return response;
     }
 
+    rp::economy::DeathResponse chargeDeath(const rp::domain::Credentials& who,
+                                           const std::string& characterId, const std::string& key) {
+        rp::economy::DeathRequest request;
+        request.set_account_id(who.accountId);
+        request.set_session_token(who.token);
+        request.set_character_id(characterId);
+        request.set_idempotency_key(key);
+        rp::economy::DeathResponse response;
+        rpc_.call(*stub_, &rp::economy::EconomyService::Stub::ChargeDeath, request, response);
+        Rpc::requireOk(response.status());
+        return response;
+    }
+
     /// Pay or Grant. A refusal is a normal answer, with the reason in `message`.
     rp::economy::TransferResponse transfer(rp::domain::MoneyAction action,
                                            const rp::domain::Credentials& who,
