@@ -1,0 +1,20 @@
+{
+    "announce": false,
+    "name": "Vanguard RP | Beta cerrada",
+    "max_players": 50,
+    "rcon": {
+        "enable": false
+    },
+    "pawn": {
+        "main_scripts": [],
+        "side_scripts": [],
+        "legacy_plugins": []
+    },
+    "network": {
+        "port": 7777
+    },
+    "game": {
+        "use_entry_exit_markers": false,
+        "use_manual_engine_and_lights": true
+    }
+}
