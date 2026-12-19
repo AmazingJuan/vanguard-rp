@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "domain/door.hpp"
 #include "domain/hud_text.hpp"
 #include "domain/money_command.hpp"
 #include "domain/zones.hpp"
@@ -23,4 +24,23 @@ TEST(MoneyCommandTest, ReadsAmountsTypedInABox) {
     for (const char* bad : {"", "0", "-5", "10a", "1.5", "99999999999999999999"}) {
         EXPECT_FALSE(rp::domain::parseAmount(bad)) << bad;
     }
+}
+
+TEST(DoorTest, FindsEitherSideOfADoorInItsOwnWorld) {
+    const std::vector<rp::domain::Door> doors{
+        {1, "Bar", {10, 10, 3, 0, 0, 0}, {500, -60, 998, 0, 11, 1001}, 0, false},
+        {2, "Otro bar", {50, 10, 3, 0, 0, 0}, {500, -60, 998, 0, 11, 1002}, 0, false},
+    };
+    EXPECT_EQ(rp::domain::doorAt(doors, {10.5f, 10, 3, 0, 0, 0}).door->id, 1);
+    const auto inside = rp::domain::doorAt(doors, {500, -60, 998, 0, 11, 1002});
+    EXPECT_EQ(inside.door->id, 2);
+    EXPECT_TRUE(inside.inside);
+    EXPECT_EQ(rp::domain::doorAt(doors, {10, 10, 3, 0, 0, 5}).door, nullptr);
+    EXPECT_EQ(rp::domain::doorAt(doors, {30, 10, 3, 0, 0, 0}).door, nullptr);
+}
+
+TEST(DoorTest, SignsAndOptionsShowThePrice) {
+    const rp::domain::Door door{1, "Bar", {}, {}, 400, false};
+    EXPECT_NE(rp::domain::doorSign(door).find("En venta: $400"), std::string::npos);
+    EXPECT_EQ(rp::domain::doorActionLabel({rp::domain::DoorAction::Buy, 400}), "Comprar por $400");
 }

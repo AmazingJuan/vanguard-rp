@@ -3,12 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { randomUUID } = require('node:crypto');
 const { Client } = require('pg');
-const { auth, characters, economy, call, newAccount, newCharacter } = require('./support');
+const { auth, characters, economy, call, player } = require('./support');
 
-async function player() {
-  const { session } = await newAccount();
-  return { ...session, characterId: await newCharacter(session) };
-}
 const balance = async (p) => Number((await call(economy, 'GetBalance', p)).cash);
 const pay = (from, to, amount, idempotencyKey = randomUUID()) =>
   call(economy, 'Pay', { ...from, targetCharacterId: to.characterId, amount, idempotencyKey });

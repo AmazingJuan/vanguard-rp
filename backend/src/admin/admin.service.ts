@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CallerService } from '../auth/caller.service';
 import { SessionService } from '../auth/session.service';
 import { Status } from '../common/status';
 import { DatabaseService } from '../infrastructure/database.service';
@@ -14,21 +15,20 @@ export interface AuthorizeRequest {
   banHours: number;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 @Injectable()
 export class AdminService {
   constructor(
     private readonly db: DatabaseService,
     private readonly sessions: SessionService,
+    private readonly callers: CallerService,
   ) {}
 
   async authorize(req: AuthorizeRequest) {
     if (!(await this.sessions.holds(req.accountId, req.sessionToken))) {
       return { status: Status.SESSION_INVALID, message: 'Sesión no válida' };
     }
-    const actor = await this.character(req.characterId);
-    const target = await this.character(req.targetCharacterId);
+    const actor = await this.callers.find(req.characterId);
+    const target = await this.callers.find(req.targetCharacterId);
     if (!actor || actor.accountId !== req.accountId || !target) {
       return { status: Status.NOT_FOUND, message: 'Personaje no encontrado' };
     }
@@ -64,18 +64,6 @@ export class AdminService {
       );
     });
     return { status: Status.OK, message: '' };
-  }
-
-  private async character(id: string) {
-    if (!UUID.test(id)) return null;
-    const res = await this.db.query<{ account_id: string; staff_level: number }>(
-      `SELECT c.account_id, a.staff_level
-       FROM characters c JOIN accounts a ON a.id = c.account_id
-       WHERE c.id = $1`,
-      [id],
-    );
-    const row = res.rows[0];
-    return row ? { accountId: row.account_id, staffLevel: row.staff_level } : null;
   }
 }
 

@@ -8,6 +8,7 @@
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
 #include "features/dialogs.hpp"
+#include "features/doors.hpp"
 #include "features/entry_flow.hpp"
 #include "features/gps.hpp"
 #include "features/hud.hpp"
@@ -43,6 +44,8 @@ public:
         dialogs_ = components->queryComponent<IDialogsComponent>();
         classes_ = components->queryComponent<IClassesComponent>();
         checkpoints_ = components->queryComponent<ICheckpointsComponent>();
+        pickups_ = components->queryComponent<IPickupsComponent>();
+        labels_ = components->queryComponent<ITextLabelsComponent>();
         io_ = std::make_unique<rp::core::AsyncDispatcher>(4);
         io_->onError([this](const char* what) { core_->printLn("[rp] %s", what); });
         tasks_ = std::make_unique<rp::features::PlayerTasks>(*core_, sessions_, *io_);
@@ -52,6 +55,8 @@ public:
             env("SERVER_ID", "omp-1"));
         accounts_ = std::make_unique<rp::infrastructure::AccountGateway>(*rpc_);
         characters_ = std::make_unique<rp::infrastructure::CharacterGateway>(*rpc_);
+
+        world_ = std::make_unique<rp::infrastructure::WorldGateway>(*rpc_);
 
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
@@ -72,6 +77,8 @@ public:
         auto hud = std::make_unique<rp::features::Hud>(*tasks_);
         auto gps = std::make_unique<rp::features::Gps>(*tasks_, checkpoints_, *dialogs, *hud, *interaction);
         rp::features::addLandmarks(*gps);
+        features_.push_back(std::make_unique<rp::features::Doors>(*tasks_, *world_, pickups_, labels_, *dialogs,
+                                                                  *interaction, *hud, *gps));
         features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
         features_.push_back(std::move(gps));  // after the others: it closes the Y menu
         features_.push_back(std::move(hud));
@@ -88,6 +95,8 @@ public:
         if (component == dialogs_) dialogs_ = nullptr;
         if (component == classes_) classes_ = nullptr;
         if (component == checkpoints_) checkpoints_ = nullptr;
+        if (component == pickups_) pickups_ = nullptr;
+        if (component == labels_) labels_ = nullptr;
     }
 
     void onTick(Microseconds, TimePoint now) override {
@@ -124,12 +133,15 @@ private:
     IDialogsComponent* dialogs_ = nullptr;
     IClassesComponent* classes_ = nullptr;
     ICheckpointsComponent* checkpoints_ = nullptr;
+    IPickupsComponent* pickups_ = nullptr;
+    ITextLabelsComponent* labels_ = nullptr;
     rp::core::SessionRegistry sessions_;
     std::unique_ptr<rp::infrastructure::Rpc> rpc_;
     std::unique_ptr<rp::infrastructure::AccountGateway> accounts_;
     std::unique_ptr<rp::infrastructure::CharacterGateway> characters_;
     std::unique_ptr<rp::infrastructure::AdminGateway> admin_;
     std::unique_ptr<rp::infrastructure::EconomyGateway> economy_;
+    std::unique_ptr<rp::infrastructure::WorldGateway> world_;
     std::unique_ptr<rp::core::AsyncDispatcher> io_;
     std::unique_ptr<rp::features::PlayerTasks> tasks_;
     std::vector<std::unique_ptr<rp::features::Feature>> features_;

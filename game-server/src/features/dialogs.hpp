@@ -52,6 +52,11 @@ public:
         show(player, DialogStyle_INPUT, title, body, "Aceptar", "Cancelar", std::move(onAccept));
     }
 
+    /// A yes or no question; `onYes` runs only on yes.
+    void confirm(IPlayer& player, const std::string& title, const std::string& body, Handler onYes) {
+        show(player, DialogStyle_MSGBOX, title, body, "Sí", "No", std::move(onYes));
+    }
+
     void message(IPlayer& player, const std::string& title, const std::string& body) {
         show(player, DialogStyle_MSGBOX, title, body, "Cerrar", "", {});
     }

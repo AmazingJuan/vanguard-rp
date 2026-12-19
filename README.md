@@ -35,6 +35,9 @@ Con `SEED_TEST_USER=true` en `infra/.env` existe siempre:
 | `Prueba` (staff) | `prueba123` | `Carlos_Prueba` |
 | `Prueba2` | `prueba123` | `Ana_Prueba` |
 
+Junto al punto de aparición quedan dos puertas de ejemplo: **Bar del Aeropuerto** y **Casa de
+prueba** (en venta por $1500).
+
 No activarlo en producción: la contraseña es pública.
 
 ## En el juego
@@ -45,6 +48,12 @@ La posición se guarda al salir y cada 30 segundos.
 Con la tecla **Y** (a pie) se abre lo que se puede hacer donde estás: saludar, identificarte o dar
 dinero a quien tengas al lado, ver tu dinero y usar el GPS. Los comandos quedan como atajo.
 
+### Puertas y propiedades
+
+El staff (rango 2) crea una puerta desde la calle con `/puerta`: nombre e interior. Se cruza con
+**F**; con **Y** se compra, se cierra con llave, se dan copias, se vende (devuelve la mitad) o, si
+eres staff, se le pone precio o se borra. Desde dentro siempre se puede salir.
+
 | Comando | Qué hace |
 |---|---|
 | texto normal | Hablar (20 m) |
@@ -53,6 +62,7 @@ dinero a quien tengas al lado, ver tu dinero y usar el GPS. Los comandos quedan 
 | `/b` | Fuera de rol, local |
 | `/ayuda` | Lista de comandos |
 | `/gps` | Marcar un sitio en el radar |
+| `/puerta` | Staff: crear una puerta donde estás |
 | `/dinero` | Efectivo y banco |
 | `/pagar id cantidad` | Entregar efectivo a alguien a tu lado |
 | `/dardinero id cantidad` | Staff: crear dinero (ver `docs/economia.md`) |

@@ -1,18 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PoolClient } from 'pg';
-import { SessionService } from '../auth/session.service';
+import { Caller, CallerService } from '../auth/caller.service';
+import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { DatabaseService } from '../infrastructure/database.service';
 
 export const MAX_TRANSFER = 1_000_000;
 const GRANT_LEVEL = 3;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export interface Caller {
-  accountId: string;
-  sessionToken: string;
-  characterId: string;
-}
+export type { Caller };
 
 export interface Transfer extends Caller {
   targetCharacterId: string;
@@ -20,24 +16,18 @@ export interface Transfer extends Caller {
   idempotencyKey: string;
 }
 
-class Rejected extends Error {
-  constructor(readonly status: Status, message: string) {
-    super(message);
-  }
-}
-
 @Injectable()
 export class EconomyService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly sessions: SessionService,
+    private readonly callers: CallerService,
   ) {}
 
   async balance(caller: Caller) {
     try {
-      await this.owner(caller);
+      await this.callers.require(caller);
     } catch (err) {
-      return this.failure(err);
+      return refusal(err);
     }
     const res = await this.db.query<{ cash: string; bank_balance: string }>(
       'SELECT cash, bank_balance FROM characters WHERE id = $1',
@@ -56,13 +46,13 @@ export class EconomyService {
 
   private async transfer(req: Transfer, reason: 'payment' | 'staff_grant') {
     try {
-      const actor = await this.owner(req);
+      const actor = await this.callers.require(req);
       const amount = Number(req.amount);
       if (!Number.isInteger(amount) || amount < 1 || amount > MAX_TRANSFER) {
         throw new Rejected(Status.VALIDATION_ERROR, `La cantidad debe estar entre 1 y ${MAX_TRANSFER}`);
       }
       if (!req.idempotencyKey) throw new Rejected(Status.VALIDATION_ERROR, 'Falta la clave de la operación');
-      const target = await this.account(req.targetCharacterId);
+      const target = await this.callers.find(req.targetCharacterId);
       if (!target) throw new Rejected(Status.NOT_FOUND, 'Personaje no encontrado');
 
       const from = reason === 'payment' ? req.characterId : null;
@@ -88,7 +78,7 @@ export class EconomyService {
         targetCash: balances.get(req.targetCharacterId),
       };
     } catch (err) {
-      return this.failure(err);
+      return refusal(err);
     }
   }
 
@@ -127,33 +117,5 @@ export class EconomyService {
       if (debit.rowCount === 0) throw new Rejected(Status.INSUFFICIENT_FUNDS, 'No tienes suficiente efectivo');
     }
     await client.query('UPDATE characters SET cash = cash + $2 WHERE id = $1', [m.targetCharacterId, m.amount]);
-  }
-
-  /// The caller's session must be live and the character theirs.
-  private async owner(caller: Caller) {
-    if (!(await this.sessions.holds(caller.accountId, caller.sessionToken))) {
-      throw new Rejected(Status.SESSION_INVALID, 'Sesión no válida');
-    }
-    const character = await this.account(caller.characterId);
-    if (character?.accountId !== caller.accountId) {
-      throw new Rejected(Status.NOT_FOUND, 'Personaje no encontrado');
-    }
-    return character;
-  }
-
-  private async account(characterId: string) {
-    if (!UUID.test(characterId)) return null;
-    const res = await this.db.query<{ account_id: string; staff_level: number }>(
-      `SELECT c.account_id, a.staff_level
-       FROM characters c JOIN accounts a ON a.id = c.account_id WHERE c.id = $1`,
-      [characterId],
-    );
-    const row = res.rows[0];
-    return row ? { accountId: row.account_id, staffLevel: row.staff_level } : null;
-  }
-
-  private failure(err: unknown) {
-    if (!(err instanceof Rejected)) throw err;
-    return { status: err.status, message: err.message };
   }
 }

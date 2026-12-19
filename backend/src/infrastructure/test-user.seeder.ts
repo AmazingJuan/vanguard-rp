@@ -1,11 +1,18 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { INTERIORS } from '../world/interiors';
 import { DatabaseService } from './database.service';
 
 /// The first one is staff, the second a regular player to try things on.
 export const TEST_USERS = [
   { username: 'Prueba', password: 'prueba123', character: 'Carlos_Prueba', staffLevel: 3 },
   { username: 'Prueba2', password: 'prueba123', character: 'Ana_Prueba', staffLevel: 0 },
+];
+
+/// Two doors next to where new characters appear, to have something to try.
+export const TEST_DOORS = [
+  { name: 'Bar del Aeropuerto', x: 1650.0, interior: 'Bar', price: 0 },
+  { name: 'Casa de prueba', x: 1634.0, interior: 'Casa de CJ', price: 1500 },
 ];
 
 /// Development only (SEED_TEST_USER=true): keeps a known account to try the server.
@@ -34,6 +41,16 @@ export class TestUserSeeder implements OnApplicationBootstrap {
         [user.username, user.character],
       );
       this.logger.warn(`Test user ready: ${user.username}`);
+    }
+
+    for (const door of TEST_DOORS) {
+      const inside = INTERIORS[door.interior];
+      await this.db.query(
+        `INSERT INTO doors (name, out_x, out_y, out_z, out_angle, in_x, in_y, in_z, in_angle, in_interior, price)
+         SELECT $1::varchar, $2, -2335.0, 13.54, 0, $3, $4, $5, $6, $7, $8
+         WHERE NOT EXISTS (SELECT 1 FROM doors WHERE name = $1::varchar)`,
+        [door.name, door.x, inside.x, inside.y, inside.z, inside.angle, inside.interior, door.price],
+      );
     }
   }
 }
