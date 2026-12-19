@@ -46,6 +46,8 @@ No activarlo en producción: la contraseña es pública.
 Al conectar se pide contraseña (o registro si el nick no tiene cuenta) y luego el personaje.
 La posición se guarda al salir y cada 30 segundos.
 
+Los menús, la mochila y la tienda son ventanas propias que se usan con el ratón (**Esc** cierra).
+
 Con la tecla **Y** (a pie) se abre lo que se puede hacer donde estás: saludar, identificarte o dar
 dinero a quien tengas al lado, ver tu dinero y usar el GPS. Los comandos quedan como atajo.
 

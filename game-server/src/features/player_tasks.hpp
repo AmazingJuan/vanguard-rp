@@ -12,6 +12,7 @@
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
 #include "domain/text_encoding.hpp"
+#include "domain/theme.hpp"
 
 namespace rp::features {
 
@@ -25,11 +26,15 @@ public:
     rp::core::SessionRegistry& sessions;
     rp::core::AsyncDispatcher& io;
 
-    static void say(IPlayer& player, const std::string& utf8) {
+    static void say(IPlayer& player, const std::string& utf8,
+                    std::uint32_t colour = rp::domain::theme::kText) {
         auto text = rp::domain::utf8ToClient(utf8);
         if (text.size() > kClientLineLimit) text.resize(kClientLineLimit);
-        player.sendClientMessage(Colour::White(), StringView(text.data(), text.size()));
+        player.sendClientMessage(Colour::FromRGBA(colour), StringView(text.data(), text.size()));
     }
+
+    /// Something that could not be done, and why.
+    static void fail(IPlayer& player, const std::string& utf8) { say(player, utf8, rp::domain::theme::kDanger); }
 
     /// The connection of a player whose character is standing in the world.
     std::optional<rp::core::SessionTicket> inWorld(int playerId) {

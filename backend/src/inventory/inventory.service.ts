@@ -108,7 +108,10 @@ export class InventoryService {
       return {
         status: Status.OK,
         message: '',
-        forSale: Object.entries(shop.sells).map(([key, price]) => ({ key, name: known(key).name, price })),
+        forSale: Object.entries(shop.sells).map(([key, price]) => {
+          const { name, model } = known(key);
+          return { key, name, model, price };
+        }),
         wanted: carried.filter((i) => shop.buys[i.key]).map((i) => ({ ...i, price: shop.buys[i.key] })),
       };
     } catch (err) {
@@ -173,7 +176,8 @@ export class InventoryService {
     return res.rows.flatMap((r) => {
       const type = itemType(r.item);
       if (!type) return [];
-      return [{ key: r.item, name: type.name, quantity: r.quantity, usable: !!(type.heal || type.armor) }];
+      const usable = !!(type.heal || type.armor);
+      return [{ key: r.item, name: type.name, model: type.model, quantity: r.quantity, usable }];
     });
   }
 }

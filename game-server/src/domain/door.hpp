@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "domain/theme.hpp"
+
 namespace rp::domain {
 
 struct Spot {
@@ -58,9 +60,10 @@ inline std::string doorActionLabel(const DoorOption& option) {
 
 /// The floating text at the street side of a door.
 inline std::string doorSign(const Door& door) {
-    std::string sign = door.name;
-    if (door.price > 0) sign += "\nEn venta: $" + std::to_string(door.price);
-    return sign + "\n[F] Entrar   [Y] Opciones";
+    std::string sign = std::string(theme::kTagGold) + door.name;
+    if (door.price > 0) sign += "\n{5CC98A}En venta: $" + std::to_string(door.price);
+    if (door.shop) sign += "\n" + std::string(theme::kTagText) + "Tienda abierta";
+    return sign + "\n" + std::string(theme::kTagMuted) + "[F] Entrar   [Y] Opciones";
 }
 
 struct DoorHit {

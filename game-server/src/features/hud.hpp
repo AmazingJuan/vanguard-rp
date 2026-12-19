@@ -7,50 +7,50 @@
 #include <chrono>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
-#include "domain/hud_text.hpp"
+#include "domain/theme.hpp"
 #include "domain/zones.hpp"
+#include "features/draw.hpp"
 #include "features/feature.hpp"
 #include "features/player_tasks.hpp"
 
 namespace rp::features {
 
-/// What is always on screen (where you are) and short notices that fade away.
-/// The money counter is the game's own.
+/// What is always on screen (brand and where you are) and short notices that
+/// fade away. The money counter is the game's own.
 class Hud final : public Feature {
 public:
     explicit Hud(PlayerTasks& tasks) : tasks_(tasks) {}
 
-    /// A second line under the zone, for whoever is guiding the player. Empty to remove it.
+    /// A second line by the zone, for whoever is guiding the player. Empty to remove it.
     void guide(IPlayer& player, const std::string& text) { screens_[player.getID()].guide = text; }
 
     /// A short notice in the middle of the lower half of the screen.
     void notice(IPlayer& player, const std::string& text) {
+        namespace theme = rp::domain::theme;
+        auto* draws = queryExtension<IPlayerTextDrawData>(player);
+        if (!draws) return;
         Screen& screen = screens_[player.getID()];
         screen.noticeUntil = Time::now() + kNoticeTime;
-        draw(player, screen.notice, {320.0f, 370.0f}, text, TextDrawAlignment_Center);
+        clear(*draws, screen.notice);
+        screen.notice = {draw::box(*draws, {200.0f, 366.0f, 240.0f, 20.0f}, theme::kPanel),
+                         draw::box(*draws, {200.0f, 386.0f, 240.0f, 2.0f}, theme::kGold),
+                         draw::text(*draws, {320.0f, 370.5f}, theme::fit(text, 44), 1.15f, theme::kText,
+                                    TextDrawAlignment_Center)};
     }
 
     void onTick(TimePoint now) override {
-        const bool refresh = now - lastRefresh_ >= kRefresh;
-        if (refresh) lastRefresh_ = now;
         for (auto& [id, screen] : screens_) {
+            if (screen.notice.empty() || now < screen.noticeUntil) continue;
             IPlayer* player = tasks_.core.getPlayers().get(id);
             if (!player) continue;
-            if (screen.notice >= 0 && now >= screen.noticeUntil) remove(*player, screen.notice);
+            if (auto* draws = queryExtension<IPlayerTextDrawData>(*player)) clear(*draws, screen.notice);
         }
-        if (!refresh) return;
+        if (now - lastRefresh_ < kRefresh) return;
+        lastRefresh_ = now;
         for (IPlayer* player : tasks_.core.getPlayers().players()) {
-            if (!tasks_.inWorld(player->getID())) continue;
-            Screen& screen = screens_[player->getID()];
-            const Vector3 at = player->getPosition();
-            std::string where(player->getInterior() ? "Interior"
-                                                    : rp::domain::zoneName(at.x, at.y));
-            if (!screen.guide.empty()) where += "~n~" + screen.guide;
-            if (where != screen.shown) {
-                screen.shown = where;
-                draw(*player, screen.zone, {88.0f, 428.0f}, where, TextDrawAlignment_Center);
-            }
+            if (tasks_.inWorld(player->getID())) refresh(*player);
         }
     }
 
@@ -63,50 +63,42 @@ private:
     static constexpr std::chrono::milliseconds kRefresh{1000};
 
     struct Screen {
-        int zone = -1;
-        int notice = -1;
+        std::vector<int> place;
+        std::vector<int> notice;
         std::string shown;
         std::string guide;
         TimePoint noticeUntil{};
     };
 
-    /// Creates the text the first time, updates it afterwards. "~n~" breaks lines.
-    static void draw(IPlayer& player, int& id, Vector2 position, const std::string& text,
-                     TextDrawAlignmentTypes alignment) {
-        auto* draws = queryExtension<IPlayerTextDrawData>(player);
-        if (!draws) return;
-        // Line breaks are the one colour-code-like sequence that must survive.
-        std::string plain;
-        for (std::size_t from = 0;;) {
-            const std::size_t at = text.find("~n~", from);
-            plain += rp::domain::plainText(text.substr(from, at - from));
-            if (at == std::string::npos) break;
-            plain += "~n~";
-            from = at + 3;
+    static void clear(IPlayerTextDrawData& draws, std::vector<int>& ids) {
+        for (int id : ids) {
+            if (id >= 0) draws.release(id);
         }
-        const StringView view(plain.data(), plain.size());
-        if (id >= 0) {
-            if (IPlayerTextDraw* existing = draws->get(id)) {
-                existing->setText(view);
-                existing->show();
-                return;
-            }
-        }
-        IPlayerTextDraw* created = draws->create(position, view);
-        if (!created) return;
-        created->setLetterSize({0.25f, 1.1f})
-            .setAlignment(alignment)
-            .setOutline(1)
-            .setStyle(TextDrawStyle_1)
-            .setColour(Colour::White());
-        created->setTextSize({0.0f, 400.0f});
-        created->show();
-        id = created->getID();
+        ids.clear();
     }
 
-    static void remove(IPlayer& player, int& id) {
-        if (auto* draws = queryExtension<IPlayerTextDrawData>(player)) draws->release(id);
-        id = -1;
+    /// The box under the radar, repainted only when what it says changes.
+    void refresh(IPlayer& player) {
+        namespace theme = rp::domain::theme;
+        auto* draws = queryExtension<IPlayerTextDrawData>(player);
+        if (!draws) return;
+        Screen& screen = screens_[player.getID()];
+        const Vector3 at = player.getPosition();
+        const std::string zone(player.getInterior() ? "Interior" : rp::domain::zoneName(at.x, at.y));
+        const std::string says = zone + "\n" + screen.guide;
+        if (says == screen.shown && !screen.place.empty()) return;
+        screen.shown = says;
+        clear(*draws, screen.place);
+        screen.place = {draw::box(*draws, {30.0f, 428.0f, 118.0f, 14.0f}, theme::kPanel),
+                        draw::box(*draws, {30.0f, 428.0f, 3.0f, 14.0f}, theme::kGold),
+                        draw::text(*draws, {38.0f, 430.0f}, theme::fit(zone, 26), 1.0f, theme::kText),
+                        draw::text(*draws, {636.0f, 432.0f}, "VANGUARD RP", 1.2f, theme::kGold,
+                                   TextDrawAlignment_Right)};
+        if (!screen.guide.empty()) {
+            screen.place.push_back(draw::box(*draws, {152.0f, 428.0f, 140.0f, 14.0f}, theme::kPanel));
+            screen.place.push_back(
+                draw::text(*draws, {158.0f, 430.0f}, theme::fit(screen.guide, 32), 1.0f, theme::kGold));
+        }
     }
 
     PlayerTasks& tasks_;

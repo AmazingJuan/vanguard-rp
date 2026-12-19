@@ -137,7 +137,7 @@ private:
     template <typename List>
     static std::vector<rp::domain::Item> items(const List& list) {
         std::vector<rp::domain::Item> out;
-        for (const auto& i : list) out.push_back({i.key(), i.name(), i.quantity(), i.usable(), i.price()});
+        for (const auto& i : list) out.push_back({i.key(), i.name(), i.quantity(), i.usable(), i.price(), i.model()});
         return out;
     }
 

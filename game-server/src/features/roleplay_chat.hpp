@@ -41,19 +41,25 @@ public:
     bool onPlayerCommandText(IPlayer& player, StringView message) override {
         const std::string_view input{message.data(), message.size()};
         if (input == "/ayuda") {
-            PlayerTasks::say(player, "Pulsa Y para ver lo que puedes hacer donde estás.");
-            PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g (gritar) /s (susurrar)");
-            PlayerTasks::say(player, "Dinero: /dinero, /pagar id cantidad. Sitios: /gps. Mochila: N. Trabajos: reparto y pesca (/pescar)");
+            help(player);
             return true;
         }
         const auto line = rp::domain::parseChatCommand(input);
         if (!line) return false;
-        if (line->text.empty()) PlayerTasks::say(player, "Falta el texto. Escribe /ayuda.");
+        if (line->text.empty()) PlayerTasks::fail(player, "Falta el texto. Escribe /ayuda.");
         else send(player, *line);
         return true;
     }
 
 private:
+    static void help(IPlayer& player) {
+        namespace theme = rp::domain::theme;
+        PlayerTasks::say(player, "VANGUARD RP - cómo moverte por la ciudad", theme::kGold);
+        PlayerTasks::say(player, "Teclas: Y interactuar, N mochila, F cruzar puertas");
+        PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g (gritar) /s (susurrar)", theme::kMuted);
+        PlayerTasks::say(player, "Útil: /gps, /dinero, /pagar id cantidad, /pescar", theme::kMuted);
+    }
+
     static rp::domain::ProximityRecipient locate(IPlayer& p) {
         const Vector3 at = p.getPosition();
         return {p.getID(), {at.x, at.y, at.z}, p.getVirtualWorld(), static_cast<int>(p.getInterior())};
@@ -62,7 +68,7 @@ private:
     void send(IPlayer& sender, const rp::domain::ChatLine& line) {
         if (!tasks_.inWorld(sender.getID())) return;
         if (!limiters_[sender.getID()].allow(rp::domain::FloodLimiter::Clock::now())) {
-            PlayerTasks::say(sender, "Vas muy rápido, espera un momento.");
+            PlayerTasks::fail(sender, "Vas muy rápido, espera un momento.");
             return;
         }
 
@@ -77,7 +83,9 @@ private:
             rp::domain::clientToUtf8(line.text));
         for (int id : rp::domain::ChatSystem::filterRecipientsInRange(locate(sender), candidates,
                                                                       line.radius)) {
-            if (IPlayer* recipient = tasks_.core.getPlayers().get(id)) PlayerTasks::say(*recipient, message);
+            if (IPlayer* recipient = tasks_.core.getPlayers().get(id)) {
+                PlayerTasks::say(*recipient, message, rp::domain::ChatSystem::colourOf(line.type));
+            }
         }
     }
 

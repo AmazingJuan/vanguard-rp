@@ -51,7 +51,7 @@ private:
         std::vector<Option> options;
         for (const auto& provider : providers_) provider(player, *ticket, options);
         if (options.empty()) {
-            PlayerTasks::say(player, "Aquí no hay nada que hacer.");
+            PlayerTasks::fail(player, "Aquí no hay nada que hacer.");
             return;
         }
         std::vector<std::string> rows;

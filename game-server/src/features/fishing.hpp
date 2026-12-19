@@ -84,7 +84,7 @@ public:
         const auto ticket = tasks_.inWorld(player.getID());
         if (!ticket) return true;
         if (atPier(player)) cast(player, *ticket);
-        else PlayerTasks::say(player, "Aquí no hay dónde pescar: busca el muelle en /gps.");
+        else PlayerTasks::fail(player, "Aquí no hay dónde pescar: busca el muelle en /gps.");
         return true;
     }
 
@@ -128,7 +128,7 @@ private:
             },
             [this](IPlayer& p, rp::core::SessionTicket, rp::jobs::CatchResponse caught) {
                 if (caught.status() != rp::common::STATUS_CODE_OK) {
-                    PlayerTasks::say(p, caught.message() + ".");
+                    PlayerTasks::fail(p, caught.message() + ".");
                 } else if (caught.item_name().empty()) {
                     hud_.notice(p, "El anzuelo salió vacío");
                 } else {

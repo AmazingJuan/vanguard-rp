@@ -12,11 +12,14 @@
 
 #include "domain/item.hpp"
 #include "domain/text_encoding.hpp"
+#include "domain/theme.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
 #include "features/feature.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
+#include "features/item_grid.hpp"
+#include "features/panels.hpp"
 #include "features/proximity.hpp"
 #include "infrastructure/inventory_gateway.hpp"
 
@@ -26,9 +29,10 @@ namespace rp::features {
 class Inventory final : public Feature, public PlayerChangeEventHandler, public PlayerTextEventHandler {
 public:
     Inventory(PlayerTasks& tasks, rp::infrastructure::InventoryGateway& inventory, IPickupsComponent*& pickups,
-              ITextLabelsComponent*& labels, Dialogs& dialogs, Interaction& interaction, Hud& hud, Doors& doors)
+              ITextLabelsComponent*& labels, Dialogs& dialogs, Panels& panels, Interaction& interaction, Hud& hud,
+              Doors& doors)
         : tasks_(tasks), inventory_(inventory), pickups_(pickups), labels_(labels), dialogs_(dialogs),
-          interaction_(interaction), hud_(hud), doors_(doors) {}
+          panels_(panels), interaction_(interaction), hud_(hud), doors_(doors) {}
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerChangeDispatcher().addEventHandler(this);
@@ -81,44 +85,61 @@ private:
         return tasks_.sessions.find(ticket)->characterId();
     }
 
+    static constexpr float kLeft = 155.0f, kTop = 110.0f, kWidth = 334.0f;
+
     void open(rp::core::SessionTicket ticket) {
         tasks_.run(ticket,
             [this, who = credentials(ticket), character = characterOf(ticket)] {
                 return inventory_.inventory(who, character);
             },
             [this](IPlayer& p, rp::core::SessionTicket, std::vector<rp::domain::Item> items) {
-                if (items.empty()) {
-                    dialogs_.message(p, "Mochila", "No llevas nada.\nEn las tiendas puedes comprar comida y más.");
-                    return;
-                }
-                std::vector<std::string> rows;
-                for (const auto& i : items) rows.push_back(i.name + " x" + std::to_string(i.quantity));
-                dialogs_.list(p, "Mochila", rows,
-                              [this, items](IPlayer& chooser, rp::core::SessionTicket, const DialogReply& reply) {
-                                  if (reply.item < 0 || static_cast<std::size_t>(reply.item) >= items.size()) return;
-                                  actions(chooser, items[reply.item]);
-                              });
+                showBag(p, std::move(items), 0);
             });
     }
 
-    void actions(IPlayer& player, const rp::domain::Item& item) {
-        std::vector<std::string> rows;
-        if (item.usable) rows.push_back("Usar");
-        rows.push_back("Dar a alguien");
-        rows.push_back("Tirar uno al suelo");
-        dialogs_.list(player, item.name, rows,
-                      [this, item, rows](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
-                          if (reply.item < 0 || static_cast<std::size_t>(reply.item) >= rows.size()) return;
-                          if (rows[reply.item] == "Usar") use(t, item.key);
-                          else if (rows[reply.item] == "Dar a alguien") chooseReceiver(p, item);
-                          else drop(p, t, item.key);
-                      });
+    /// The bag as a grid; picking a card shows what can be done with it.
+    void showBag(IPlayer& player, std::vector<rp::domain::Item> items, int chosen) {
+        namespace theme = rp::domain::theme;
+        if (chosen >= static_cast<int>(items.size())) chosen = 0;
+        panels_.show(player, [&](Panels::Canvas& canvas) {
+            canvas.window({kLeft, kTop, kWidth, 214.0f}, "MOCHILA",
+                          [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); });
+            itemGrid(
+                canvas, {kLeft + 6.0f, kTop + 26.0f}, items, chosen,
+                [](const rp::domain::Item& i) { return "x" + std::to_string(i.quantity); },
+                [this, items](int i) -> Click {
+                    return [this, items, i](IPlayer& p, rp::core::SessionTicket) { showBag(p, items, i); };
+                });
+            const float bar = kTop + 162.0f;
+            if (items.empty()) {
+                canvas.text({kLeft + kWidth / 2.0f, bar + 14.0f},
+                            "No llevas nada. En las tiendas hay comida y mas.", 1.1f, theme::kMuted,
+                            TextDrawAlignment_Center);
+                return;
+            }
+            const rp::domain::Item item = items[chosen];
+            canvas.text({kLeft + 8.0f, bar + 3.0f}, item.name, 1.4f, theme::kText);
+            const float y = bar + 24.0f;
+            if (item.usable) {
+                canvas.button({kLeft + 6.0f, y, 100.0f, 20.0f}, "USAR", theme::kGold, theme::kPanel,
+                              [this, key = item.key](IPlayer&, rp::core::SessionTicket t) { use(t, key); });
+            }
+            canvas.button({kLeft + 117.0f, y, 100.0f, 20.0f}, "DAR", theme::kCardChosen, theme::kText,
+                          [this, item](IPlayer& p, rp::core::SessionTicket) { chooseReceiver(p, item); });
+            canvas.button({kLeft + 228.0f, y, 100.0f, 20.0f}, "TIRAR", theme::kCard, theme::kDanger,
+                          [this, key = item.key](IPlayer& p, rp::core::SessionTicket t) { drop(p, t, key); });
+        });
+    }
+
+    /// Shows the bag again with what is left, if it is still open.
+    void refreshBag(IPlayer& player, rp::core::SessionTicket ticket) {
+        if (panels_.isOpen(player)) open(ticket);
     }
 
     void chooseReceiver(IPlayer& player, const rp::domain::Item& item) {
         const auto people = neighbours(tasks_, player);
         if (people.empty()) {
-            PlayerTasks::say(player, "No hay nadie a tu lado.");
+            PlayerTasks::fail(player, "No hay nadie a tu lado.");
             return;
         }
         std::vector<std::string> rows;
@@ -135,8 +156,9 @@ private:
             [this, who = credentials(ticket), character = characterOf(ticket), key] {
                 return inventory_.use(who, character, key);
             },
-            [this](IPlayer& p, rp::core::SessionTicket, rp::infrastructure::ItemResult result) {
+            [this](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::ItemResult result) {
                 if (refused(p, result)) return;
+                refreshBag(p, t);
                 if (result.heal > 0) p.setHealth(std::min(100.0f, p.getHealth() + result.heal));
                 if (result.armor > 0) p.setArmour(std::min(100.0f, result.armor));
                 hud_.notice(p, "Usaste: " + result.itemName);
@@ -171,8 +193,9 @@ private:
             [this, who = credentials(ticket), character = characterOf(ticket), key, at] {
                 return inventory_.drop(who, character, key, at);
             },
-            [this](IPlayer& p, rp::core::SessionTicket, rp::infrastructure::ItemResult result) {
+            [this](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::ItemResult result) {
                 if (refused(p, result)) return;
+                refreshBag(p, t);
                 hud_.notice(p, "Tiraste: " + result.itemName);
                 refreshGround();
             });
@@ -181,7 +204,7 @@ private:
     void pickUp(IPlayer& player, rp::core::SessionTicket ticket, int groundId) {
         const auto* item = rp::domain::itemAt(ground_, Doors::spotOf(player));
         if (!item || item->id != groundId) {
-            PlayerTasks::say(player, "Ya no está a tu alcance.");
+            PlayerTasks::fail(player, "Ya no está a tu alcance.");
             return;
         }
         tasks_.run(ticket,
@@ -194,55 +217,90 @@ private:
             });
     }
 
-    void openShop(rp::core::SessionTicket ticket, int doorId) {
+    void openShop(rp::core::SessionTicket ticket, int doorId, bool selling = false, int chosen = 0) {
         tasks_.run(ticket,
             [this, who = credentials(ticket), character = characterOf(ticket), doorId] {
                 return inventory_.shop(who, character, doorId);
             },
-            [this, doorId](IPlayer& p, rp::core::SessionTicket, rp::infrastructure::Shop shop) {
+            [this, doorId, selling, chosen](IPlayer& p, rp::core::SessionTicket, rp::infrastructure::Shop shop) {
                 if (!shop.message.empty()) {
-                    PlayerTasks::say(p, shop.message + ".");
+                    PlayerTasks::fail(p, shop.message + ".");
                     return;
                 }
-                std::vector<std::string> rows;
-                for (const auto& i : shop.forSale) rows.push_back("Comprar " + i.name + " - $" + std::to_string(i.price));
-                for (const auto& i : shop.wanted) {
-                    rows.push_back("Vender " + i.name + " (tienes " + std::to_string(i.quantity) + ") - $" +
-                                   std::to_string(i.price));
-                }
-                dialogs_.list(p, "Tienda", rows,
-                              [this, doorId, shop](IPlayer& buyer, rp::core::SessionTicket t, const DialogReply& reply) {
-                                  if (reply.item < 0) return;
-                                  const auto row = static_cast<std::size_t>(reply.item);
-                                  const bool buying = row < shop.forSale.size();
-                                  if (!buying && row - shop.forSale.size() >= shop.wanted.size()) return;
-                                  const auto& item = buying ? shop.forSale[row] : shop.wanted[row - shop.forSale.size()];
-                                  trade(buyer, t, doorId, item.key, buying);
-                              });
+                showShop(p, doorId, std::move(shop), selling, chosen);
             });
     }
 
-    void trade(IPlayer& player, rp::core::SessionTicket ticket, int doorId, const std::string& key, bool buying) {
+    void showShop(IPlayer& player, int doorId, rp::infrastructure::Shop shop, bool selling, int chosen) {
+        namespace theme = rp::domain::theme;
+        const auto& items = selling ? shop.wanted : shop.forSale;
+        if (chosen >= static_cast<int>(items.size())) chosen = 0;
+        panels_.show(player, [&](Panels::Canvas& canvas) {
+            canvas.window({kLeft, kTop, kWidth, 232.0f}, "TIENDA",
+                          [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); });
+            const auto tab = [&](float x, const std::string& label, bool sells) {
+                const bool current = sells == selling;
+                canvas.button({x, kTop + 24.0f, 162.0f, 16.0f}, label, current ? theme::kCardChosen : theme::kCard,
+                              current ? theme::kGold : theme::kMuted,
+                              [this, doorId, shop, sells](IPlayer& p, rp::core::SessionTicket) {
+                                  showShop(p, doorId, shop, sells, 0);
+                              });
+            };
+            tab(kLeft + 4.0f, "COMPRAR", false);
+            tab(kLeft + 168.0f, "VENDER", true);
+            itemGrid(
+                canvas, {kLeft + 6.0f, kTop + 46.0f}, items, chosen,
+                [](const rp::domain::Item& i) { return "$" + std::to_string(i.price); },
+                [this, doorId, shop, selling](int i) -> Click {
+                    return [this, doorId, shop, selling, i](IPlayer& p, rp::core::SessionTicket) {
+                        showShop(p, doorId, shop, selling, i);
+                    };
+                });
+            const float bar = kTop + 182.0f;
+            if (items.empty()) {
+                canvas.text({kLeft + kWidth / 2.0f, bar + 14.0f}, "No llevas nada que compren aqui.", 1.1f,
+                            theme::kMuted, TextDrawAlignment_Center);
+                return;
+            }
+            const rp::domain::Item item = items[chosen];
+            canvas.text({kLeft + 8.0f, bar + 4.0f}, item.name, 1.4f, theme::kText);
+            if (selling) {
+                canvas.text({kLeft + 8.0f, bar + 24.0f}, "Tienes " + std::to_string(item.quantity), 1.0f,
+                            theme::kMuted);
+            }
+            canvas.button({kLeft + 208.0f, bar + 10.0f, 120.0f, 24.0f},
+                          (selling ? "VENDER  $" : "COMPRAR  $") + std::to_string(item.price), theme::kGold,
+                          theme::kPanel,
+                          [this, doorId, key = item.key, selling, chosen](IPlayer& p, rp::core::SessionTicket t) {
+                              trade(p, t, doorId, key, !selling, chosen);
+                          });
+        });
+    }
+
+    void trade(IPlayer& player, rp::core::SessionTicket ticket, int doorId, const std::string& key, bool buying,
+               int chosen) {
         const auto* door = doors_.shopAround(player);
         if (!door || door->id != doorId) {
-            PlayerTasks::say(player, "Ya no estás en la tienda.");
+            panels_.close(player);
+            PlayerTasks::fail(player, "Ya no estás en la tienda.");
             return;
         }
         tasks_.run(ticket,
             [this, buying, who = credentials(ticket), character = characterOf(ticket), doorId, key] {
                 return inventory_.trade(buying, who, character, doorId, key);
             },
-            [this, buying, doorId](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::ItemResult result) {
+            [this, buying, doorId, chosen](IPlayer& p, rp::core::SessionTicket t,
+                                           rp::infrastructure::ItemResult result) {
                 if (refused(p, result)) return;
                 p.resetMoney();
                 p.giveMoney(static_cast<int>(result.cash));
                 hud_.notice(p, (buying ? "Compraste: " : "Vendiste: ") + result.itemName);
-                openShop(t, doorId);  // keep shopping
+                if (panels_.isOpen(p)) openShop(t, doorId, !buying, chosen);  // keep shopping
             });
     }
 
     static bool refused(IPlayer& player, const rp::infrastructure::ItemResult& result) {
-        if (!result.ok) PlayerTasks::say(player, result.message + ".");
+        if (!result.ok) PlayerTasks::fail(player, result.message + ".");
         return !result.ok;
     }
 
@@ -271,7 +329,8 @@ private:
                 }
             }
             if (labels_) {
-                const auto text = rp::domain::utf8ToClient(item.name + "\n[Y] Recoger");
+                const auto text = rp::domain::utf8ToClient(std::string(rp::domain::theme::kTagGold) + item.name + "\n" +
+                                                           std::string(rp::domain::theme::kTagMuted) + "[Y] Recoger");
                 if (ITextLabel* l = labels_->create(StringView(text.data(), text.size()), Colour::White(), at, 6.0f,
                                                     item.at.virtualWorld, true)) {
                     labelIds_.push_back(l->getID());
@@ -285,6 +344,7 @@ private:
     IPickupsComponent*& pickups_;
     ITextLabelsComponent*& labels_;
     Dialogs& dialogs_;
+    Panels& panels_;
     Interaction& interaction_;
     Hud& hud_;
     Doors& doors_;
