@@ -10,4 +10,6 @@ export enum Status {
   SESSION_INVALID = 8,
   CHARACTER_LIMIT = 9,
   TOO_MANY_ATTEMPTS = 10,
+  FORBIDDEN = 11,
+  BANNED = 12,
 }

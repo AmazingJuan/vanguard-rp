@@ -8,7 +8,7 @@ const protoLoader = require('@grpc/proto-loader');
 
 const root = process.env.PROTO_DIR ?? join(__dirname, '..', '..', 'proto');
 const pkg = grpc.loadPackageDefinition(
-  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto'], {
+  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto', 'admin/admin.proto'], {
     includeDirs: [root],
     defaults: true,
   }),
@@ -17,6 +17,7 @@ const pkg = grpc.loadPackageDefinition(
 const address = process.env.BACKEND_ADDRESS ?? '127.0.0.1:50051';
 const creds = grpc.credentials.createInsecure();
 const auth = new pkg.auth.AuthService(address, creds);
+const admin = new pkg.admin.AdminService(address, creds);
 const characters = new pkg.character.CharacterService(address, creds);
 
 function call(client, method, request, secret = process.env.GRPC_SHARED_SECRET) {
@@ -166,4 +167,17 @@ test('the same nick cannot be registered twice with other letter case', async ()
     username: username.toUpperCase(), password: 'secreta123', serverId: 'test-1',
   });
   assert.equal(res.status, 3);
+});
+
+test('a player without rank cannot use staff actions', async () => {
+  const actor = await newAccount();
+  const target = await newAccount();
+  const res = await call(admin, 'Authorize', {
+    ...actor.session,
+    characterId: await newCharacter(actor.session),
+    action: 'ACTION_KICK',
+    targetCharacterId: await newCharacter(target.session),
+    reason: 'prueba',
+  });
+  assert.equal(res.status, 11);
 });

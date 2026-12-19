@@ -4,7 +4,8 @@ Monorepo de arquitectura desacoplada en 3 capas:
 
 - `proto/`: Contratos gRPC compartidos (`auth`, `character`, `common`).
 - `game-server/`: Componente C++20 para `open.mp` (32 bits), con `AsyncDispatcher`, sesiones y lógica de dominio testeable.
-- `backend/`: Servicio NestJS (gRPC `:50051`) con `argon2` y PostgreSQL.
+- `backend/`: Servicio NestJS (gRPC `:50051`) con `argon2` y PostgreSQL. **Las reglas de roleplay viven aquí**:
+  el game server solo muestra, pregunta y ejecuta lo que el backend autoriza.
 - `infra/`: Docker Compose con todo el entorno.
 
 ## Arranque rápido
@@ -31,7 +32,8 @@ Con `SEED_TEST_USER=true` en `infra/.env` existe siempre:
 
 | Nick en el cliente | Contraseña | Personaje |
 |---|---|---|
-| `Prueba` | `prueba123` | `Carlos_Prueba` |
+| `Prueba` (staff) | `prueba123` | `Carlos_Prueba` |
+| `Prueba2` | `prueba123` | `Ana_Prueba` |
 
 No activarlo en producción: la contraseña es pública.
 
@@ -47,6 +49,9 @@ La posición se guarda al salir y cada 30 segundos.
 | `/g`, `/s` | Gritar (35 m), susurrar (4 m) |
 | `/b` | Fuera de rol, local |
 | `/ayuda` | Lista de comandos |
+| `/kick id motivo`, `/ban id horas motivo` | Staff: expulsar, suspender |
+| `/ir id`, `/traer id` | Staff: ir a alguien, traerlo |
+| `/matarme` | Staff: morir, para probar la reaparición |
 
 ## Tests
 

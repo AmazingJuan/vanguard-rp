@@ -1,0 +1,2 @@
+ALTER TABLE accounts
+    ADD COLUMN staff_level SMALLINT NOT NULL DEFAULT 0 CHECK (staff_level BETWEEN 0 AND 3);

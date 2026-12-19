@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package rp.admin;
+
+import "common/types.proto";
+
+service AdminService {
+  // Decides whether a staff action is allowed and records it.
+  // The game server only carries it out when the answer is OK.
+  rpc Authorize (AuthorizeRequest) returns (AuthorizeResponse);
+}
+
+enum Action {
+  ACTION_UNSPECIFIED = 0;
+  ACTION_KICK = 1;
+  ACTION_BAN = 2;
+  ACTION_GOTO = 3;
+  ACTION_BRING = 4;
+  ACTION_SUICIDE = 5;  // on oneself, to test death and respawn
+}
+
+message AuthorizeRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  Action action = 4;
+  string target_character_id = 5;
+  string reason = 6;
+  int32 ban_hours = 7;
+}
+
+message AuthorizeResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+}

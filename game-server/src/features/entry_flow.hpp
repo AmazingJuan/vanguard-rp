@@ -2,7 +2,6 @@
 
 #include <sdk.hpp>
 
-#include <Server/Components/Classes/classes.hpp>
 #include <Server/Components/Dialogs/dialogs.hpp>
 
 #include <optional>
@@ -15,6 +14,7 @@
 #include "domain/text_encoding.hpp"
 #include "features/feature.hpp"
 #include "features/player_tasks.hpp"
+#include "features/respawn.hpp"
 #include "infrastructure/account_gateway.hpp"
 #include "infrastructure/character_gateway.hpp"
 
@@ -25,10 +25,10 @@ class EntryFlow final : public Feature,
                         public PlayerDialogEventHandler,
                         public PlayerSpawnEventHandler {
 public:
-    EntryFlow(PlayerTasks& tasks, IDialogsComponent* dialogs,
+    EntryFlow(PlayerTasks& tasks, IDialogsComponent* dialogs, Respawn& respawn,
               rp::infrastructure::AccountGateway& accounts,
               rp::infrastructure::CharacterGateway& characters)
-        : tasks_(tasks), dialogs_(dialogs), accounts_(accounts), characters_(characters) {}
+        : tasks_(tasks), dialogs_(dialogs), respawn_(respawn), accounts_(accounts), characters_(characters) {}
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerSpawnDispatcher().addEventHandler(this);
@@ -97,8 +97,7 @@ public:
         player.setCameraBehind();
 
         // Dying sends the player to the hospital, not back to where they logged in.
-        setSpawn(player, data.skin, {data.respawn.x, data.respawn.y, data.respawn.z},
-                 data.respawn.angle);
+        respawn_.remember(it->second.ticket, data.skin, data.respawn);
         PlayerTasks::say(player, "Bienvenido a Vanguard RP, " + data.name + ".");
     }
 
@@ -154,7 +153,8 @@ private:
             [this](IPlayer& p, rp::core::SessionTicket t, rp::domain::AuthResult result) {
                 using rp::domain::AuthStatus;
                 if (result.status == AuthStatus::AlreadyOnline ||
-                    result.status == AuthStatus::TooManyAttempts) {
+                    result.status == AuthStatus::TooManyAttempts ||
+                    result.status == AuthStatus::Banned) {
                     PlayerTasks::say(p, result.message + ".");
                     tasks_.kickSoon(t);
                     return;
@@ -243,20 +243,15 @@ private:
                 session->transitionTo(rp::core::SessionState::InGame);
 
                 const auto& s = data.state;
-                setSpawn(p, data.skin, {s.x, s.y, s.z}, s.angle);
+                Respawn::setSpawn(p, data.skin, {s.x, s.y, s.z}, s.angle);
                 entries_[p.getID()].pending = std::move(data);
                 p.setSpectating(false);  // leaving spectator mode spawns the player
             });
     }
 
-    static void setSpawn(IPlayer& player, int skin, Vector3 position, float angle) {
-        if (auto* classData = queryExtension<IPlayerClassData>(player)) {
-            classData->setSpawnInfo(PlayerClass(skin, TEAM_NONE, position, angle, WeaponSlots{}));
-        }
-    }
-
     PlayerTasks& tasks_;
     IDialogsComponent* dialogs_;
+    Respawn& respawn_;
     rp::infrastructure::AccountGateway& accounts_;
     rp::infrastructure::CharacterGateway& characters_;
     std::unordered_map<int, Entry> entries_;

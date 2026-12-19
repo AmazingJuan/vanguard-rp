@@ -94,6 +94,8 @@ private:
                 return {AuthStatus::WrongPassword, {}, response.message()};
             case rp::common::STATUS_CODE_ALREADY_ONLINE:
                 return {AuthStatus::AlreadyOnline, {}, response.message()};
+            case rp::common::STATUS_CODE_BANNED:
+                return {AuthStatus::Banned, {}, response.message()};
             case rp::common::STATUS_CODE_TOO_MANY_ATTEMPTS:
                 return {AuthStatus::TooManyAttempts, {}, response.message()};
             default:

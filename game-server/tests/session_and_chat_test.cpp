@@ -9,6 +9,7 @@
 #include "core/player_session.hpp"
 #include "core/session_registry.hpp"
 #include "domain/systems/chat_system.hpp"
+#include "domain/admin_command.hpp"
 #include "domain/chat_command.hpp"
 #include "domain/text_encoding.hpp"
 
@@ -116,4 +117,15 @@ TEST(FloodLimiterTest, BlocksBurstsAndRecovers) {
     for (int i = 0; i < 4; ++i) EXPECT_TRUE(limiter.allow(start));
     EXPECT_FALSE(limiter.allow(start));
     EXPECT_TRUE(limiter.allow(start + std::chrono::seconds(1)));
+}
+
+TEST(AdminCommandTest, ParsesStaffCommands) {
+    const auto ban = rp::domain::parseAdminCommand("/ban 3 24 insultos en el chat");
+    ASSERT_TRUE(ban.has_value());
+    EXPECT_EQ(ban->targetId, 3);
+    EXPECT_EQ(ban->hours, 24);
+    EXPECT_EQ(ban->reason, "insultos en el chat");
+    EXPECT_EQ(rp::domain::parseAdminCommand("/ir abc")->targetId, -1);
+    EXPECT_EQ(rp::domain::parseAdminCommand("/ban 3 motivo")->targetId, -1);
+    EXPECT_FALSE(rp::domain::parseAdminCommand("/me saluda").has_value());
 }
