@@ -5,6 +5,7 @@
 #include <Server/Components/Classes/classes.hpp>
 
 #include <unordered_map>
+#include <unordered_set>
 
 #include "domain/character.hpp"
 #include "features/feature.hpp"
@@ -16,23 +17,31 @@ namespace rp::features {
 ///
 /// A few seconds after dying the client asks for a class. No classes are defined,
 /// so we answer with the character's respawn point and spawn the player at once.
-class Respawn final : public Feature, public ClassEventHandler, public PlayerSpawnEventHandler {
+class Respawn final : public Feature,
+                      public ClassEventHandler,
+                      public PlayerSpawnEventHandler,
+                      public PlayerDamageEventHandler {
 public:
     Respawn(PlayerTasks& tasks, IClassesComponent* classes) : tasks_(tasks), classes_(classes) {}
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerSpawnDispatcher().addEventHandler(this);
+        tasks_.core.getPlayers().getPlayerDamageDispatcher().addEventHandler(this);
         if (classes_) classes_->getEventDispatcher().addEventHandler(this);
     }
 
     void detach() override {
         tasks_.core.getPlayers().getPlayerSpawnDispatcher().removeEventHandler(this);
+        tasks_.core.getPlayers().getPlayerDamageDispatcher().removeEventHandler(this);
         if (classes_) classes_->getEventDispatcher().removeEventHandler(this);
     }
 
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
         points_.erase(player.getID());
+        dead_.erase(player.getID());
     }
+
+    void onPlayerDeath(IPlayer& player, IPlayer*, int) override { dead_.insert(player.getID()); }
 
     /// Called once the character is in the world; from then on deaths lead to `at`.
     void remember(rp::core::SessionTicket ticket, int skin, const rp::domain::SpawnPoint& at) {
@@ -58,9 +67,10 @@ public:
         return true;
     }
 
-    /// Spawn info carries neither interior nor virtual world.
+    /// Spawn info carries neither interior nor virtual world. Only after dying: the
+    /// first spawn restores the ones the character was saved with.
     void onPlayerSpawn(IPlayer& player) override {
-        if (!points_.count(player.getID())) return;
+        if (!dead_.erase(player.getID())) return;
         player.setInterior(0);
         player.setVirtualWorld(0);
     }
@@ -75,6 +85,7 @@ private:
     PlayerTasks& tasks_;
     IClassesComponent* classes_;
     std::unordered_map<int, Point> points_;
+    std::unordered_set<int> dead_;
 };
 
 }  // namespace rp::features
