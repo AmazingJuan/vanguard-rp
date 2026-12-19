@@ -22,8 +22,8 @@ namespace rp::features {
 
 using Click = std::function<void(IPlayer&, rp::core::SessionTicket)>;
 
-/// Windows with buttons. A person has one open at a time. By default they are
-/// plain game dialogs; "/menus" switches to the ones drawn on screen.
+/// Windows with buttons drawn on screen. A person has one open at a time.
+/// "/menus" switches to plain game dialogs, for whoever prefers the keyboard.
 class Panels final : public Feature,
                      public TextDrawEventHandler,
                      public PlayerDamageEventHandler,
@@ -47,7 +47,11 @@ public:
             : draws_(draws), ids_(ids), clicks_(clicks), plain_(plain) {}
 
         void box(Rect at, std::uint32_t colour, Click click = {}) {
-            if (draws_) keep(draw::box(*draws_, at, colour, static_cast<bool>(click)), std::move(click));
+            if (!draws_) return;
+            // Asked before `click` is moved: arguments are evaluated in any order.
+            const bool clickable = static_cast<bool>(click);
+            const int id = draw::box(*draws_, at, colour, clickable);
+            keep(id, std::move(click));
         }
 
         void text(Vector2 at, const std::string& utf8, float size, std::uint32_t colour,
@@ -63,7 +67,9 @@ public:
 
         void model(Rect at, int modelId, std::uint32_t background, const std::string& label, Click click) {
             if (!draws_) return row(label, std::move(click));
-            keep(draw::model(*draws_, at, modelId, background, static_cast<bool>(click)), std::move(click));
+            const bool clickable = static_cast<bool>(click);
+            const int id = draw::model(*draws_, at, modelId, background, clickable);
+            keep(id, std::move(click));
         }
 
         /// The frame every window shares: dark body, gold title bar and a close button.
@@ -133,14 +139,14 @@ public:
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
         open_.erase(player.getID());
         closedAt_.erase(player.getID());
-        graphic_.erase(player.getID());
+        plain_.erase(player.getID());
     }
 
     /// Replaces whatever was open.
     void show(IPlayer& player, const std::function<void(Canvas&)>& paint) {
         const auto ticket = tasks_.inWorld(player.getID());
         if (!ticket) return;
-        const bool graphic = graphic_.count(player.getID()) > 0;
+        const bool graphic = !plain_.count(player.getID());
         auto* draws = graphic ? queryExtension<IPlayerTextDrawData>(player) : nullptr;
         if (graphic && !draws) return;
         erase(player);
@@ -156,11 +162,11 @@ public:
         if (std::string_view(message.data(), message.size()) != "/menus") return false;
         if (!tasks_.inWorld(player.getID())) return true;
         close(player);
-        if (graphic_.erase(player.getID())) {
-            PlayerTasks::say(player, "Menús clásicos.");
+        if (plain_.erase(player.getID())) {
+            PlayerTasks::say(player, "Menús gráficos.");
         } else {
-            graphic_.insert(player.getID());
-            PlayerTasks::say(player, "Menús gráficos. Si no responden al clic, escribe /menus otra vez.");
+            plain_.insert(player.getID());
+            PlayerTasks::say(player, "Menús clásicos. Escribe /menus para volver a los gráficos.");
         }
         return true;
     }
@@ -185,7 +191,7 @@ public:
     void close(IPlayer& player) {
         if (!erase(player)) return;
         closedAt_[player.getID()] = Time::now();
-        if (graphic_.count(player.getID())) {
+        if (!plain_.count(player.getID())) {
             if (auto* draws = queryExtension<IPlayerTextDrawData>(player)) draws->endSelection();
         }
     }
@@ -205,7 +211,7 @@ public:
     bool onPlayerCancelTextDrawSelection(IPlayer& player) override {
         const auto it = closedAt_.find(player.getID());
         if (it != closedAt_.end() && Time::now() - it->second < std::chrono::milliseconds(700)) return true;
-        if (graphic_.count(player.getID())) erase(player);
+        if (!plain_.count(player.getID())) erase(player);
         return true;
     }
 
@@ -244,7 +250,7 @@ private:
     PlayerTasks& tasks_;
     ITextDrawsComponent*& component_;
     IDialogsComponent*& dialogs_;
-    std::unordered_set<int> graphic_;  // who asked for drawn windows
+    std::unordered_set<int> plain_;  // who asked for plain dialogs
     std::unordered_map<int, Window> open_;
     std::unordered_map<int, TimePoint> closedAt_;
 };

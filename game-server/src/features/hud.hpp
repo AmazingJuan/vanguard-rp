@@ -77,7 +77,8 @@ private:
         ids.clear();
     }
 
-    /// The box under the radar, repainted only when what it says changes.
+    /// Brand, zone and guide in one column at the bottom centre, clear of the
+    /// radar and the chat. Repainted only when what it says changes.
     void refresh(IPlayer& player) {
         namespace theme = rp::domain::theme;
         auto* draws = queryExtension<IPlayerTextDrawData>(player);
@@ -89,15 +90,17 @@ private:
         if (says == screen.shown && !screen.place.empty()) return;
         screen.shown = says;
         clear(*draws, screen.place);
-        screen.place = {draw::box(*draws, {30.0f, 428.0f, 118.0f, 14.0f}, theme::kPanel),
-                        draw::box(*draws, {30.0f, 428.0f, 3.0f, 14.0f}, theme::kGold),
-                        draw::text(*draws, {38.0f, 430.0f}, theme::fit(zone, 26), 1.0f, theme::kText),
-                        draw::text(*draws, {636.0f, 432.0f}, "VANGUARD RP", 1.2f, theme::kGold,
-                                   TextDrawAlignment_Right)};
-        if (!screen.guide.empty()) {
-            screen.place.push_back(draw::box(*draws, {152.0f, 428.0f, 140.0f, 14.0f}, theme::kPanel));
-            screen.place.push_back(
-                draw::text(*draws, {158.0f, 430.0f}, theme::fit(screen.guide, 32), 1.0f, theme::kGold));
+        const bool guiding = !screen.guide.empty();
+        const float top = guiding ? 406.0f : 418.0f;
+        screen.place = {
+            draw::box(*draws, {230.0f, top, 180.0f, guiding ? 36.0f : 24.0f}, theme::kPanel),
+            draw::box(*draws, {230.0f, top, 180.0f, 2.0f}, theme::kGold),
+            draw::text(*draws, {320.0f, top + 3.0f}, "VANGUARD RP", 0.8f, theme::kGold, TextDrawAlignment_Center),
+            draw::text(*draws, {320.0f, top + 12.0f}, theme::fit(zone, 32), 1.0f, theme::kText,
+                       TextDrawAlignment_Center)};
+        if (guiding) {
+            screen.place.push_back(draw::text(*draws, {320.0f, top + 24.0f}, theme::fit(screen.guide, 36), 0.95f,
+                                              theme::kMuted, TextDrawAlignment_Center));
         }
     }
 

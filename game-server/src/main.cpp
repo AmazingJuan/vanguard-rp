@@ -26,7 +26,6 @@
 #include "features/social.hpp"
 #include "features/staff_commands.hpp"
 #include "features/teleport.hpp"
-#include "features/ui_check.hpp"
 
 namespace {
 
@@ -107,7 +106,6 @@ public:
         features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
         features_.push_back(std::move(gps));  // after the others: it closes the Y menu
         features_.push_back(std::move(hud));
-        features_.push_back(std::make_unique<rp::features::UiCheck>(*tasks_, textDraws_));
         features_.push_back(std::move(dialogs));
         features_.push_back(std::move(panels));
         features_.push_back(std::move(interaction));
