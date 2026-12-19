@@ -26,6 +26,9 @@ public:
     /// A second line by the zone, for whoever is guiding the player. Empty to remove it.
     void guide(IPlayer& player, const std::string& text) { screens_[player.getID()].guide = text; }
 
+    /// A third line, for what someone is using (the fuel of a vehicle). Empty to remove it.
+    void status(IPlayer& player, const std::string& text) { screens_[player.getID()].status = text; }
+
     /// A short notice in the middle of the lower half of the screen.
     void notice(IPlayer& player, const std::string& text) {
         namespace theme = rp::domain::theme;
@@ -67,6 +70,7 @@ private:
         std::vector<int> notice;
         std::string shown;
         std::string guide;
+        std::string status;
         TimePoint noticeUntil{};
     };
 
@@ -86,21 +90,27 @@ private:
         Screen& screen = screens_[player.getID()];
         const Vector3 at = player.getPosition();
         const std::string zone(player.getInterior() ? "Interior" : rp::domain::zoneName(at.x, at.y));
-        const std::string says = zone + "\n" + screen.guide;
+        const std::string says = zone + "\n" + screen.guide + "\n" + screen.status;
         if (says == screen.shown && !screen.place.empty()) return;
         screen.shown = says;
         clear(*draws, screen.place);
-        const bool guiding = !screen.guide.empty();
-        const float top = guiding ? 406.0f : 418.0f;
+        std::vector<const std::string*> extra;
+        for (const std::string* line : {&screen.guide, &screen.status}) {
+            if (!line->empty()) extra.push_back(line);
+        }
+        const float height = 24.0f + 12.0f * static_cast<float>(extra.size());
+        const float top = 442.0f - height;
         screen.place = {
-            draw::box(*draws, {230.0f, top, 180.0f, guiding ? 36.0f : 24.0f}, theme::kPanel),
+            draw::box(*draws, {230.0f, top, 180.0f, height}, theme::kPanel),
             draw::box(*draws, {230.0f, top, 180.0f, 2.0f}, theme::kGold),
             draw::text(*draws, {320.0f, top + 3.0f}, "VANGUARD RP", 0.8f, theme::kGold, TextDrawAlignment_Center),
             draw::text(*draws, {320.0f, top + 12.0f}, theme::fit(zone, 32), 1.0f, theme::kText,
                        TextDrawAlignment_Center)};
-        if (guiding) {
-            screen.place.push_back(draw::text(*draws, {320.0f, top + 24.0f}, theme::fit(screen.guide, 36), 0.95f,
-                                              theme::kMuted, TextDrawAlignment_Center));
+        float y = top + 24.0f;
+        for (const std::string* line : extra) {
+            screen.place.push_back(draw::text(*draws, {320.0f, y}, theme::fit(*line, 36), 0.95f, theme::kMuted,
+                                              TextDrawAlignment_Center));
+            y += 12.0f;
         }
     }
 
