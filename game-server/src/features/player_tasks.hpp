@@ -67,6 +67,9 @@ public:
         return found;
     }
 
+    /// Backend calls that failed since the last time this was asked.
+    int takeErrors() { return std::exchange(errors_, 0); }
+
     /// Kicks a moment later, so the player can read why.
     void kickSoon(rp::core::SessionTicket ticket) {
         kicks_.push_back({ticket, Time::now() + std::chrono::milliseconds(500)});
@@ -116,6 +119,7 @@ public:
                 }
                 if (!out.first) {
                     core.printLn("[rp] %s", out.second.c_str());
+                    ++errors_;
                     say(*player, "El servidor no está disponible. Vuelve a intentarlo en un momento.");
                     kickSoon(ticket);
                     return;
@@ -128,6 +132,7 @@ private:
     static constexpr std::size_t kClientLineLimit = 144;
 
     std::vector<std::pair<rp::core::SessionTicket, TimePoint>> kicks_;
+    int errors_ = 0;
     std::unordered_map<int, rp::domain::Watch> watched_;
     std::unordered_map<int, rp::domain::Window> calls_;
 };
