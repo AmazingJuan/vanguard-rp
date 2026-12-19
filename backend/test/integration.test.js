@@ -1,0 +1,111 @@
+// Needs a running backend: see "Tests" in the README.
+const test = require('node:test');
+const assert = require('node:assert');
+const { join } = require('node:path');
+const { randomBytes } = require('node:crypto');
+const grpc = require('@grpc/grpc-js');
+const protoLoader = require('@grpc/proto-loader');
+
+const root = process.env.PROTO_DIR ?? join(__dirname, '..', '..', 'proto');
+const pkg = grpc.loadPackageDefinition(
+  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto'], {
+    includeDirs: [root],
+    defaults: true,
+  }),
+).rp;
+
+const address = process.env.BACKEND_ADDRESS ?? '127.0.0.1:50051';
+const creds = grpc.credentials.createInsecure();
+const auth = new pkg.auth.AuthService(address, creds);
+const characters = new pkg.character.CharacterService(address, creds);
+
+function call(client, method, request, secret = process.env.GRPC_SHARED_SECRET) {
+  const metadata = new grpc.Metadata();
+  metadata.set('x-server-secret', secret);
+  return new Promise((resolve, reject) => {
+    client[method](request, metadata, (err, res) => (err ? reject(err) : resolve(res)));
+  });
+}
+
+const letters = () =>
+  [...randomBytes(8)].map((b) => String.fromCharCode(97 + (b % 26))).join('');
+
+async function newAccount(serverId = 'test-1') {
+  const username = `u_${letters()}`;
+  const res = await call(auth, 'Register', { username, password: 'secreta123', serverId });
+  assert.equal(res.status, 1);
+  return { username, session: { accountId: res.accountId, sessionToken: res.sessionToken } };
+}
+
+async function newCharacter(session) {
+  const name = letters();
+  const res = await call(characters, 'CreateCharacter', {
+    ...session,
+    name: `${name[0].toUpperCase()}${name.slice(1)}_Prueba`,
+    skinId: 26,
+  });
+  assert.equal(res.status, 1);
+  return res.character.id;
+}
+
+test('rejects calls without the shared secret', async () => {
+  await assert.rejects(call(auth, 'Ping', {}, 'wrong'), { code: grpc.status.UNAUTHENTICATED });
+  await assert.rejects(call(characters, 'ListCharacters', {}, ''), {
+    code: grpc.status.UNAUTHENTICATED,
+  });
+});
+
+test('saves zero health, armor, interior and world', async () => {
+  const { session } = await newAccount();
+  const characterId = await newCharacter(session);
+  const save = (state) => call(characters, 'SaveCharacterState', { ...session, characterId, ...state });
+
+  await save({ health: 50, armor: 40, transform: { position: { x: 1, y: 2, z: 3 }, interior: 5, virtualWorld: 9, angle: 90 } });
+  // Zero-valued fields are left off the wire, as the C++ client does.
+  assert.equal((await save({ transform: { position: { x: 4, y: 5, z: 6 } } })).status, 1);
+
+  const { character } = await call(characters, 'LoadCharacter', { ...session, characterId });
+  assert.equal(character.health, 0);
+  assert.equal(character.armor, 0);
+  assert.equal(character.transform.interior, 0);
+  assert.equal(character.transform.virtualWorld, 0);
+  assert.equal(character.transform.angle, 0);
+  assert.equal(character.transform.position.x, 4);
+});
+
+test('requires a live session and ownership of the character', async () => {
+  const owner = await newAccount();
+  const other = await newAccount();
+  const characterId = await newCharacter(owner.session);
+
+  const forged = { accountId: owner.session.accountId, sessionToken: other.session.sessionToken };
+  assert.equal((await call(characters, 'ListCharacters', forged)).status, 8);
+  assert.equal((await call(characters, 'LoadCharacter', { ...other.session, characterId })).status, 5);
+  const save = await call(characters, 'SaveCharacterState', { ...other.session, characterId, health: 1 });
+  assert.equal(save.status, 5);
+});
+
+test('one session per account, renewed by heartbeat and released by logout', async () => {
+  const { username, session } = await newAccount();
+  const login = () => call(auth, 'Login', { username, password: 'secreta123', serverId: 'test-1' });
+
+  assert.equal((await login()).status, 4);
+  assert.deepEqual((await call(auth, 'Heartbeat', { sessions: [session] })).lostAccountIds, []);
+
+  await call(auth, 'Logout', { ...session, sessionToken: 'not-mine' });
+  assert.equal((await login()).status, 4);
+
+  await call(auth, 'Logout', session);
+  assert.deepEqual((await call(auth, 'Heartbeat', { sessions: [session] })).lostAccountIds, [session.accountId]);
+  assert.equal((await login()).status, 1);
+});
+
+test('a restarting game server releases only its own sessions', async () => {
+  const mine = await newAccount(`srv-${letters()}`);
+  const serverId = `srv-${letters()}`;
+  const theirs = await newAccount(serverId);
+
+  assert.equal((await call(auth, 'ResetSessions', { serverId })).released, 1);
+  assert.equal((await call(characters, 'ListCharacters', theirs.session)).status, 8);
+  assert.equal((await call(characters, 'ListCharacters', mine.session)).status, 1);
+});

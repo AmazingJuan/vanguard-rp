@@ -1,46 +1,61 @@
+# Solo el puerto del juego se publica; Postgres, Redis y el backend quedan en la red interna.
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: rp-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: rp_user
-      POSTGRES_PASSWORD: rp_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en infra/.env}
       POSTGRES_DB: rp_db
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ../backend/migrations:/docker-entrypoint-initdb.d:ro
+      - ../backend/migrations:/docker-entrypoint-initdb.d:ro,z
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rp_user -d rp_db"]
-      interval: 5s
+      # -h obliga a TCP: durante la inicialización solo responde el socket local.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rp_user -d rp_db"]
+      interval: 3s
       timeout: 5s
-      retries: 5
+      retries: 20
 
   redis:
     image: redis:7-alpine
-    container_name: rp-redis
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?define REDIS_PASSWORD en infra/.env}"]
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
+      interval: 3s
       timeout: 5s
-      retries: 5
+      retries: 20
 
-  nats:
-    image: nats:2.10-alpine
-    container_name: rp-nats
+  backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
     restart: unless-stopped
-    command: ["-js", "-m", "8222"]
+    environment:
+      DATABASE_URL: postgresql://rp_user:${POSTGRES_PASSWORD}@postgres:5432/rp_db
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      GRPC_BIND_ADDRESS: 0.0.0.0:50051
+      GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:?define GRPC_SHARED_SECRET en infra/.env}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  game:
+    build:
+      context: ..
+      dockerfile: game-server/docker/Dockerfile
+    restart: unless-stopped
+    environment:
+      BACKEND_ADDRESS: backend:50051
+      GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET}
+      SERVER_ID: omp-1
     ports:
-      - "4222:4222"
-      - "8222:8222"
+      - "7777:7777/udp"
+    depends_on:
+      - backend
 
 volumes:
   postgres_data:

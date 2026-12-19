@@ -4,11 +4,16 @@ package rp.auth;
 
 import "common/types.proto";
 
+// Todas las llamadas exigen la cabecera `x-server-secret`.
 service AuthService {
   rpc Ping (PingRequest) returns (PingResponse);
   rpc Register (RegisterRequest) returns (AuthResponse);
   rpc Login (LoginRequest) returns (AuthResponse);
   rpc Logout (LogoutRequest) returns (LogoutResponse);
+  // Renueva las sesiones conectadas; devuelve las que ya no son válidas.
+  rpc Heartbeat (HeartbeatRequest) returns (HeartbeatResponse);
+  // Libera las sesiones que un game server dejó abiertas (se llama al arrancar).
+  rpc ResetSessions (ResetSessionsRequest) returns (ResetSessionsResponse);
 }
 
 message PingRequest {
@@ -25,12 +30,14 @@ message RegisterRequest {
   string username = 1;
   string password = 2;
   string ip_address = 3;
+  string server_id = 4;
 }
 
 message LoginRequest {
   string username = 1;
   string password = 2;
   string ip_address = 3;
+  string server_id = 4;
 }
 
 message AuthResponse {
@@ -47,4 +54,25 @@ message LogoutRequest {
 
 message LogoutResponse {
   bool ok = 1;
+}
+
+message SessionRef {
+  string account_id = 1;
+  string session_token = 2;
+}
+
+message HeartbeatRequest {
+  repeated SessionRef sessions = 1;
+}
+
+message HeartbeatResponse {
+  repeated string lost_account_ids = 1;
+}
+
+message ResetSessionsRequest {
+  string server_id = 1;
+}
+
+message ResetSessionsResponse {
+  int32 released = 1;
 }

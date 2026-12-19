@@ -1,0 +1,15 @@
+# Build from the repo root: the backend reads ../../proto at runtime.
+FROM docker.io/library/node:24-bookworm-slim AS build
+WORKDIR /app/backend
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY backend ./
+RUN npm run build && npm prune --omit=dev
+
+FROM docker.io/library/node:24-bookworm-slim
+WORKDIR /app/backend
+COPY --from=build /app/backend/node_modules ./node_modules
+COPY --from=build /app/backend/dist ./dist
+COPY proto /app/proto
+USER node
+CMD ["node", "dist/main"]

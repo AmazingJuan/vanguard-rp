@@ -22,6 +22,7 @@ public:
     int playerId() const noexcept { return playerId_; }
     SessionState state() const noexcept { return state_; }
     const std::string& accountId() const noexcept { return accountId_; }
+    const std::string& sessionToken() const noexcept { return sessionToken_; }
     const std::string& characterId() const noexcept { return characterId_; }
     bool isDirty() const noexcept { return dirty_; }
 

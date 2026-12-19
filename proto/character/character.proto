@@ -33,6 +33,7 @@ message CharacterData {
 
 message ListCharactersRequest {
   string account_id = 1;
+  string session_token = 2;
 }
 
 message ListCharactersResponse {
@@ -44,6 +45,7 @@ message CreateCharacterRequest {
   string account_id = 1;
   string name = 2;
   int32 skin_id = 3;
+  string session_token = 4;
 }
 
 message CreateCharacterResponse {
@@ -55,6 +57,7 @@ message CreateCharacterResponse {
 message LoadCharacterRequest {
   string account_id = 1;
   string character_id = 2;
+  string session_token = 3;
 }
 
 message LoadCharacterResponse {
@@ -68,6 +71,8 @@ message SaveCharacterStateRequest {
   float health = 2;
   float armor = 3;
   rp.common.Transform transform = 4;
+  string account_id = 5;
+  string session_token = 6;
 }
 
 message SaveCharacterStateResponse {

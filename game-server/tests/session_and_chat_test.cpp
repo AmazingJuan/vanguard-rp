@@ -1,7 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <stdexcept>
+#include <string>
+#include <thread>
+
 #include "core/async_dispatcher.hpp"
 #include "core/player_session.hpp"
+#include "core/session_registry.hpp"
 #include "domain/systems/chat_system.hpp"
 
 TEST(PlayerSessionTest, EnforcesValidStateTransitions) {
@@ -51,4 +57,36 @@ TEST(AsyncDispatcherTest, RunsWorkOffThreadAndCallbacksOnMainThread) {
     }
 
     EXPECT_EQ(callbackValue, 42);
+}
+
+TEST(AsyncDispatcherTest, ReportsExceptionsInsteadOfTerminating) {
+    rp::core::AsyncDispatcher dispatcher(1);
+    std::string error;
+    bool callbackRan = false;
+    dispatcher.onError([&error](const char* what) { error = what; });
+
+    dispatcher.dispatch(
+        []() -> int { throw std::runtime_error("boom"); },
+        [&callbackRan](int) { callbackRan = true; });
+
+    for (int i = 0; i < 100 && error.empty(); ++i) {
+        dispatcher.drain();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+
+    EXPECT_EQ(error, "boom");
+    EXPECT_FALSE(callbackRan);
+}
+
+TEST(SessionRegistryTest, RejectsRepliesForAPlayerWhoLeft) {
+    rp::core::SessionRegistry sessions;
+    const auto first = sessions.connect(7);
+    ASSERT_NE(sessions.find(first), nullptr);
+
+    sessions.disconnect(7);
+    EXPECT_EQ(sessions.find(first), nullptr);
+
+    const auto second = sessions.connect(7);  // the server reuses the playerid
+    EXPECT_EQ(sessions.find(first), nullptr);
+    EXPECT_NE(sessions.find(second), nullptr);
 }

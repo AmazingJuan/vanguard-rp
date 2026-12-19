@@ -1,42 +1,57 @@
-import { Controller } from '@nestjs/common';
+import { Controller, UseGuards } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
-import { CharacterService } from './character.service';
+import { ServerSecretGuard } from '../infrastructure/server-secret.guard';
+import { RedisService } from '../infrastructure/redis.service';
+import { CharacterService, CharacterState } from './character.service';
+
+const STATUS_SESSION_INVALID = 8;
+
+interface Session {
+  accountId: string;
+  sessionToken: string;
+}
 
 @Controller()
+@UseGuards(ServerSecretGuard)
 export class CharacterController {
-  constructor(private readonly characterService: CharacterService) {}
+  constructor(
+    private readonly characterService: CharacterService,
+    private readonly redis: RedisService,
+  ) {}
 
   @GrpcMethod('CharacterService', 'ListCharacters')
-  listCharacters(data: { accountId: string }) {
-    return this.characterService.listCharacters(data.accountId);
+  listCharacters(data: Session) {
+    return this.withSession(data, () =>
+      this.characterService.listCharacters(data.accountId),
+    );
   }
 
   @GrpcMethod('CharacterService', 'CreateCharacter')
-  createCharacter(data: { accountId: string; name: string; skinId: number }) {
-    return this.characterService.createCharacter(
-      data.accountId,
-      data.name,
-      data.skinId,
+  createCharacter(data: Session & { name: string; skinId: number }) {
+    return this.withSession(data, () =>
+      this.characterService.createCharacter(data.accountId, data.name, data.skinId),
     );
   }
 
   @GrpcMethod('CharacterService', 'LoadCharacter')
-  loadCharacter(data: { accountId: string; characterId: string }) {
-    return this.characterService.loadCharacter(data.accountId, data.characterId);
+  loadCharacter(data: Session & { characterId: string }) {
+    return this.withSession(data, () =>
+      this.characterService.loadCharacter(data.accountId, data.characterId),
+    );
   }
 
   @GrpcMethod('CharacterService', 'SaveCharacterState')
-  saveCharacterState(data: {
-    characterId: string;
-    health: number;
-    armor: number;
-    transform?: {
-      position?: { x: number; y: number; z: number };
-      angle?: number;
-      interior?: number;
-      virtualWorld?: number;
-    };
-  }) {
-    return this.characterService.saveCharacterState(data);
+  saveCharacterState(data: Session & CharacterState) {
+    return this.withSession(data, () =>
+      this.characterService.saveCharacterState(data.accountId, data),
+    );
+  }
+
+  private async withSession<T>(session: Session, action: () => Promise<T>) {
+    const valid = await this.redis.holdsSessionLock(
+      session.accountId,
+      session.sessionToken,
+    );
+    return valid ? action() : { status: STATUS_SESSION_INVALID };
   }
 }

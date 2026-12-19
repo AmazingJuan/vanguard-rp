@@ -1,0 +1,3 @@
+[submodule "game-server/sdk"]
+	path = game-server/sdk
+	url = https://github.com/openmultiplayer/open.mp-sdk
