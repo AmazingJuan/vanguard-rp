@@ -61,6 +61,15 @@ Con **N** se abre la mochila: usar, dar o tirar. Lo que está en el suelo se rec
 una hora). Toda puerta que lleve a un 24/7, pizzería, hamburguesería, bar o tienda de armas es una
 tienda: se compra y vende desde dentro con **Y**. Morir cuesta $100 de hospital.
 
+### Trabajos
+
+Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
+
+- **Reparto:** en la central (junto al aeropuerto), **Y** → te prestan una moto y marcan el destino.
+  Paga según la distancia.
+- **Pesca:** con una caña (24/7), en el muelle, **Y** → Pescar. Cuando pique, **espacio**. El pescado
+  se vende en los 24/7.
+
 | Comando | Qué hace |
 |---|---|
 | texto normal | Hablar (20 m) |
@@ -69,6 +78,7 @@ tienda: se compra y vende desde dentro con **Y**. Morir cuesta $100 de hospital.
 | `/b` | Fuera de rol, local |
 | `/ayuda` | Lista de comandos |
 | `/gps` | Marcar un sitio en el radar |
+| `/pescar` | Lanzar el sedal en el muelle |
 | `/inv` | Abrir la mochila |
 | `/puerta` | Staff: crear una puerta donde estás |
 | `/dinero` | Efectivo y banco |
