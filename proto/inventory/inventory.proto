@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package rp.inventory;
+
+import "common/types.proto";
+
+// What characters carry, what lies on the ground and what shops trade.
+service InventoryService {
+  rpc GetInventory (InventoryRequest) returns (InventoryResponse);
+  rpc UseItem (ItemRequest) returns (ItemResult);
+  rpc GiveItem (ItemRequest) returns (ItemResult);
+  rpc DropItem (ItemRequest) returns (ItemResult);
+  rpc PickUp (PickUpRequest) returns (ItemResult);
+  rpc ListGround (ListGroundRequest) returns (ListGroundResponse);
+  // The shop behind a door; the game server checks the person is inside it.
+  rpc GetShop (ShopRequest) returns (ShopResponse);
+  rpc Buy (TradeRequest) returns (ItemResult);
+  rpc Sell (TradeRequest) returns (ItemResult);
+}
+
+message Item {
+  string key = 1;
+  string name = 2;
+  int32 quantity = 3;
+  bool usable = 4;
+  int64 price = 5;  // shops only
+}
+
+message InventoryRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+}
+
+message InventoryResponse {
+  rp.common.StatusCode status = 1;
+  repeated Item items = 2;
+}
+
+message ItemRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  string item = 4;
+  string target_character_id = 5;    // GiveItem
+  rp.common.Transform at = 6;        // DropItem
+}
+
+message PickUpRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  int32 ground_id = 4;
+}
+
+message ItemResult {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  // Effects of using an item, for the game server to apply.
+  float heal = 3;
+  float armor = 4;
+  int64 cash = 5;
+  // What lies on the ground changed.
+  bool ground_changed = 6;
+  string item_name = 7;
+}
+
+message GroundItem {
+  int32 id = 1;
+  string item = 2;
+  string name = 3;
+  int32 model = 4;
+  rp.common.Transform at = 5;
+}
+
+message ListGroundRequest {}
+
+message ListGroundResponse {
+  repeated GroundItem items = 1;
+}
+
+message ShopRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  int32 door_id = 4;
+}
+
+message ShopResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  repeated Item for_sale = 3;
+  // What this person carries that the shop buys, with what it pays.
+  repeated Item wanted = 4;
+}
+
+message TradeRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  int32 door_id = 4;
+  string item = 5;
+}

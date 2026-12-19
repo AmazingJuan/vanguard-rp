@@ -13,7 +13,9 @@
 #include "features/gps.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
+#include "features/inventory.hpp"
 #include "features/landmarks.hpp"
+#include "features/medical.hpp"
 #include "features/money.hpp"
 #include "features/persistence.hpp"
 #include "features/roleplay_chat.hpp"
@@ -58,6 +60,8 @@ public:
 
         world_ = std::make_unique<rp::infrastructure::WorldGateway>(*rpc_);
 
+        inventory_ = std::make_unique<rp::infrastructure::InventoryGateway>(*rpc_);
+
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
         economy_ = std::make_unique<rp::infrastructure::EconomyGateway>(*rpc_);
@@ -77,8 +81,13 @@ public:
         auto hud = std::make_unique<rp::features::Hud>(*tasks_);
         auto gps = std::make_unique<rp::features::Gps>(*tasks_, checkpoints_, *dialogs, *hud, *interaction);
         rp::features::addLandmarks(*gps);
-        features_.push_back(std::make_unique<rp::features::Doors>(*tasks_, *world_, pickups_, labels_, *dialogs,
-                                                                  *interaction, *hud, *gps));
+        auto doors = std::make_unique<rp::features::Doors>(*tasks_, *world_, pickups_, labels_, *dialogs,
+                                                           *interaction, *hud, *gps);
+        auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, pickups_, labels_,
+                                                                   *dialogs, *interaction, *hud, *doors);
+        features_.push_back(std::move(doors));
+        features_.push_back(std::move(inventory));
+        features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
         features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
         features_.push_back(std::move(gps));  // after the others: it closes the Y menu
         features_.push_back(std::move(hud));
@@ -142,6 +151,7 @@ private:
     std::unique_ptr<rp::infrastructure::AdminGateway> admin_;
     std::unique_ptr<rp::infrastructure::EconomyGateway> economy_;
     std::unique_ptr<rp::infrastructure::WorldGateway> world_;
+    std::unique_ptr<rp::infrastructure::InventoryGateway> inventory_;
     std::unique_ptr<rp::core::AsyncDispatcher> io_;
     std::unique_ptr<rp::features::PlayerTasks> tasks_;
     std::vector<std::unique_ptr<rp::features::Feature>> features_;

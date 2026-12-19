@@ -13,6 +13,7 @@ export const TEST_USERS = [
 export const TEST_DOORS = [
   { name: 'Bar del Aeropuerto', x: 1650.0, interior: 'Bar', price: 0 },
   { name: 'Casa de prueba', x: 1634.0, interior: 'Casa de CJ', price: 1500 },
+  { name: 'Súper del Aeropuerto', x: 1658.0, interior: 'Tienda 24/7', price: 0 },
 ];
 
 /// Development only (SEED_TEST_USER=true): keeps a known account to try the server.
@@ -43,13 +44,23 @@ export class TestUserSeeder implements OnApplicationBootstrap {
       this.logger.warn(`Test user ready: ${user.username}`);
     }
 
+    // Something in the pockets of the first one, to try using, giving and selling.
+    await this.db.query(
+      `INSERT INTO inventory_items (character_id, item, quantity)
+       SELECT c.id, i.item, i.quantity FROM characters c,
+         (VALUES ('sandwich', 3), ('medkit', 1), ('rod', 1)) AS i(item, quantity)
+       WHERE c.name = $1
+       ON CONFLICT DO NOTHING`,
+      [TEST_USERS[0].character],
+    );
+
     for (const door of TEST_DOORS) {
       const inside = INTERIORS[door.interior];
       await this.db.query(
-        `INSERT INTO doors (name, out_x, out_y, out_z, out_angle, in_x, in_y, in_z, in_angle, in_interior, price)
-         SELECT $1::varchar, $2, -2335.0, 13.54, 0, $3, $4, $5, $6, $7, $8
+        `INSERT INTO doors (name, out_x, out_y, out_z, out_angle, in_x, in_y, in_z, in_angle, in_interior, price, interior_name)
+         SELECT $1::varchar, $2, -2335.0, 13.54, 0, $3, $4, $5, $6, $7, $8, $9
          WHERE NOT EXISTS (SELECT 1 FROM doors WHERE name = $1::varchar)`,
-        [door.name, door.x, inside.x, inside.y, inside.z, inside.angle, inside.interior, door.price],
+        [door.name, door.x, inside.x, inside.y, inside.z, inside.angle, inside.interior, door.price, door.interior],
       );
     }
   }

@@ -19,6 +19,7 @@ struct Door {
     Spot inside;
     long long price;  // 0 when not for sale
     bool owned;
+    bool shop = false;
 };
 
 /// Same numbers as rp.world.DoorAction.

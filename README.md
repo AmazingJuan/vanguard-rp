@@ -35,8 +35,9 @@ Con `SEED_TEST_USER=true` en `infra/.env` existe siempre:
 | `Prueba` (staff) | `prueba123` | `Carlos_Prueba` |
 | `Prueba2` | `prueba123` | `Ana_Prueba` |
 
-Junto al punto de aparición quedan dos puertas de ejemplo: **Bar del Aeropuerto** y **Casa de
-prueba** (en venta por $1500).
+Junto al punto de aparición quedan tres puertas de ejemplo: **Bar del Aeropuerto**, **Súper del
+Aeropuerto** y **Casa de prueba** (en venta por $1500). `Prueba` lleva bocadillos, un botiquín y
+una caña.
 
 No activarlo en producción: la contraseña es pública.
 
@@ -54,6 +55,12 @@ El staff (rango 2) crea una puerta desde la calle con `/puerta`: nombre e interi
 **F**; con **Y** se compra, se cierra con llave, se dan copias, se vende (devuelve la mitad) o, si
 eres staff, se le pone precio o se borra. Desde dentro siempre se puede salir.
 
+### Mochila y tiendas
+
+Con **N** se abre la mochila: usar, dar o tirar. Lo que está en el suelo se recoge con **Y** (dura
+una hora). Toda puerta que lleve a un 24/7, pizzería, hamburguesería, bar o tienda de armas es una
+tienda: se compra y vende desde dentro con **Y**. Morir cuesta $100 de hospital.
+
 | Comando | Qué hace |
 |---|---|
 | texto normal | Hablar (20 m) |
@@ -62,6 +69,7 @@ eres staff, se le pone precio o se borra. Desde dentro siempre se puede salir.
 | `/b` | Fuera de rol, local |
 | `/ayuda` | Lista de comandos |
 | `/gps` | Marcar un sitio en el radar |
+| `/inv` | Abrir la mochila |
 | `/puerta` | Staff: crear una puerta donde estás |
 | `/dinero` | Efectivo y banco |
 | `/pagar id cantidad` | Entregar efectivo a alguien a tu lado |

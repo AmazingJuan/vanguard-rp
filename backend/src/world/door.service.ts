@@ -5,6 +5,7 @@ import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { charge, reward } from '../economy/ledger';
 import { DatabaseService } from '../infrastructure/database.service';
+import { shopOf } from '../inventory/items';
 import {
   DOOR_NAME,
   DOOR_STAFF_LEVEL,
@@ -49,6 +50,7 @@ interface DoorRow {
   price: string;
   owner_character_id: string | null;
   locked: boolean;
+  interior_name: string;
 }
 
 const state = (row: DoorRow) => ({ price: Number(row.price), ownerId: row.owner_character_id, locked: row.locked });
@@ -80,6 +82,7 @@ export class DoorService {
         },
         price: d.owner_character_id ? 0 : Number(d.price),
         owned: d.owner_character_id !== null,
+        shop: shopOf(d.interior_name) !== undefined,
       })),
     };
   }
@@ -122,9 +125,9 @@ export class DoorService {
       const inside = INTERIORS[req.interior];
       await this.db.withTransaction(async (client) => {
         const inserted = await client.query<{ id: number }>(
-          `INSERT INTO doors (name, out_x, out_y, out_z, out_angle, in_x, in_y, in_z, in_angle, in_interior)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-          [name, at.x, at.y, at.z, req.outside?.angle ?? 0, inside.x, inside.y, inside.z, inside.angle, inside.interior],
+          `INSERT INTO doors (name, out_x, out_y, out_z, out_angle, in_x, in_y, in_z, in_angle, in_interior, interior_name)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+          [name, at.x, at.y, at.z, req.outside?.angle ?? 0, inside.x, inside.y, inside.z, inside.angle, inside.interior, req.interior],
         );
         await this.audit(client, 'DOOR_CREATE', who.id, { doorId: inserted.rows[0].id, name });
       });
