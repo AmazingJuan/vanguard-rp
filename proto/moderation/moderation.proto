@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package rp.moderation;
+
+import "common/types.proto";
+
+// Player reports, the staff watch list and sanctions by name. Every staff call is
+// checked against the caller's rank and written to the audit log.
+service ModerationService {
+  rpc Report (ModerationRequest) returns (ModerationResponse);
+  rpc OpenReports (ModerationRequest) returns (ReportsResponse);
+  rpc CloseReport (ModerationRequest) returns (ModerationResponse);
+  rpc Watch (ModerationRequest) returns (ModerationResponse);
+  rpc Unwatch (ModerationRequest) returns (ModerationResponse);
+  rpc Watchlist (ModerationRequest) returns (ModerationResponse);
+  rpc History (ModerationRequest) returns (ModerationResponse);
+  rpc Ban (ModerationRequest) returns (ModerationResponse);
+  rpc Unban (ModerationRequest) returns (ModerationResponse);
+  rpc SetStaffLevel (ModerationRequest) returns (ModerationResponse);
+  // Someone entered the world: tells the staff when they are being watched.
+  rpc Arrived (ModerationRequest) returns (ModerationResponse);
+}
+
+message ModerationRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  string target_character_id = 4;  // Report
+  string name = 5;                 // account or character name, for commands typed by name
+  string reason = 6;
+  int32 number = 7;                // report id, ban hours or staff level
+}
+
+message ModerationResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  repeated string lines = 3;
+  // Who on the staff should be told, and what.
+  repeated string staff_account_ids = 4;
+  string notice = 5;
+}
+
+message Report {
+  int32 id = 1;
+  string reporter = 2;
+  string target = 3;
+  string target_character_id = 4;
+  string reason = 5;
+  int32 minutes_ago = 6;
+}
+
+message ReportsResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  repeated Report reports = 3;
+}
