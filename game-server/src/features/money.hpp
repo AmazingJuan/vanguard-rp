@@ -33,7 +33,7 @@ public:
             }
             options.push_back({"Ver mi dinero", [this](IPlayer&, rp::core::SessionTicket t) {
                                    showBalance(t);
-                               }});
+                               }, true});
         });
     }
 

@@ -20,6 +20,7 @@
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
 #include "features/inventory.hpp"
+#include "features/key_hints.hpp"
 #include "features/landmarks.hpp"
 #include "features/moderation.hpp"
 #include "features/medical.hpp"
@@ -88,6 +89,7 @@ public:
 
         guideGateway_ = std::make_unique<rp::infrastructure::GuideGateway>(*rpc_);
 
+
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
         moderationGateway_ = std::make_unique<rp::infrastructure::ModerationGateway>(*rpc_);
@@ -152,6 +154,7 @@ public:
         features_.push_back(std::move(doors));
         features_.push_back(std::move(inventory));
         features_.push_back(std::move(help));  // last in the Y menu
+        features_.push_back(std::make_unique<rp::features::KeyHints>(*tasks_, *interaction, *panels));
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
         features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
         features_.push_back(std::move(moderation));

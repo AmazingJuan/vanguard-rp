@@ -51,10 +51,10 @@ public:
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
             options.push_back({"GPS: ir a un sitio",
-                               [this](IPlayer& p, rp::core::SessionTicket) { choose(p); }});
+                               [this](IPlayer& p, rp::core::SessionTicket) { choose(p); }, true});
             if (marks_.count(player.getID())) {
                 options.push_back({"GPS: quitar la marca",
-                                   [this](IPlayer& p, rp::core::SessionTicket) { clear(p); }});
+                                   [this](IPlayer& p, rp::core::SessionTicket) { clear(p); }, true});
             }
         });
     }

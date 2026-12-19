@@ -18,6 +18,8 @@ namespace rp::features {
 struct Option {
     std::string label;
     std::function<void(IPlayer&, rp::core::SessionTicket)> run;
+    /// Offered everywhere (GPS, help, money...), so it says nothing about where you are.
+    bool general = false;
 };
 
 /// The Y key: what can be done here. Each feature adds what it knows about.
@@ -29,6 +31,16 @@ public:
 
     /// Options appear in the order their providers were added.
     void add(Provider provider) { providers_.push_back(std::move(provider)); }
+
+    /// For what should always come first.
+    void addFirst(Provider provider) { providers_.insert(providers_.begin(), std::move(provider)); }
+
+    /// What can be done right now, in the order the menu shows it.
+    std::vector<Option> optionsFor(IPlayer& player, rp::core::SessionTicket ticket) const {
+        std::vector<Option> options;
+        for (const auto& provider : providers_) provider(player, ticket, options);
+        return options;
+    }
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerChangeDispatcher().addEventHandler(this);
@@ -48,8 +60,7 @@ private:
     void open(IPlayer& player) {
         const auto ticket = tasks_.inWorld(player.getID());
         if (!ticket) return;
-        std::vector<Option> options;
-        for (const auto& provider : providers_) provider(player, *ticket, options);
+        std::vector<Option> options = optionsFor(player, *ticket);
         if (options.empty()) {
             PlayerTasks::fail(player, "Aquí no hay nada que hacer.");
             return;

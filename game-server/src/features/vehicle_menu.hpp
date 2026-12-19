@@ -43,7 +43,7 @@ public:
                                    [this](IPlayer& p, rp::core::SessionTicket t) { depot(p, t); }});
             }
             options.push_back({"Mis vehículos",
-                               [this](IPlayer& p, rp::core::SessionTicket t) { locate(p, t); }});
+                               [this](IPlayer& p, rp::core::SessionTicket t) { locate(p, t); }, true});
         });
         gps_.add([this](std::vector<Place>& places) {
             for (const auto& place : vehicles_.places()) {

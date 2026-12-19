@@ -51,7 +51,7 @@ public:
                                        openShop(t, id);
                                    }});
             }
-            options.push_back({"Mochila", [this](IPlayer&, rp::core::SessionTicket t) { open(t); }});
+            options.push_back({"Mochila", [this](IPlayer&, rp::core::SessionTicket t) { open(t); }, true});
         });
     }
 
