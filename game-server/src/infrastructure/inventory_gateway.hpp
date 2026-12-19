@@ -136,7 +136,13 @@ private:
         rpc_.call(*stub_, method, request, r);
         return {r.status() == rp::common::STATUS_CODE_OK, r.message(), r.heal(), r.armor(), r.cash(),
                 r.ground_changed(), r.item_name(), r.skin(),
-                {r.progress().notes().begin(), r.progress().notes().end()}};
+                notesOf(r.progress())};
+    }
+
+    static std::vector<std::string> notesOf(const rp::common::Progress& progress) {
+        std::vector<std::string> lines;
+        for (const auto& note : progress.notes()) lines.push_back(note.title() + ": " + note.text());
+        return lines;
     }
 
     template <typename List>

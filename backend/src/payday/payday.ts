@@ -1,11 +1,12 @@
 import { PoolClient } from 'pg';
+import { Note, NoteKind } from '../common/progress';
 import { reward } from '../economy/ledger';
 import { levelFor } from '../facts/level.rules';
 import { cityDay } from '../missions/missions.rules';
 import { PAYDAYS_PER_DAY, PAYDAY_SECONDS, paydayAmount } from './payday.rules';
 
 export interface Payday {
-  notes: string[];
+  notes: Note[];
   /// Set only when something was paid.
   cash?: number;
 }
@@ -37,5 +38,6 @@ export async function credit(client: PoolClient, characterId: string, seconds: n
   );
   const amount = paydayAmount(levelFor(xp));
   const { cash } = await reward(client, characterId, amount, 'payday');
-  return { notes: [`Una hora de juego: te pagan $${amount}.`], cash };
+  const note: Note = { kind: NoteKind.MONEY, title: 'Paga por jugar', text: 'Una hora de juego', money: amount };
+  return { notes: [note], cash };
 }

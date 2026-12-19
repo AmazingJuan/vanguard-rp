@@ -52,7 +52,7 @@ test('a shop that needs food is offered, with where it is', { skip }, async () =
      VALUES ('Tablón de prueba', 2000, -2000, 13, 0, 0, 0, 0, 0, 17, 'Tienda 24/7') RETURNING id`,
   );
   try {
-    await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 0)', [door.id]);
+    await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 0) ON CONFLICT (door_id) DO UPDATE SET units = 0', [door.id]);
     const needy = await call(board, 'Get', me);
     // Other tests keep shops of their own: some shop is first, and it has a place.
     assert.match(needy.proposals[0].text, /necesita comida$/);

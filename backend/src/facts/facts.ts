@@ -1,20 +1,17 @@
 import { PoolClient } from 'pg';
 import { skyAt } from '../world/clock.rules';
 import { settle } from '../missions/missions';
-import { levelFor, XP_PER_UNIT } from './level.rules';
+import { NoteKind, Progress } from '../common/progress';
+import { levelFor, levelProgress, unlocksAt, XP_PER_UNIT } from './level.rules';
 
 /// Things a character has done. Levels, missions and the board are built on them.
+export type { Progress } from '../common/progress';
 export type FactKind = 'delivery' | 'freight' | 'packing' | 'fish' | 'fish_sold' | 'food_bought';
 
 export interface FactDetails {
   /// Units done (fish, crates), not money.
   amount?: number;
   at?: { x: number; y: number };
-}
-
-/// What the person must be told about besides the action itself (rp.common.Progress).
-export interface Progress {
-  notes: string[];
 }
 
 /// Notes a finished action. Call it inside the transaction of the action, after
@@ -38,8 +35,25 @@ export async function record(
       'UPDATE characters SET xp = xp + $2 WHERE id = $1 RETURNING xp',
       [characterId, gained],
     );
-    const now = levelFor(res.rows[0].xp);
-    if (now > levelFor(res.rows[0].xp - gained)) progress.notes.push(`¡Subes al nivel ${now}!`);
+    const after = res.rows[0].xp;
+    const before = levelProgress(after - gained);
+    const now = levelProgress(after);
+    const leveledUp = now.level > before.level;
+    progress.xp = {
+      gained,
+      level: now.level,
+      fromPercent: before.percent,
+      toPercent: leveledUp ? 100 : now.percent,
+      leveledUp,
+    };
+    if (leveledUp) {
+      const opens = unlocksAt(now.level);
+      progress.notes.push({
+        kind: NoteKind.LEVEL,
+        title: `Nivel ${now.level}`,
+        text: opens.length ? `Se abre: ${opens.join(' y ')}.` : 'Sigues creciendo en la ciudad.',
+      });
+    }
   }
   await settle(client, characterId, kind, progress);
   return progress;

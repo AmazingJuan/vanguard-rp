@@ -47,7 +47,7 @@ async function shop() {
     `INSERT INTO doors (name, out_x, out_y, out_z, out_angle, in_x, in_y, in_z, in_angle, in_interior, interior_name)
      VALUES ('Prueba de misiones', 2000, -2000, 13, 0, 0, 0, 0, 0, 17, 'Tienda 24/7') RETURNING id`,
   );
-  await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 30)', [door.id]);
+  await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 30) ON CONFLICT (door_id) DO UPDATE SET units = 30', [door.id]);
   return door.id;
 }
 
@@ -65,7 +65,8 @@ test('a mission pays when completed and never again that day', { skip }, async (
     assert.equal(first.status, 1);
     assert.equal(Number(first.cash), 500 - 8 + 60, 'the cash shown includes the pay');
     assert.equal(first.progress.notes.length, 1);
-    assert.match(first.progress.notes[0], /Compra algo de comer.*\$60/);
+    assert.equal(first.progress.notes[0].text, 'Compra algo de comer');
+    assert.equal(Number(first.progress.notes[0].money), 60);
     const second = await buy();
     assert.deepEqual(second.progress.notes, []);
     assert.equal(Number(second.cash), 500 - 16 + 60);

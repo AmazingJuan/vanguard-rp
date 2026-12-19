@@ -15,10 +15,43 @@ message Transform {
   int32 virtual_world = 4;
 }
 
-// What an action set in motion besides its own pay: levels gained, missions
-// completed. The lines are ready to show. Cash fields already include any pay.
+// What an action set in motion besides its own pay: levels gained, errands
+// completed. Cash fields already include any pay.
 message Progress {
-  repeated string notes = 1;
+  reserved 1;  // free-text notes, before they had a kind
+  repeated Note notes = 3;
+  // Set when the action gave experience.
+  Xp xp = 2;
+}
+
+enum NoteKind {
+  NOTE_KIND_INFO = 0;
+  NOTE_KIND_MONEY = 1;
+  NOTE_KIND_ERRAND = 2;
+  NOTE_KIND_LEVEL = 3;
+  NOTE_KIND_PROBLEM = 4;
+}
+
+// One card of the feed on the player's screen.
+message Note {
+  NoteKind kind = 1;
+  string title = 2;
+  string text = 3;
+  // Money that came in (or went out, negative), to show next to the counter.
+  int64 money = 4;
+  // A place to mark on the radar when nothing else is marked; absent if none.
+  string mark_name = 5;
+  Vector3 mark = 6;
+}
+
+// The experience bar: how full it was and is, in percent. On a level up
+// `to_percent` is 100 and `level` is the new one.
+message Xp {
+  int32 gained = 1;
+  int32 level = 2;
+  int32 from_percent = 3;
+  int32 to_percent = 4;
+  bool leveled_up = 5;
 }
 
 enum StatusCode {

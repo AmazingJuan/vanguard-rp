@@ -1,4 +1,5 @@
 import { PoolClient } from 'pg';
+import { NoteKind } from '../common/progress';
 import { reward } from '../economy/ledger';
 import { DatabaseService } from '../infrastructure/database.service';
 import type { FactKind, Progress } from '../facts/facts';
@@ -45,7 +46,7 @@ export async function settle(client: PoolClient, characterId: string, kind: Fact
     if ((await doneToday(client, characterId, kind, day)) < mission.target) continue;
     if (!(await claim(mission.id, mission.reward))) continue;
     await reward(client, characterId, mission.reward, 'mission');
-    progress.notes.push(`Misión cumplida: ${mission.name}. +$${mission.reward}`);
+    progress.notes.push({ kind: NoteKind.ERRAND, title: 'Misión cumplida', text: mission.name, money: mission.reward });
     paidNow = true;
   }
   if (!paidNow) return;
@@ -56,7 +57,7 @@ export async function settle(client: PoolClient, characterId: string, kind: Fact
   );
   if (claimed.rows[0].n >= MISSIONS_PER_DAY && (await claim(BONUS_CLAIM, ALL_DONE_BONUS))) {
     await reward(client, characterId, ALL_DONE_BONUS, 'mission_bonus');
-    progress.notes.push(`¡Las tres misiones de hoy! +$${ALL_DONE_BONUS}`);
+    progress.notes.push({ kind: NoteKind.ERRAND, title: 'Las tres de hoy', text: 'Bonificación del día', money: ALL_DONE_BONUS });
   }
 }
 

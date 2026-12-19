@@ -49,7 +49,7 @@ test('jobs and sales leave a fact each, and a refusal leaves none', { skip }, as
     assert.equal(cast.status, 1);
 
     const buy = (item) => call(inventory, 'Buy', { ...me, doorId: door, item });
-    await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 5)', [door]);
+    await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 5) ON CONFLICT (door_id) DO UPDATE SET units = 5', [door]);
     assert.equal((await buy('sandwich')).status, 1);
     assert.equal((await buy('medkit')).status, 1);
     assert.equal((await call(inventory, 'Sell', { ...me, doorId: door, item: 'fish' })).status, 1);

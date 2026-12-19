@@ -78,7 +78,8 @@ test('an hour of activity pays once, with the cash and the news', { skip }, asyn
   const paid = await save(me, 120);
   assert.equal(Number(paid.cash), 500 + 110);
   assert.equal(paid.progress.notes.length, 1);
-  assert.match(paid.progress.notes[0], /\$110/);
+  assert.equal(paid.progress.notes[0].kind, 1, 'a money card');
+  assert.equal(Number(paid.progress.notes[0].money), 110);
   assert.equal(await active(me), 10, 'what is left over carries on');
   assert.equal(await cash(me), 610);
   const quiet = await save(me, 140);
