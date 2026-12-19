@@ -1,10 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../infrastructure/database.service';
-
-const STATUS_OK = 1;
-const STATUS_ALREADY_EXISTS = 3;
-const STATUS_NOT_FOUND = 5;
-const STATUS_VALIDATION_ERROR = 6;
+import { Status } from '../common/status';
 
 const RP_NAME_REGEX = /^[A-Z][a-z]+_[A-Z][a-z]+$/;
 
@@ -40,7 +36,7 @@ export class CharacterService {
     );
 
     return {
-      status: STATUS_OK,
+      status: Status.OK,
       characters: res.rows.map((r) => ({
         id: r.id,
         name: r.name,
@@ -54,7 +50,7 @@ export class CharacterService {
   async createCharacter(accountId: string, name: string, skinId: number) {
     if (!RP_NAME_REGEX.test(name)) {
       return {
-        status: STATUS_VALIDATION_ERROR,
+        status: Status.VALIDATION_ERROR,
         message: 'Name must follow Nombre_Apellido format',
       };
     }
@@ -65,7 +61,7 @@ export class CharacterService {
     );
     if (exists.rowCount && exists.rowCount > 0) {
       return {
-        status: STATUS_ALREADY_EXISTS,
+        status: Status.ALREADY_EXISTS,
         message: 'Character name already exists',
       };
     }
@@ -85,7 +81,7 @@ export class CharacterService {
 
     const row = inserted.rows[0];
     return {
-      status: STATUS_OK,
+      status: Status.OK,
       message: 'Character created',
       character: {
         id: row.id,
@@ -122,12 +118,12 @@ export class CharacterService {
     );
 
     if (res.rowCount === 0) {
-      return { status: STATUS_NOT_FOUND, message: 'Character not found' };
+      return { status: Status.NOT_FOUND, message: 'Character not found' };
     }
 
     const row = res.rows[0];
     return {
-      status: STATUS_OK,
+      status: Status.OK,
       message: 'Loaded',
       character: {
         id: row.id,
@@ -176,6 +172,6 @@ export class CharacterService {
       ],
     );
 
-    return { status: res.rowCount ? STATUS_OK : STATUS_NOT_FOUND };
+    return { status: res.rowCount ? Status.OK : Status.NOT_FOUND };
   }
 }

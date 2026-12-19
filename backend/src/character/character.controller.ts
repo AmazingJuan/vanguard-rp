@@ -3,8 +3,7 @@ import { GrpcMethod } from '@nestjs/microservices';
 import { ServerSecretGuard } from '../infrastructure/server-secret.guard';
 import { SessionService } from '../auth/session.service';
 import { CharacterService, CharacterState } from './character.service';
-
-const STATUS_SESSION_INVALID = 8;
+import { Status } from '../common/status';
 
 interface Session {
   accountId: string;
@@ -52,6 +51,6 @@ export class CharacterController {
       session.accountId,
       session.sessionToken,
     );
-    return valid ? action() : { status: STATUS_SESSION_INVALID };
+    return valid ? action() : { status: Status.SESSION_INVALID };
   }
 }

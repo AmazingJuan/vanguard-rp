@@ -3,13 +3,7 @@ import * as argon2 from 'argon2';
 import { randomUUID } from 'crypto';
 import { DatabaseService } from '../infrastructure/database.service';
 import { SessionService } from './session.service';
-
-// Matches rp.common.StatusCode enum values in proto/common/types.proto
-const STATUS_OK = 1;
-const STATUS_INVALID_CREDENTIALS = 2;
-const STATUS_ALREADY_EXISTS = 3;
-const STATUS_ALREADY_ONLINE = 4;
-const STATUS_VALIDATION_ERROR = 6;
+import { Status } from '../common/status';
 
 // Characters SA-MP accepts in a nickname.
 const USERNAME_REGEX = /^[A-Za-z0-9_\[\]().$@=]{3,24}$/;
@@ -45,7 +39,7 @@ export class AuthService {
       password.length > MAX_PASSWORD_LENGTH
     ) {
       return {
-        status: STATUS_VALIDATION_ERROR,
+        status: Status.VALIDATION_ERROR,
         message: 'Invalid username or password length',
         accountId: '',
         sessionToken: '',
@@ -54,7 +48,7 @@ export class AuthService {
 
     if ((await this.accountExists(username)).exists) {
       return {
-        status: STATUS_ALREADY_EXISTS,
+        status: Status.ALREADY_EXISTS,
         message: 'Username already taken',
         accountId: '',
         sessionToken: '',
@@ -73,7 +67,7 @@ export class AuthService {
     const sessionToken = randomUUID();
     if (!(await this.sessions.acquire(accountId, serverId, sessionToken))) {
       return {
-        status: STATUS_ALREADY_ONLINE,
+        status: Status.ALREADY_ONLINE,
         message: 'Account is already connected',
         accountId: '',
         sessionToken: '',
@@ -81,7 +75,7 @@ export class AuthService {
     }
 
     return {
-      status: STATUS_OK,
+      status: Status.OK,
       message: 'Account registered',
       accountId,
       sessionToken,
@@ -96,7 +90,7 @@ export class AuthService {
 
     if (res.rowCount === 0) {
       return {
-        status: STATUS_INVALID_CREDENTIALS,
+        status: Status.INVALID_CREDENTIALS,
         message: 'Invalid username or password',
         accountId: '',
         sessionToken: '',
@@ -107,7 +101,7 @@ export class AuthService {
     const valid = await argon2.verify(account.password_hash, password);
     if (!valid) {
       return {
-        status: STATUS_INVALID_CREDENTIALS,
+        status: Status.INVALID_CREDENTIALS,
         message: 'Invalid username or password',
         accountId: '',
         sessionToken: '',
@@ -122,7 +116,7 @@ export class AuthService {
     );
     if (!locked) {
       return {
-        status: STATUS_ALREADY_ONLINE,
+        status: Status.ALREADY_ONLINE,
         message: 'Account is already connected',
         accountId: '',
         sessionToken: '',
@@ -135,7 +129,7 @@ export class AuthService {
     );
 
     return {
-      status: STATUS_OK,
+      status: Status.OK,
       message: 'Authenticated',
       accountId: account.id,
       sessionToken,
