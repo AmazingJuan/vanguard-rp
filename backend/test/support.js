@@ -8,7 +8,7 @@ const { Client } = require('pg');
 
 const root = process.env.PROTO_DIR ?? join(__dirname, '..', '..', 'proto');
 const pkg = grpc.loadPackageDefinition(
-  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto', 'admin/admin.proto', 'economy/economy.proto', 'world/world.proto', 'inventory/inventory.proto', 'jobs/jobs.proto', 'vehicles/vehicles.proto', 'scenery/scenery.proto'], {
+  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto', 'admin/admin.proto', 'economy/economy.proto', 'world/world.proto', 'inventory/inventory.proto', 'jobs/jobs.proto', 'vehicles/vehicles.proto', 'scenery/scenery.proto', 'guide/guide.proto'], {
     includeDirs: [root],
     defaults: true,
   }),
@@ -24,6 +24,7 @@ const inventory = new pkg.inventory.InventoryService(address, creds);
 const jobs = new pkg.jobs.JobService(address, creds);
 const vehicles = new pkg.vehicles.VehicleService(address, creds);
 const scenery = new pkg.scenery.SceneryService(address, creds);
+const guide = new pkg.guide.GuideService(address, creds);
 const characters = new pkg.character.CharacterService(address, creds);
 
 function call(client, method, request, secret = process.env.GRPC_SHARED_SECRET) {
@@ -54,7 +55,7 @@ async function newCharacter(session) {
   return res.character.id;
 }
 
-module.exports = { grpc, auth, admin, economy, world, inventory, jobs, vehicles, scenery, characters, call, letters, newAccount, newCharacter };
+module.exports = { grpc, auth, admin, economy, world, inventory, jobs, vehicles, scenery, characters, guide, call, letters, newAccount, newCharacter };
 
 /// A logged-in person with a character, ready to use as a request's caller fields.
 async function player() {

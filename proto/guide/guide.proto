@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package rp.guide;
+
+import "common/types.proto";
+
+// The first steps of a new character. The backend says which one they are on.
+service GuideService {
+  rpc Advance (GuideRequest) returns (GuideResponse);
+}
+
+enum GuideEvent {
+  GUIDE_EVENT_NONE = 0;  // only asking
+  GUIDE_EVENT_SPOKE = 1;
+  GUIDE_EVENT_SKIP = 2;
+}
+
+enum GuideStep {
+  GUIDE_STEP_UNSPECIFIED = 0;
+  GUIDE_STEP_SPEAK = 1;
+  GUIDE_STEP_DEPOT = 2;
+  GUIDE_STEP_DELIVER = 3;
+  GUIDE_STEP_DONE = 4;
+}
+
+message GuideRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  GuideEvent event = 4;
+}
+
+message GuideResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  GuideStep step = 3;
+}
