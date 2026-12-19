@@ -46,4 +46,5 @@ jobs:
         with:
           submodules: recursive
       # Compiles the 32-bit component and runs the C++ tests.
-      - run: docker build -f game-server/docker/Dockerfile .
+      # Host network: the i386 container cannot resolve names on the default one.
+      - run: docker build --network=host -f game-server/docker/Dockerfile .
