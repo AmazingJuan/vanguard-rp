@@ -30,7 +30,7 @@ interface Shop {
 export const SHOPS: Record<string, Shop> = {
   'Tienda 24/7': {
     sells: { sandwich: 8, soda: 4, medkit: 60, rod: 120 },
-    buys: { fish: 15, big_fish: 60 },
+    buys: { fish: 8, big_fish: 35 },
   },
   'Pizzería': { sells: { pizza: 18, soda: 4 }, buys: {} },
   Hamburguesería: { sells: { sandwich: 8, soda: 4 }, buys: {} },
