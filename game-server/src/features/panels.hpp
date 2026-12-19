@@ -65,10 +65,11 @@ public:
             text(at, utf8, size, colour);
         }
 
-        void model(Rect at, int modelId, std::uint32_t background, const std::string& label, Click click) {
+        void model(Rect at, int modelId, std::uint32_t background, const std::string& label, Click click,
+                   float zoom = 1.0f, int colour = 1) {
             if (!draws_) return row(label, std::move(click));
             const bool clickable = static_cast<bool>(click);
-            const int id = draw::model(*draws_, at, modelId, background, clickable);
+            const int id = draw::model(*draws_, at, modelId, background, clickable, zoom, colour);
             keep(id, std::move(click));
         }
 
@@ -156,6 +157,7 @@ public:
         erase(player);
         Window& window = open_[player.getID()];
         window.ticket = *ticket;
+        window.serial = ++shown_;
         Canvas canvas(draws, window.ids, window.clicks, window.plain);
         paint(canvas);
         if (draws) draws->beginSelection(draw::rgba(rp::domain::theme::kGold));
@@ -192,6 +194,12 @@ public:
 
     bool isOpen(IPlayer& player) const { return open_.count(player.getID()) > 0; }
 
+    /// Which showing is on screen: it changes whenever a window replaces another, and is 0 with none.
+    std::uint64_t serialOf(IPlayer& player) const {
+        const auto it = open_.find(player.getID());
+        return it == open_.end() ? 0 : it->second.serial;
+    }
+
     void close(IPlayer& player) {
         if (!erase(player)) return;
         closedAt_[player.getID()] = Time::now();
@@ -224,6 +232,7 @@ private:
 
     struct Window {
         rp::core::SessionTicket ticket{};
+        std::uint64_t serial = 0;
         std::vector<int> ids;  // empty for a plain window
         std::unordered_map<int, Click> clicks;
         Plain plain;
@@ -257,6 +266,7 @@ private:
     std::unordered_set<int> plain_;  // who asked for plain dialogs
     std::unordered_map<int, Window> open_;
     std::unordered_map<int, TimePoint> closedAt_;
+    std::uint64_t shown_ = 0;
 };
 
 }  // namespace rp::features

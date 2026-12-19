@@ -28,7 +28,8 @@ import {
   refundFor,
   repairCost,
   vehicleDenial,
-  vehicleOptions,
+  conditionOf,
+  vehicleMenu,
 } from './vehicle.rules';
 
 export interface VehicleState {
@@ -173,12 +174,37 @@ export class VehicleService {
     return this.transaction(req, async (client, who) => {
       const row = await this.at(client, req);
       const model = modelOf(row.model_key)!;
+      const situation = this.situation(row, who, req.at);
+      const known = situation.owner || situation.hasKey;
+      const options = vehicleMenu(situation).map(({ action, denied }) => ({
+        action,
+        // A price tells how much fuel or damage it has: a stranger only gets the ones they can pay.
+        amount: known || denied === null ? this.priceOf(action, row, model) : 0,
+        denied: denied ?? '',
+      }));
+      const base = { name: model.name, model: model.model, locked: row.locked, options };
+      // A stranger learns the model and that it is shut: no owner, keys, fuel or trunk.
+      if (!known) {
+        return { ...base, title: model.name, owned: false, hasKey: false };
+      }
+      const stored = await client.query<{ n: string }>(
+        'SELECT COALESCE(SUM(quantity), 0) AS n FROM vehicle_trunk WHERE vehicle_id = $1',
+        [row.id],
+      );
+      const names = situation.owner && row.keys.length
+        ? await client.query<{ name: string }>('SELECT name FROM characters WHERE id::text = ANY($1) ORDER BY name', [row.keys])
+        : { rows: [] as { name: string }[] };
       return {
+        ...base,
         title: `${model.name} - ${Math.floor(row.fuel)}/${model.tank} L`,
-        options: vehicleOptions(this.situation(row, who, req.at)).map((action) => ({
-          action,
-          amount: this.priceOf(action, row, model),
-        })),
+        owned: situation.owner,
+        hasKey: true,
+        fuel: row.fuel,
+        tank: model.tank,
+        condition: conditionOf(row.health),
+        trunkUsed: Number(stored.rows[0].n),
+        trunkCapacity: TRUNK_CAPACITY,
+        keyNames: names.rows.map((r) => r.name),
       };
     });
   }

@@ -7,11 +7,14 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "domain/board_text.hpp"
 #include "domain/help.hpp"
+#include "domain/layout.hpp"
+#include "domain/theme.hpp"
 #include "features/doors.hpp"
 #include "features/feature.hpp"
 #include "features/gps.hpp"
-#include "features/interaction.hpp"
+#include "features/personal_window.hpp"
 #include "features/player_tasks.hpp"
 #include "features/proximity.hpp"
 
@@ -20,14 +23,12 @@ namespace rp::features {
 /// /ayuda says what can be done where you are; /duda asks everyone.
 class Help final : public Feature, public PlayerTextEventHandler {
 public:
-    Help(PlayerTasks& tasks, Doors& doors, Gps& gps, Interaction& interaction)
-        : tasks_(tasks), doors_(doors), gps_(gps), interaction_(interaction) {}
+    Help(PlayerTasks& tasks, Doors& doors, Gps& gps, PersonalWindow& personal)
+        : tasks_(tasks), doors_(doors), gps_(gps), personal_(personal) {}
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
-        interaction_.add([this](IPlayer&, rp::core::SessionTicket, std::vector<Option>& options) {
-            options.push_back({"Ayuda", [this](IPlayer& p, rp::core::SessionTicket) { help(p); }, rp::domain::Role::General});
-        });
+        personal_.add({"help", "Ayuda", 50, {}, [this](IPlayer& p, rp::core::SessionTicket) { help(p); }});
     }
 
     void detach() override {
@@ -46,7 +47,7 @@ public:
         if (!tasks_.inWorld(player.getID())) return true;
         if (question) ask(player, rp::domain::clientToUtf8(*question));
         else if (input == "/dudas") toggle(player);
-        else help(player);
+        else personal_.go(player, *tasks_.inWorld(player.getID()), "help");
         return true;
     }
 
@@ -54,13 +55,31 @@ private:
     static constexpr std::chrono::seconds kBetweenQuestions{15};
     static constexpr float kNearPlace = 40.0f;
 
+    /// The section: what can be done where you are, then the keys and commands.
     void help(IPlayer& player) {
         namespace theme = rp::domain::theme;
-        PlayerTasks::say(player, std::string(rp::domain::tipFor(around(player))), theme::kGold);
-        PlayerTasks::say(player, "Teclas: Y (toque) puertas, hablar y recoger; apunta a alguien y Y: acciones con esa persona; Y (mantener) más opciones; N mochila; F puertas.");
-        PlayerTasks::say(player, "Los trabajos y las tiendas se abren al pisar su icono. /tablon, /gps, /guia, /reglas, /bug");
-        PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g /s. Preguntar a todos: /duda texto",
-                         theme::kMuted);
+        const std::string tip(rp::domain::tipFor(around(player)));
+        const std::vector<std::string> lines{
+            "F: usar lo que tienes cerca (puertas, tiendas, trabajos, personas).",
+            "N: este menú. Cambia de sección con las pestañas de arriba.",
+            "Comandos: /tablon, /gps, /inv, /guia, /reglas, /bug, /menus",
+            "Chat: /me /do /b (fuera de rol) /g /s",
+            "Preguntar a todos: /duda texto. /dudas oculta o muestra las dudas."};
+        const Click nothing = [](IPlayer&, rp::core::SessionTicket) {};
+        personal_.show(player, "help", [&](Panels::Canvas& canvas) {
+            const auto top = rp::domain::screen::kContent;
+            float y = top.y + 4.0f;
+            const auto say = [&](const std::string& text, std::uint32_t colour, float gap) {
+                for (const auto& part : rp::domain::wrap(text, 88)) {
+                    if (canvas.graphic()) canvas.text({top.x + 2.0f, y}, part, 0.95f, colour);
+                    else canvas.row(part, nothing);
+                    y += 11.0f;
+                }
+                y += gap;
+            };
+            say(tip, theme::kGold, 6.0f);
+            for (const auto& line : lines) say(line, theme::kText, 3.0f);
+        });
     }
 
     rp::domain::Surroundings around(IPlayer& player) {
@@ -114,7 +133,7 @@ private:
     PlayerTasks& tasks_;
     Doors& doors_;
     Gps& gps_;
-    Interaction& interaction_;
+    PersonalWindow& personal_;
     std::unordered_map<int, TimePoint> asked_;
     std::unordered_set<int> muted_;
     std::string place_;  // keeps the name the surroundings point at

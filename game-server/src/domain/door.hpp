@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "domain/spot.hpp"
 #include "domain/theme.hpp"
 
 namespace rp::domain {
@@ -63,7 +64,7 @@ inline std::string doorSign(const Door& door) {
     std::string sign = std::string(theme::kTagGold) + door.name;
     if (door.price > 0) sign += "\n{5CC98A}En venta: $" + std::to_string(door.price);
     if (door.shop) sign += "\n" + std::string(theme::kTagText) + "Tienda abierta";
-    return sign + "\n" + std::string(theme::kTagMuted) + "[Y] o [F] Entrar   mantén Y: opciones";
+    return sign + "\n" + std::string(theme::kTagMuted) + (door.price > 0 ? "[F] Entrar o comprar" : "[F] Entrar");
 }
 
 struct DoorHit {
@@ -72,7 +73,7 @@ struct DoorHit {
 };
 
 /// The door whose street side or way out is within `reach` of where someone stands.
-inline DoorHit doorAt(const std::vector<Door>& doors, const Spot& at, float reach = 1.8f) {
+inline DoorHit doorAt(const std::vector<Door>& doors, const Spot& at, float reach = kSpotRadius) {
     const auto near = [&](const Spot& s) {
         const float dx = at.x - s.x, dy = at.y - s.y, dz = at.z - s.z;
         return at.interior == s.interior && at.virtualWorld == s.virtualWorld &&

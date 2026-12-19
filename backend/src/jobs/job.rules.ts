@@ -1,4 +1,6 @@
 /// Numbers of the jobs, with no database or game.
+import { placed } from '../common/test-airport';
+
 export interface Point {
   x: number;
   y: number;
@@ -8,7 +10,7 @@ export interface Point {
 /// Where parcels are collected, next to where new people arrive.
 export const DEPOT: Point = { x: 1622.0, y: -2324.0, z: 13.5 };
 
-export const DESTINATIONS: ({ name: string } & Point)[] = [
+const CITY_DESTINATIONS: ({ name: string } & Point)[] = [
   { name: 'Hospital', x: 1172.0, y: -1323.3, z: 15.4 },
   { name: 'Ayuntamiento', x: 1481.0, y: -1749.0, z: 13.5 },
   { name: 'Comisaría', x: 1553.0, y: -1675.0, z: 16.2 },
@@ -21,9 +23,26 @@ export const DESTINATIONS: ({ name: string } & Point)[] = [
   { name: 'Súper de Idlewood', x: 1833.0, y: -1842.0, z: 13.5 },
 ];
 
-/// The pier of Santa Maria.
-export const FISHING_SPOT: Point = { x: 370.0, y: -2070.0, z: 7.8 };
-export const FISHING_RADIUS = 60;
+/// Around the terminal: across the road and in its middle.
+const AIRPORT_DESTINATIONS: ({ name: string } & Point)[] = [
+  { name: 'Terminal norte, puerta 1', x: 1587.0, y: -2244.4, z: 13.55 },
+  { name: 'Terminal norte, puerta 2', x: 1604.0, y: -2243.2, z: 13.54 },
+  { name: 'Terminal norte, puerta 3', x: 1636.0, y: -2241.5, z: 13.63 },
+  { name: 'Terminal norte, puerta 4', x: 1665.0, y: -2243.7, z: 13.54 },
+  { name: 'Terminal norte, puerta 5', x: 1686.0, y: -2242.9, z: 13.55 },
+  { name: 'Terminal norte, puerta 6', x: 1713.0, y: -2243.2, z: 13.54 },
+  { name: 'Terminal norte, puerta 7', x: 1737.0, y: -2240.8, z: 13.54 },
+  { name: 'Patio central, oeste', x: 1632.0, y: -2269.9, z: 13.5 },
+  { name: 'Patio central, este', x: 1675.0, y: -2279.1, z: 13.54 },
+  { name: 'Patio central, sur', x: 1702.0, y: -2311.4, z: 13.54 },
+];
+
+export const DESTINATIONS = placed(CITY_DESTINATIONS, AIRPORT_DESTINATIONS);
+
+/// The pier of Santa Maria. At the airport there is no water: only a corner to cast from,
+/// small so that it does not offer fishing next to everything else.
+export const FISHING_SPOT: Point = placed({ x: 370.0, y: -2070.0, z: 7.8 }, { x: 1592.0, y: -2329.0, z: 13.55 });
+export const FISHING_RADIUS = placed(60, 6);
 
 export const REACH = 12; // how close counts as being there
 export const TOP_SPEED = 45; // metres per second, generous for a moped

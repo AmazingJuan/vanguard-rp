@@ -9,7 +9,7 @@
 namespace rp::features {
 
 /// How close two people must be to hand things to each other.
-inline constexpr float kReach = 4.0f;
+inline constexpr float kReach = 2.5f;
 
 inline bool within(const Vector3& a, const Vector3& b, float reach) {
     const Vector3 d = a - b;

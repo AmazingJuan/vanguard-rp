@@ -110,3 +110,50 @@ test('selling needs an empty trunk and pays half, once', { skip }, async () => {
   assert.equal(sold.filter((r) => r.status === 1).length, 1);
   assert.equal(await cash(me), before + MODELS.premier.price / 2);
 });
+
+const describe = (who, id, position) => call(vehicles, 'DescribeVehicle', next(who, id, position));
+const ACTIONS = { LOCK: 1, UNLOCK: 2, TRUNK: 3, REFUEL: 4, REPAIR: 5 };
+const offered = (res, name) => res.options.find((o) => o.action === ACTIONS[name.replace('VEHICLE_ACTION_', '')]);
+
+test('describing lists every action, the impossible ones with their reason', { skip }, async () => {
+  const { me, id, spot } = await owner();
+  const here = await describe(me, id, spot);
+  assert.equal(here.status, 1, here.message);
+  assert.equal(here.options.length, 8);
+  assert.equal(offered(here, 'VEHICLE_ACTION_LOCK').denied, 'Ya está así');
+  assert.equal(offered(here, 'VEHICLE_ACTION_UNLOCK').denied, '');
+  assert.equal(offered(here, 'VEHICLE_ACTION_REFUEL').denied, 'Lleva el vehículo a una gasolinera');
+  assert.equal(offered(here, 'VEHICLE_ACTION_REPAIR').denied, 'Lleva el vehículo al taller');
+  assert.equal(here.owned, true);
+  assert.equal(here.trunkCapacity, 30);
+  const far = await call(vehicles, 'DescribeVehicle', { ...me, vehicleId: id, at: { x: 0, y: 0, z: 0 } });
+  assert.equal(offered(far, 'VEHICLE_ACTION_LOCK').denied, 'Acércate al vehículo');
+  // A button off is not security: using it is refused all the same.
+  assert.notEqual((await use(me, id, spot, 'VEHICLE_ACTION_REFUEL', { amount: 0 })).status, 1);
+});
+
+test('a stranger sees the model and that it is shut, not the owner, keys, fuel or trunk', { skip }, async () => {
+  const { me, id, spot } = await owner();
+  const friend = await player();
+  await use(me, id, spot, 'VEHICLE_ACTION_GIVE_KEY', { targetCharacterId: friend.characterId });
+  const mine = await describe(me, id, spot);
+  assert.equal(mine.keyNames.length, 1);
+  assert.equal((await describe(friend, id, spot)).keyNames.length, 0, 'only the owner sees who has keys');
+  const stranger = await player();
+  const res = await describe(stranger, id, spot);
+  assert.equal(res.status, 1, res.message);
+  assert.equal(res.name, 'Premier');
+  assert.equal(res.locked, true);
+  assert.equal(res.owned, false);
+  assert.equal(res.hasKey, false);
+  assert.equal(res.title, 'Premier');
+  assert.deepEqual(res.keyNames, []);
+  assert.equal(res.trunkCapacity, 0);
+  assert.equal(res.trunkUsed, 0);
+  assert.equal(res.tank, 0);
+  assert.equal(offered(res, 'VEHICLE_ACTION_UNLOCK').denied, 'No tienes la llave');
+  assert.equal(offered(res, 'VEHICLE_ACTION_TRUNK').denied, 'Está cerrado con llave');
+  assert.equal(JSON.stringify(res).includes(me.characterId), false);
+  assert.ok(res.options.every((o) => Number(o.amount) === 0), 'no price gives away its fuel or damage');
+  assert.ok(mine.options.some((o) => Number(o.amount) > 0), 'the owner does see prices');
+});

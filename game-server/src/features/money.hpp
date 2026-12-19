@@ -5,10 +5,13 @@
 #include <chrono>
 #include <string>
 
+#include "domain/layout.hpp"
 #include "domain/money_command.hpp"
+#include "domain/theme.hpp"
 #include "features/dialogs.hpp"
 #include "features/feature.hpp"
 #include "features/interaction.hpp"
+#include "features/personal_window.hpp"
 #include "features/player_tasks.hpp"
 #include "features/proximity.hpp"
 #include "infrastructure/economy_gateway.hpp"
@@ -19,8 +22,8 @@ namespace rp::features {
 class Money final : public Feature, public PlayerTextEventHandler {
 public:
     Money(PlayerTasks& tasks, rp::infrastructure::EconomyGateway& economy, Interaction& interaction,
-          Dialogs& dialogs)
-        : tasks_(tasks), economy_(economy), interaction_(interaction), dialogs_(dialogs) {}
+          Dialogs& dialogs, PersonalWindow& personal)
+        : tasks_(tasks), economy_(economy), interaction_(interaction), dialogs_(dialogs), personal_(personal) {}
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
@@ -28,11 +31,8 @@ public:
             options.push_back({"Dar dinero a " + other.name,
                                [this, other](IPlayer& p, rp::core::SessionTicket) { askAmount(p, other); }});
         });
-        interaction_.add([this](IPlayer&, rp::core::SessionTicket, std::vector<Option>& options) {
-            options.push_back({"Ver mi dinero", [this](IPlayer&, rp::core::SessionTicket t) {
-                                   showBalance(t);
-                               }, rp::domain::Role::General});
-        });
+        personal_.add({"money", "Dinero", 40, {},
+                       [this](IPlayer&, rp::core::SessionTicket t) { showSection(t); }});
     }
 
     void detach() override {
@@ -45,7 +45,7 @@ public:
         const auto actor = tasks_.inWorld(player.getID());
         if (!actor) return true;
 
-        if (command->action == rp::domain::MoneyAction::Balance) showBalance(*actor);
+        if (command->action == rp::domain::MoneyAction::Balance) personal_.go(player, *actor, "money");
         else transferCommand(player, *actor, *command);
         return true;
     }
@@ -61,16 +61,38 @@ private:
         player.giveMoney(static_cast<int>(cash));
     }
 
-    void showBalance(rp::core::SessionTicket actor) {
+    /// The section: what you carry and have in the bank, and a row for each person next to you.
+    void showSection(rp::core::SessionTicket actor) {
         tasks_.run(
             actor,
             [this, who = credentials(actor), id = tasks_.sessions.find(actor)->characterId()] {
                 return economy_.balance(who, id);
             },
-            [](IPlayer& p, rp::core::SessionTicket, rp::economy::BalanceResponse balance) {
+            [this](IPlayer& p, rp::core::SessionTicket, rp::economy::BalanceResponse balance) {
+                namespace theme = rp::domain::theme;
                 show(p, balance.cash());
-                PlayerTasks::say(p, "Efectivo: $" + std::to_string(balance.cash()) +
-                                        " | Banco: $" + std::to_string(balance.bank_balance()));
+                const auto people = neighbours(tasks_, p);
+                personal_.show(p, "money", [&](Panels::Canvas& canvas) {
+                    const Click nothing = [](IPlayer&, rp::core::SessionTicket) {};
+                    const auto top = rp::domain::screen::kContent;
+                    const std::string cash = "Efectivo: $" + std::to_string(balance.cash());
+                    const std::string bank = "Banco: $" + std::to_string(balance.bank_balance());
+                    if (canvas.graphic()) {
+                        canvas.text({top.x + 2.0f, top.y + 6.0f}, cash, 1.6f, theme::kGold);
+                        canvas.text({top.x + 2.0f, top.y + 30.0f}, bank, 1.2f, theme::kText);
+                        canvas.text({top.x + 2.0f, top.y + 58.0f}, people.empty() ? "No hay nadie a tu lado." : "A tu lado",
+                                    0.9f, theme::kMuted);
+                    } else {
+                        canvas.row(cash, nothing);
+                        canvas.row(bank, nothing);
+                    }
+                    for (std::size_t i = 0; i < people.size() && i < rp::domain::screen::kListRows; ++i) {
+                        canvas.line(rp::domain::screen::listRow(i), "Dar dinero a " + people[i].name,
+                                    [this, other = people[i]](IPlayer& chooser, rp::core::SessionTicket) {
+                                        askAmount(chooser, other);
+                                    });
+                    }
+                });
             });
     }
 
@@ -140,6 +162,7 @@ private:
     rp::infrastructure::EconomyGateway& economy_;
     Interaction& interaction_;
     Dialogs& dialogs_;
+    PersonalWindow& personal_;
     // Makes operation keys unique across restarts of the game server.
     const long long startedAt_ = std::chrono::duration_cast<std::chrono::milliseconds>(
                                      std::chrono::system_clock::now().time_since_epoch()).count();

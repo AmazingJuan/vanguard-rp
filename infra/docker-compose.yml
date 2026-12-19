@@ -25,6 +25,7 @@ services:
       DATABASE_URL: postgresql://rp_user:${POSTGRES_PASSWORD}@postgres:5432/rp_db
       GRPC_BIND_ADDRESS: 0.0.0.0:50051
       SEED_TEST_USER: ${SEED_TEST_USER:-false}
+      AIRPORT_TEST: ${AIRPORT_TEST:-false}
       GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:?define GRPC_SHARED_SECRET en infra/.env}
     volumes:
       # El mapeo se edita sin reconstruir: cambiar un .map y escribir /mapas en el juego.
@@ -41,6 +42,7 @@ services:
       BACKEND_ADDRESS: backend:50051
       GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET}
       SERVER_ID: omp-1
+      AIRPORT_TEST: ${AIRPORT_TEST:-false}
     ports:
       - "7777:7777/udp"
     depends_on:

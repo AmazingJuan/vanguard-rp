@@ -29,6 +29,7 @@
 #include "features/medical.hpp"
 #include "features/money.hpp"
 #include "features/panels.hpp"
+#include "features/personal_window.hpp"
 #include "features/skill_bar.hpp"
 #include "features/persistence.hpp"
 #include "features/roleplay_chat.hpp"
@@ -131,16 +132,17 @@ public:
         features_.push_back(std::move(staff));
 
         features_.push_back(std::make_unique<rp::features::Social>(*tasks_, *interaction, talking));
-        auto spots = std::make_unique<rp::features::Spots>(*tasks_, pickups_, labels_, *dialogs, *interaction);
+        auto spots = std::make_unique<rp::features::Spots>(*tasks_, pickups_, labels_, *interaction);
         auto& placing = *spots;
         features_.push_back(std::move(spots));
         auto hud = std::make_unique<rp::features::Hud>(*tasks_);
-        auto gps = std::make_unique<rp::features::Gps>(*tasks_, checkpoints_, *dialogs, *hud, *interaction);
+        auto personal = std::make_unique<rp::features::PersonalWindow>(*tasks_, *panels);
+        auto gps = std::make_unique<rp::features::Gps>(*tasks_, checkpoints_, *personal, *hud);
         rp::features::addLandmarks(*gps);
         auto doors = std::make_unique<rp::features::Doors>(*tasks_, *world_, placing, *dialogs, *interaction, *hud,
                                                            *gps);
         auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, placing, *dialogs, *panels,
-                                                                   *interaction, *hud, *doors, wardrobe, talking);
+                                                                   *interaction, *hud, *doors, wardrobe, talking, *personal);
         auto delivery = std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, placing, *interaction,
                                                                  *hud, *gps, *panels, talking);
         auto guide = std::make_unique<rp::features::Guide>(*tasks_, *guideGateway_, *delivery, *gps, *hud);
@@ -163,26 +165,29 @@ public:
         features_.push_back(std::make_unique<rp::features::Freight>(*tasks_, *supply_, vehicles_, placing, *dialogs,
                                                                     *interaction, *hud, *gps));
         auto cars = std::make_unique<rp::features::Vehicles>(*tasks_, *vehicleGateway_, vehicles_, *hud);
+        // F gets into a vehicle by itself: with one this close we do nothing (rp::domain::actionFor).
+        interaction->vehicleDistance([&c = *cars](IPlayer& p) { return c.nearestAny(p, rp::domain::kVehicleReach); });
         features_.push_back(std::make_unique<rp::features::VehicleMenu>(*tasks_, *vehicleGateway_, *cars, placing,
-                                                                        *dialogs, *interaction, *hud, *gps, talking));
+                                                                        *dialogs, *hud, *gps, talking, *personal));
         features_.push_back(std::move(cars));
         features_.push_back(std::make_unique<rp::features::Teleport>(*tasks_, *admin_, *dialogs, *gps));
-        auto help = std::make_unique<rp::features::Help>(*tasks_, *doors, *gps, *interaction);
+        auto help = std::make_unique<rp::features::Help>(*tasks_, *doors, *gps, *personal);
         features_.push_back(std::move(doors));
         features_.push_back(std::move(inventory));
-        features_.push_back(std::move(help));  // last in the Y menu
-        features_.push_back(std::make_unique<rp::features::Board>(*tasks_, *boardGateway_, *panels, *gps, *interaction));
+        features_.push_back(std::move(help));
+        features_.push_back(std::make_unique<rp::features::Board>(*tasks_, *boardGateway_, *personal, *gps));
         features_.push_back(std::make_unique<rp::features::Feed>(*tasks_, *gps));
         features_.push_back(std::make_unique<rp::features::Townsfolk>(*tasks_, *boardGateway_, actors_, labels_,
                                                                       *interaction, *gps, *panels));
         features_.push_back(std::make_unique<rp::features::KeyHints>(*tasks_, *interaction, *dialogs));
         features_.push_back(std::make_unique<rp::features::WorldTime>(*tasks_));
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
-        features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
+        features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs, *personal));
         features_.push_back(std::move(moderation));
-        features_.push_back(std::move(gps));  // after the others: it closes the Y menu
+        features_.push_back(std::move(gps));
         features_.push_back(std::move(hud));
         features_.push_back(std::move(dialogs));
+        features_.push_back(std::move(personal));
         features_.push_back(std::move(panels));
         features_.push_back(std::move(interaction));
 

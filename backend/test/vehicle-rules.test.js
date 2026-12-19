@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { MODELS, VehicleAction, PlaceKind, fuelAfter, repairCost, vehicleOptions, vehicleDenial } =
+const { MODELS, VehicleAction, PlaceKind, fuelAfter, repairCost, vehicleOptions, vehicleDenial, vehicleMenu, conditionOf } =
   require('../dist/vehicles/vehicle.rules');
 
 const nowhere = () => ({ person: false, vehicle: false });
@@ -42,4 +42,45 @@ test('services depend on where the vehicle is, towing on where the person is', (
   assert.equal(vehicleDenial(VehicleAction.REFUEL, { ...mine, place: at(PlaceKind.FUEL, 'person') }) !== null, true);
   assert.equal(vehicleDenial(VehicleAction.TOW, { ...mine, near: false, impounded: true, place: at(PlaceKind.DEPOT, 'person') }), null);
   assert.equal(vehicleDenial(VehicleAction.SELL, { ...base, place: at(PlaceKind.DEALER, 'vehicle') }), 'No es tuyo');
+});
+
+const denied = (s, action) => vehicleMenu(s).find((m) => m.action === action).denied;
+const fuelHere = (k) => ({ person: k === PlaceKind.FUEL, vehicle: k === PlaceKind.FUEL });
+const mineHere = { ...base, owner: true, locked: false };
+
+test('the menu lists every action but towing, each with its reason when it cannot be done', () => {
+  const menu = vehicleMenu(base);
+  assert.equal(menu.length, 8);
+  assert.equal(menu.some((m) => m.action === VehicleAction.TOW), false);
+  assert.deepEqual(vehicleMenu(mineHere).filter((m) => m.denied === null).map((m) => m.action), [
+    VehicleAction.LOCK, VehicleAction.TRUNK, VehicleAction.GIVE_KEY, VehicleAction.CHANGE_LOCKS,
+  ]);
+});
+
+test('each reason a button is off is told', () => {
+  const impounded = { ...mineHere, impounded: true };
+  for (const a of vehicleMenu(impounded)) assert.equal(a.denied, 'Está en el depósito');
+  for (const a of vehicleMenu({ ...mineHere, near: false })) assert.equal(a.denied, 'Acércate al vehículo');
+  assert.equal(denied(base, VehicleAction.UNLOCK), 'No tienes la llave');
+  assert.equal(denied(base, VehicleAction.LOCK), 'No tienes la llave');
+  assert.equal(denied({ ...mineHere, locked: true }, VehicleAction.LOCK), 'Ya está así');
+  assert.equal(denied(mineHere, VehicleAction.UNLOCK), 'Ya está así');
+  assert.equal(denied(base, VehicleAction.TRUNK), 'Está cerrado con llave');
+  assert.equal(denied(mineHere, VehicleAction.REFUEL), 'Lleva el vehículo a una gasolinera');
+  assert.equal(denied({ ...mineHere, place: fuelHere, missingFuel: 0.5 }, VehicleAction.REFUEL), 'El depósito está lleno');
+  assert.equal(denied({ ...mineHere, place: fuelHere }, VehicleAction.REFUEL), null);
+  assert.equal(denied(mineHere, VehicleAction.REPAIR), 'Lleva el vehículo al taller');
+  const shop = (k) => ({ person: k === PlaceKind.WORKSHOP, vehicle: k === PlaceKind.WORKSHOP });
+  assert.equal(denied({ ...mineHere, place: shop, damaged: false }, VehicleAction.REPAIR), 'No necesita reparación');
+  for (const a of [VehicleAction.GIVE_KEY, VehicleAction.CHANGE_LOCKS, VehicleAction.SELL]) {
+    assert.equal(denied({ ...base, hasKey: true }, a), 'No es tuyo');
+  }
+  assert.equal(denied(mineHere, VehicleAction.SELL), 'Llévalo al concesionario');
+});
+
+test('condition runs from 0 to 100', () => {
+  assert.equal(conditionOf(1000), 100);
+  assert.equal(conditionOf(300), 0);
+  assert.equal(conditionOf(5000), 100);
+  assert.equal(conditionOf(0), 0);
 });

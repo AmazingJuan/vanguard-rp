@@ -15,6 +15,7 @@ services:
     environment:
       RP_ENV: production
       SEED_TEST_USER: "false"
+      AIRPORT_TEST: "false"
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       BACKUP_DIR: /backups
     volumes:
@@ -26,6 +27,8 @@ services:
 
   game:
     <<: *logging
+    environment:
+      AIRPORT_TEST: "false"
     volumes:
       - ./prod/config.local.json:/opt/Server/config.json:ro,z
 

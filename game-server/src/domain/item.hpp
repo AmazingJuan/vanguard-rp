@@ -14,6 +14,8 @@ struct Item {
     bool usable;
     long long price;  // shops only
     int model = 0;
+    float zoom = 1.0f;  // of the preview: above 1 shows more of it (buildings)
+    int colour = 1;     // of the preview, when it is a vehicle
 };
 
 struct GroundItem {
@@ -24,7 +26,7 @@ struct GroundItem {
 };
 
 /// The closest thing lying within reach of where someone stands, or nullptr.
-inline const GroundItem* itemAt(const std::vector<GroundItem>& items, const Spot& at, float reach = 2.0f) {
+inline const GroundItem* itemAt(const std::vector<GroundItem>& items, const Spot& at, float reach = 1.5f) {
     const GroundItem* best = nullptr;
     float nearest = reach * reach;
     for (const auto& item : items) {

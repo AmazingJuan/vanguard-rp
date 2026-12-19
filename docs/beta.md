@@ -28,12 +28,15 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
   ```
 
 ## Pendiente de probar con un cliente real
+- [ ] Modo `AIRPORT_TEST` (ver README): que las doce puertas, los sitios y los vecinos de la acera del aeropuerto
+      queden a ras de suelo y sin nada encima; que los
+      vehículos del concesionario y del depósito aparezcan en la calzada.
 - [ ] Cadena de comida: preparar cajas, camión hasta una tienda, comida que se agota.
 - [ ] Que el almacén del puerto quede a ras de suelo y el camión no aparezca encajado.
 - [ ] Anticheat sin falsos positivos: puertas, morir, `/tp`, conducir rápido, caídas, ascensos a
       vehículos y saltar de uno en marcha.
 - [ ] `/espectar` y volver al mismo sitio con la misma vida.
-- [ ] Reportar con **Y**, `/reportes`, `/bannick`, `/desban`.
+- [ ] Reportar con **F** junto al jugador, `/reportes`, `/bannick`, `/desban`.
 - [ ] La contraseña de la beta.
 - [ ] Usar una máquina de refrescos: la vida vuelve atrás (se queda registrado, sin expulsar).
 - [ ] Ola 1 (ver `docs/diseno.md`), nada de esto se ha visto en un cliente:
@@ -47,7 +50,7 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
         «Recoger el sedal» y cortar la red en plena pelea o esperando al anzuelo dejan sin barra, sin
         caña, sin animación y con control; una pelea abandonada no deja el anzuelo colgado. La tarjeta
         de captura (especie, peso, tamaño, récord personal) se lee y el aviso de récord llega a todos.
-  - [ ] Tablón (**Y** → primera opción, o `/tablon`): cabe en pantalla a 640x448, no tapa chat, radar,
+  - [ ] Tablón (**N** → Tablón, o `/tablon`): cabe en pantalla a 640x448, no tapa chat, radar,
         contadores ni tarjetas; las tres tarjetas se leen; pulsar la cara de un vecino marca el
         radar y no pisa la marca de la guía; el botón de la meta aparece solo si se puede cobrar;
         `/menus` da la lista equivalente.
@@ -57,7 +60,7 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
         una pared, un banco o un cono), mire hacia donde se espera y mantenga su postura
         (`DEALER_IDLE`, `leanIDLE`, `Idlestance_old`, `Coplook_loop`, `Coplook_think`); que los
         skins 10, 29, 200, 56 y 240 sean personas distintas y adecuadas; que el nombre flotante se
-        lea; **Y** → «Hablar con …» solo a menos de 5 m.
+        lea; **F** → «Hablar con …» solo a menos de 2 m (y su texto flotante dice «[F] Hablar»).
   - [ ] Tarjetas de avisos: entran en pocos pasos sin parpadear, no tapan los contadores del juego,
         se van a los 5 s, no se quedan al morir ni al cerrar sesión; la barra de experiencia y el
         «+$» junto al dinero se leen.
@@ -69,33 +72,39 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
         que la hora del cliente coincida con la del backend (puede haber un desfase de segundos) y
         que un encargo «con lluvia» se cumpla cuando el cielo del juego llueve.
   - [ ] Subir de nivel avisa (poner `xp` a 95 en la base y hacer un reparto).
-  - [ ] Teclas en pantalla: la línea «Y  Entrar a …» junto a una puerta, «Pescar» en el muelle, «Hablar
-        con …» junto a un vecino; ya no sale nada de la central ni del concesionario; no
-        tapa el aviso ni la columna de la zona; desaparece al subir a un vehículo y con una ventana abierta.
-  - [ ] Y (toque): en la puerta entra y sale igual que F; en el muelle pesca al instante, sin lista;
-        un segundo toque seguido no repite; junto a la central o el concesionario no hace nada; en el almacén prepara otra caja.
-  - [ ] Y (mantener ~0,4 s): se abre la lista mientras sigue pulsada y al soltar no hace nada más;
-        trae el menú de la puerta, las acciones de las personas y las ventanas de los sitios.
-  - [ ] Apuntar a otro jugador (a menos de 4 m) y tocar Y abre su menú: saludar, dar dinero, enseñar
-        identificación, reportar. Probar con y sin arma en la mano (si sin arma no apunta, anotarlo).
-  - [ ] Central de reparto: al pisar el icono se abre la ventana sola, una vez; cerrarla con X o Esc y
-        seguir dentro no la reabre; salir del círculo y volver a entrar sí. Con `Prueba2` (nueva) sale
-        solo «Empezar»; con otro personaje, tres tarjetas con tipo, destino, distancia y paga.
+  - [ ] F, la única tecla: la línea «F  …» dice lo que hace y F hace eso (puerta, «Pescar», «Hablar con …»,
+        «Recoger …», «Interactuar con …» junto a un jugador); no tapa el aviso ni la columna de la zona;
+        se actualiza al instante tras pulsar y al cerrar una ventana; no sale al volante ni con ventana. Y no hace nada.
+  - [ ] F con un vehículo a menos de ~4 m (más cerca que la puerta, el muelle...): no hay línea y solo sube
+        al vehículo, sin hacer además otra cosa; alejándote 5 m vuelve la acción.
+  - [ ] Puertas: F entra y sale; una puerta en venta cerrada abre su menú con el precio en el cartel; el cartel
+        dice «[F]». Un segundo F seguido no repite.
+  - [ ] Ventana N: un solo marco con pestañas Mochila, GPS, Tablón, Vehículo (con vehículo propio o junto a uno), Dinero,
+        Ayuda; la activa en dorado; cambiar de pestaña no cierra la ventana ni parpadea el ratón; «Aquí» (en
+        la Mochila) solo sale con algo y cierra la ventana antes de actuar; cabe en 640x448 sin tapar chat ni
+        radar; `/menus` da lo mismo como lista con las otras pestañas al final.
+  - [ ] Ficha del vehículo (N al volante o junto a uno): un clic apaga el motor al volante y abre los seguros a pie;
+        lo imposible sale en gris y al tocarlo dice por qué; se actualiza tras cada acción; un ajeno solo enseña
+        modelo y «Cerrado, no es tuyo»; cerrar desde dentro no echa a nadie. Ver en cliente: que conducir con el
+        cursor abierto sea aceptable y que ESC lo cierre (si molesta, abrir solo por debajo de cierta velocidad).
+  - [ ] Tarjetas de GPS y Vehículos: los modelos de edificio (hospital, aeropuerto, ayuntamiento, comisaría) se
+        ven enteros y reconocibles; si salen cortados o vacíos, ajustar `Place::zoom` o el modelo. Pulsar marca
+        el sitio, avisa y cierra; «Quitar marca» aparece solo con marca activa.
+  - [ ] Central de reparto: F junto al icono abre la ventana (nada se abre solo al pisar). Con `Prueba2` (nueva)
+        sale solo «Empezar»; con otro personaje, tres tarjetas con tipo, destino, distancia y paga.
   - [ ] Cada tipo de pedido se puede completar: normal; urgente (el texto dice el tiempo que queda);
         frágil (siempre llega «como nuevo»: aún no se cuentan los golpes); ruta (al llegar a una parada
         marca la siguiente y solo paga la última). Entregar es automático al llegar a la marca.
-  - [ ] Con un paquete en marcha, volver a la central ofrece «Marcar» o «Dejarlo», no pedidos nuevos.
-  - [ ] Aparecer, morir y reaparecer, entrar por una puerta o conectarse encima de un icono no abre su
-        ventana; ir en moto sobre ella, pescar o tener la mochila abierta tampoco.
-  - [ ] Almacén de alimentos y concesionario/depósito: pisar el icono abre su ventana; «Preparar una
-        caja» y «Llevar comida» siguen funcionando.
-  - [ ] Tiendas: en un 24/7, el bar, la hamburguesería y la pizzería, el mostrador tiene su icono y al
-        pisarlo abre la tienda (en dos puertas distintas al mismo interior); lo del mostrador (posición
-        sacada de Optimus) cae donde está la caja. Tienda de ropa y de armas: tocar Y dentro abre la tienda.
+  - [ ] Con un paquete en marcha, «Reparto: marcar/dejar» está en N → Aquí; F en la central no cambia nada.
+  - [ ] Almacén de alimentos y concesionario/depósito: F junto al icono abre su ventana; en el almacén la
+        ventana vuelve tras cada caja; «Llevar comida» sigue funcionando.
+  - [ ] Tiendas: en un 24/7, el bar, la hamburguesería y la pizzería, F en el icono del mostrador abre la
+        tienda (en dos puertas distintas al mismo interior); la posición (sacada de Optimus) cae donde
+        está la caja; en la puerta de salida gana la puerta. Tienda de armas (mostrador en 296.4, -38.5) y de ropa (probador en 207.3, -100.3): igual, y
+        sin F en cualquier parte; comprar lejos del mostrador dice «Acércate al mostrador.».
   - [ ] Líneas de rol automáticas («* Nombre mete el paquete en la moto *»…) a quien está cerca, como
         /me; como mucho una cada 3 s; no salen si el servidor rechaza la acción.
-  - [ ] Morir, subir a un vehículo o abrir una ventana con Y pulsada no deja acciones a medias; con
-        /menus el toque y la lista funcionan igual.
+  - [ ] Morir, subir a un vehículo o abrir una ventana con F pulsada no deja acciones a medias.
   - [ ] Paga por jugar: andar un rato, esperar al guardado (30 s) y ver que suma; quieto no suma. Para
         no esperar una hora: `UPDATE characters SET active_seconds = 3590 WHERE name = 'Carlos_Prueba'`.
   - [ ] Hora y clima: la hora junto a la zona avanza y coincide entre dos clientes; el cielo no

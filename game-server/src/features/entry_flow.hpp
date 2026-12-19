@@ -164,7 +164,7 @@ private:
                     result.status == AuthStatus::TooManyAttempts ||
                     result.status == AuthStatus::Banned) {
                     PlayerTasks::fail(p, result.message + ".");
-                    tasks_.kickSoon(t);
+                    tasks_.kickSoon(t, "entry refused");
                     return;
                 }
                 if (result.status != AuthStatus::Ok) {
@@ -244,7 +244,7 @@ private:
                 auto* session = tasks_.sessions.find(t);
                 if (p.setName(StringView(data.name.data(), data.name.size())) == EPlayerNameStatus::Taken) {
                     PlayerTasks::say(p, "Ese personaje ya está en el servidor.");
-                    tasks_.kickSoon(t);
+                    tasks_.kickSoon(t, "entry refused");
                     return;
                 }
                 session->bindCharacter(data.id);

@@ -4,6 +4,7 @@
 
 #include <Server/Components/Vehicles/vehicles.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <map>
@@ -81,6 +82,20 @@ public:
         return best;
     }
 
+    /// How far the nearest vehicle of any kind is, within `reach` and in the same world: the one the
+    /// game lets someone on foot get into with F. Negative when there is none.
+    float nearestAny(IPlayer& player, float reach) const {
+        if (!component_ || player.getInterior()) return -1.0f;
+        const Vector3 at = player.getPosition();
+        float best = reach * reach + 1.0f;
+        for (IVehicle* v : *component_) {
+            if (!v || v->getVirtualWorld() != player.getVirtualWorld() || v->isDead()) continue;
+            const Vector3 d = v->getPosition() - at;
+            best = std::min(best, d.x * d.x + d.y * d.y + d.z * d.z);
+        }
+        return best <= reach * reach ? std::sqrt(best) : -1.0f;
+    }
+
     /// How it looks right now; false when it is not in the world.
     bool stateOf(int id, rp::vehicles::VehicleState& out) {
         const auto it = entries_.find(id);
@@ -88,6 +103,50 @@ public:
         if (!v) return false;
         out = read(*v);
         return true;
+    }
+
+    /// The vehicle of ours the person is driving, or 0.
+    int drivenBy(IPlayer& player) const {
+        const auto it = driving_.find(player.getID());
+        return it == driving_.end() ? 0 : it->second;
+    }
+
+    /// Whether engine, lights or bonnet are on right now.
+    bool isOn(int id, rp::domain::Part part) {
+        const auto it = entries_.find(id);
+        IVehicle* v = it == entries_.end() ? nullptr : find(it->second);
+        if (!v) return false;
+        const VehicleParams params = v->getParams();
+        return (part == rp::domain::Part::Engine ? params.engine : part == rp::domain::Part::Lights ? params.lights
+                                                                                                    : params.bonnet) == 1;
+    }
+
+    /// What the game knows of this person at the wheel of `id`.
+    rp::domain::Wheel wheelOf(IPlayer& player, int id) {
+        const auto it = entries_.find(id);
+        rp::domain::Wheel wheel;
+        if (it == entries_.end()) return wheel;
+        wheel.driving = drivenBy(player) == id;
+        wheel.key = holdsKey(player, it->second.data);
+        wheel.fuel = it->second.data.fuel() > 0.0f;
+        return wheel;
+    }
+
+    /// Switches the engine, the lights or the bonnet. The reason it cannot be done, or empty when it was.
+    std::string switchPart(IPlayer& player, int id, rp::domain::Part part) {
+        const auto it = entries_.find(id);
+        IVehicle* v = it == entries_.end() ? nullptr : find(it->second);
+        if (!v) return "Ponte al volante";
+        const bool turnOn = !isOn(id, part);
+        const std::string why = rp::domain::partDenial(part, wheelOf(player, id), turnOn);
+        if (!why.empty()) return why;
+        VehicleParams params = v->getParams();
+        const int value = turnOn ? 1 : 0;
+        if (part == rp::domain::Part::Engine) params.engine = value;
+        else if (part == rp::domain::Part::Lights) params.lights = value;
+        else params.bonnet = value;
+        v->setParams(params);
+        return {};
     }
 
     bool occupied(int id) {
@@ -112,6 +171,7 @@ public:
         }
         if (place) restore(*v, data.state());
         entry.last = v->getPosition();
+        // Only the doors (and the engine when the tank is dry): lights and bonnet are the driver's.
         VehicleParams params = v->getParams();
         params.doors = data.locked();
         if (data.fuel() <= 0.0f) params.engine = 0;
@@ -153,17 +213,26 @@ public:
 
     void onPlayerStateChange(IPlayer& player, PlayerState state, PlayerState before) override {
         if (before == PlayerState_Driver) leftWheel(player);
-        if (state != PlayerState_Driver && state != PlayerState_Passenger) return;
+        if (state != PlayerState_Driver && state != PlayerState_Passenger) {
+            seated_.erase(player.getID());
+            return;
+        }
         auto* data = queryExtension<IPlayerVehicleData>(player);
         IVehicle* v = data ? data->getVehicle() : nullptr;
         Entry* entry = v ? entryOf(*v) : nullptr;
         if (!entry) return;
-        // The doors are locked for every client; this is for one that ignores it.
-        if (entry->data.locked()) {
+        // The doors are locked for every client; this is for one that ignores it. Whoever was already in
+        // (the owner locking from inside, or moving to another seat) stays.
+        const auto seat = seated_.find(player.getID());
+        const bool inside = (before == PlayerState_Driver || before == PlayerState_Passenger) &&
+                            seat != seated_.end() && seat->second == entry->data.id();
+        if (rp::domain::sendsAway(entry->data.locked(), inside)) {
+            seated_.erase(player.getID());
             player.removeFromVehicle(true);
             PlayerTasks::fail(player, "Está cerrado con llave.");
             return;
         }
+        seated_[player.getID()] = entry->data.id();
         if (state != PlayerState_Driver) return;
         driving_[player.getID()] = entry->data.id();
         if (!holdsKey(player, entry->data)) PlayerTasks::fail(player, "No tienes la llave: no puedes arrancarlo.");
@@ -185,7 +254,10 @@ public:
         return true;
     }
 
-    void onLeave(IPlayer& player, const rp::core::PlayerSession&) override { leftWheel(player); }
+    void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
+        seated_.erase(player.getID());
+        leftWheel(player);
+    }
 
 private:
     static constexpr std::chrono::seconds kReportEvery{10};
@@ -355,6 +427,7 @@ private:
     Hud& hud_;
     std::map<int, Entry> entries_;
     std::map<int, int> driving_;  // player -> vehicle
+    std::map<int, int> seated_;   // player -> vehicle they are in, at the wheel or not
     std::vector<rp::vehicles::Model> catalogue_;
     std::vector<rp::vehicles::Place> places_;
     long long towFee_ = 0;

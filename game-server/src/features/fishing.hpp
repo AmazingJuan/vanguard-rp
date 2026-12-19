@@ -11,6 +11,7 @@
 #include <unordered_map>
 
 #include "domain/fishing.hpp"
+#include "domain/places.hpp"
 #include "domain/skill.hpp"
 #include "features/feature.hpp"
 #include "features/gps.hpp"
@@ -47,13 +48,13 @@ public:
             if (trips_.count(player.getID())) {
                 options.push_back({"Recoger el sedal", [this](IPlayer& p, rp::core::SessionTicket) {
                                        stop(p, "Recoges el sedal.");
-                                   }, rp::domain::Role::Primary, rp::domain::priority::kOngoing});
+                                   }, rp::domain::Role::Primary, rp::domain::priority::kOngoing, 0.0f});
             } else if (atPier(player)) {
                 options.push_back({"Pescar", [this](IPlayer& p, rp::core::SessionTicket t) { cast(p, t); },
-                                   rp::domain::Role::Primary, rp::domain::priority::kJob});
+                                   rp::domain::Role::Primary, rp::domain::priority::kPier});  // an area: no distance
             }
         });
-        gps_.add([](std::vector<Place>& places) { places.push_back({"Muelle de pesca", kPier}); });
+        gps_.add([](std::vector<Place>& places) { places.push_back({"Muelle de pesca", kPier, kRodModel}); });
     }
 
     void detach() override {
@@ -106,9 +107,9 @@ public:
     }
 
 private:
-    // Must match FISHING_SPOT in the backend, which is what really checks it.
-    inline static const Vector3 kPier{370.0f, -2070.0f, 7.8f};
-    static constexpr float kPierRadius = 60.0f;
+    inline static const Vector3 kPier{rp::domain::places::pier().x, rp::domain::places::pier().y,
+                                      rp::domain::places::pier().z};
+    inline static const float kPierRadius = rp::domain::places::pierRadius();
     // Not checked on a client: see docs/beta.md.
     static constexpr int kRodModel = 18632;
     static constexpr int kRodSlot = 9;

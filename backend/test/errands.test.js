@@ -303,3 +303,24 @@ test('what each person can do is read from what they own', { skip }, async () =>
   await sql("UPDATE vehicles SET health = 1000, fuel = (SELECT 0) WHERE owner_character_id = $1", [me.characterId]);
   assert.equal((await eligibilityOf({ query: (t, p) => sql(t, p).then((rows) => ({ rows })) }, me.characterId)).repair, false);
 });
+
+test('every neighbour can be talked to at every point of every errand, finished but unpaid included', { skip }, async () => {
+  const me = await player();
+  const talk = (errand) => {
+    const { position } = NEIGHBOURS.find((n) => n.id === errand.neighbour);
+    return call(board, 'Talk', { ...me, neighbour: errand.neighbour, at: position });
+  };
+  for (const errand of R.ERRANDS) {
+    await sql('DELETE FROM facts WHERE character_id = $1', [me.characterId]);
+    await errands(me, [errand.id]);
+    assert.equal((await talk(errand)).status, 1, errand.id);
+    for (const step of errand.steps) {
+      // Straight to the table, as nothing that pays errands would: the last one leaves it done and unpaid.
+      await sql('INSERT INTO facts (character_id, kind, amount, night, weather) VALUES ($1, $2, $3, $4, $5)', [
+        me.characterId, step.kind, step.amount, step.when === 'night', step.when === 'rain' ? 'rain' : 'clear',
+      ]);
+      assert.equal((await talk(errand)).status, 1, `${errand.id}: ${step.label}`);
+    }
+    assert.deepEqual((await talk(errand)).errandLines, [errand.thanks], `${errand.id} done`);
+  }
+});

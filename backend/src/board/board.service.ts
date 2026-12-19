@@ -167,7 +167,7 @@ export class BoardService {
       let mark: { name: string; position: Point } | undefined;
       if (!mine) {
         errandLines.push('Hoy no tengo nada para ti, pero pasa cuando quieras.');
-      } else if (mine.paid !== null) {
+      } else if (mine.paid !== null || mine.advance.done) { // done has no next step to speak of
         errandLines.push(mine.errand.thanks);
       } else {
         const started = mine.advance.step > 0 || mine.advance.got > 0;

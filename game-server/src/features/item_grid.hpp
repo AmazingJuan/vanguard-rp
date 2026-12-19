@@ -31,7 +31,8 @@ inline void itemGrid(Panels::Canvas& canvas, Vector2 origin, const std::vector<r
             continue;
         }
         const auto& item = items[i];
-        canvas.model(cell, item.model, background, item.name + "  " + caption(item), onPick(static_cast<int>(i)));
+        canvas.model(cell, item.model, background, item.name + "  " + caption(item), onPick(static_cast<int>(i)),
+                     item.zoom, item.colour);
         canvas.box({cell.x, cell.y + cell.h - 13.0f, cell.w, 13.0f}, theme::kPanel);
         if (picked) canvas.box({cell.x, cell.y, cell.w, 2.0f}, theme::kGold);
         canvas.text({cell.x + cell.w / 2.0f, cell.y + cell.h - 11.0f}, theme::fit(item.name, 16), 0.9f,
