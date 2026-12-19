@@ -18,19 +18,32 @@ public:
     explicit JobGateway(const Rpc& rpc)
         : rpc_(rpc), stub_(rp::jobs::JobService::NewStub(rpc.channel())) {}
 
-    rp::jobs::DeliveryResponse delivery(bool starting, const rp::domain::Credentials& who,
-                                        const std::string& characterId, Position at) {
-        rp::jobs::DeliveryResponse response;
-        rpc_.call(*stub_, starting ? &Stub::StartDelivery : &Stub::CurrentDelivery,
-                  request(who, characterId, at), response);
+    /// The three orders the depot offers now (or "simple": a new person's only choice).
+    rp::jobs::OffersResponse offers(const rp::domain::Credentials& who, const std::string& characterId, Position at) {
+        rp::jobs::OffersResponse response;
+        rpc_.call(*stub_, &Stub::Offers, request(who, characterId, at), response);
         return response;
     }
 
+    /// `offer` (1 to 3) of the offers seen in `slot`; 0 takes a normal parcel.
+    rp::jobs::DeliveryResponse delivery(bool starting, const rp::domain::Credentials& who,
+                                        const std::string& characterId, Position at, int offer = 0,
+                                        long long slot = 0) {
+        auto call = request(who, characterId, at);
+        call.set_offer(offer);
+        call.set_slot(slot);
+        rp::jobs::DeliveryResponse response;
+        rpc_.call(*stub_, starting ? &Stub::StartDelivery : &Stub::CurrentDelivery, call, response);
+        return response;
+    }
+
+    /// `condition` is how the parcel is (0 to 100); only fragile parcels care.
     rp::jobs::PayResponse endDelivery(bool finishing, const rp::domain::Credentials& who,
-                                      const std::string& characterId, Position at) {
+                                      const std::string& characterId, Position at, int condition = 100) {
+        auto call = request(who, characterId, at);
+        call.set_condition(condition);
         rp::jobs::PayResponse response;
-        rpc_.call(*stub_, finishing ? &Stub::FinishDelivery : &Stub::CancelDelivery,
-                  request(who, characterId, at), response);
+        rpc_.call(*stub_, finishing ? &Stub::FinishDelivery : &Stub::CancelDelivery, call, response);
         return response;
     }
 

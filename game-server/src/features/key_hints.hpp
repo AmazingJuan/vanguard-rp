@@ -5,6 +5,7 @@
 #include <Server/Components/TextDraws/textdraws.hpp>
 
 #include <chrono>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -22,6 +23,7 @@ namespace rp::features {
 /// A small line above the notices: "Y  Repartir un paquete", naming what a tap of Y
 /// does here (the same ranking runs it), with "mantén: más" when holding Y offers more
 /// of this place. Repainted only when it changes; not shown driving or with a window open.
+/// The ranking runs again only when the person moved or changed state, or once a second.
 class KeyHints final : public Feature {
 public:
     KeyHints(PlayerTasks& tasks, Interaction& interaction, Dialogs& dialogs)
@@ -48,17 +50,31 @@ private:
         std::string text;
         bool more = false;
         std::vector<int> ids;
+        std::optional<rp::domain::Look> looked;  // what the last ranking was made from
+        TimePoint at{};
     };
 
+    static rp::domain::Look lookOf(IPlayer& player, bool dialog) {
+        const Vector3 at = player.getPosition();
+        return {at.x, at.y, at.z, static_cast<int>(player.getInterior()), player.getVirtualWorld(),
+                static_cast<int>(player.getState()), dialog};
+    }
+
     void update(IPlayer& player, rp::core::SessionTicket ticket) {
+        Shown& now = shown_[player.getID()];
+        const bool dialog = dialogs_.isOpen(player);
+        const rp::domain::Look look = lookOf(player, dialog);
+        const auto since = std::chrono::duration_cast<std::chrono::milliseconds>(Time::now() - now.at).count();
+        if (!rp::domain::needsLook(now.looked, look, since)) return;
+        now.looked = look;
+        now.at = Time::now();
         std::string wanted;
         bool more = false;
-        if (player.getState() == PlayerState_OnFoot && !dialogs_.isOpen(player)) {
+        if (player.getState() == PlayerState_OnFoot && !dialog) {
             const auto tap = interaction_.tapFor(player, ticket);
             more = tap.more;
             wanted = rp::domain::keyHint(tap.label, more);
         }
-        Shown& now = shown_[player.getID()];
         if (wanted == now.text && more == now.more) return;
         auto* draws = queryExtension<IPlayerTextDrawData>(player);
         if (!draws) return;

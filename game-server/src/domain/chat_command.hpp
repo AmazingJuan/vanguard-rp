@@ -50,4 +50,22 @@ private:
     Clock::time_point next_{};
 };
 
+/// At most one automatic line every few seconds; the rest are dropped, never queued.
+class ActionGate {
+public:
+    using Clock = std::chrono::steady_clock;
+    static constexpr auto kEvery = std::chrono::seconds(3);
+
+    bool allow(Clock::time_point now) {
+        if (used_ && now - last_ < kEvery) return false;
+        used_ = true;
+        last_ = now;
+        return true;
+    }
+
+private:
+    bool used_ = false;
+    Clock::time_point last_{};
+};
+
 }  // namespace rp::domain

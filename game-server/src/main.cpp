@@ -35,6 +35,7 @@
 #include "features/scenery.hpp"
 #include "features/session_keeper.hpp"
 #include "features/social.hpp"
+#include "features/spots.hpp"
 #include "features/spectator.hpp"
 #include "features/staff_commands.hpp"
 #include "features/telemetry.hpp"
@@ -129,17 +130,19 @@ public:
         features_.push_back(std::move(spectator));
         features_.push_back(std::move(staff));
 
-        features_.push_back(std::make_unique<rp::features::Social>(*tasks_, *interaction));
+        features_.push_back(std::make_unique<rp::features::Social>(*tasks_, *interaction, talking));
+        auto spots = std::make_unique<rp::features::Spots>(*tasks_, pickups_, labels_, *dialogs, *interaction);
+        auto& placing = *spots;
+        features_.push_back(std::move(spots));
         auto hud = std::make_unique<rp::features::Hud>(*tasks_);
         auto gps = std::make_unique<rp::features::Gps>(*tasks_, checkpoints_, *dialogs, *hud, *interaction);
         rp::features::addLandmarks(*gps);
-        auto doors = std::make_unique<rp::features::Doors>(*tasks_, *world_, pickups_, labels_, *dialogs,
-                                                           *interaction, *hud, *gps);
-        auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, pickups_, labels_,
-                                                                   *dialogs, *panels, *interaction, *hud,
-                                                                   *doors, wardrobe);
-        auto delivery = std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, pickups_, labels_,
-                                                                 *interaction, *hud, *gps);
+        auto doors = std::make_unique<rp::features::Doors>(*tasks_, *world_, placing, *dialogs, *interaction, *hud,
+                                                           *gps);
+        auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, placing, *dialogs, *panels,
+                                                                   *interaction, *hud, *doors, wardrobe, talking);
+        auto delivery = std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, placing, *interaction,
+                                                                 *hud, *gps, *panels, talking);
         auto guide = std::make_unique<rp::features::Guide>(*tasks_, *guideGateway_, *delivery, *gps, *hud);
         entering.onArrived([&g = *guide, &moderating](rp::core::SessionTicket ticket) {
             g.arrived(ticket);
@@ -150,14 +153,18 @@ public:
         features_.push_back(std::move(delivery));
         features_.push_back(std::move(guide));
         auto skillBar = std::make_unique<rp::features::SkillBar>(*tasks_);
-        features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps, *skillBar,
-                                                                    *panels));
+        auto fishing = std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps, *skillBar,
+                                                               *panels, talking);
+        // Nothing starts under someone who is fishing or in a skill test.
+        placing.blockWhen([&f = *fishing](IPlayer& p) { return f.busy(p); });
+        placing.blockWhen([&b = *skillBar](IPlayer& p) { return b.active(p); });
+        features_.push_back(std::move(fishing));
         features_.push_back(std::move(skillBar));
-        features_.push_back(std::make_unique<rp::features::Freight>(*tasks_, *supply_, vehicles_, pickups_, labels_,
+        features_.push_back(std::make_unique<rp::features::Freight>(*tasks_, *supply_, vehicles_, placing, *dialogs,
                                                                     *interaction, *hud, *gps));
         auto cars = std::make_unique<rp::features::Vehicles>(*tasks_, *vehicleGateway_, vehicles_, *hud);
-        features_.push_back(std::make_unique<rp::features::VehicleMenu>(*tasks_, *vehicleGateway_, *cars, pickups_,
-                                                                        labels_, *dialogs, *interaction, *hud, *gps));
+        features_.push_back(std::make_unique<rp::features::VehicleMenu>(*tasks_, *vehicleGateway_, *cars, placing,
+                                                                        *dialogs, *interaction, *hud, *gps, talking));
         features_.push_back(std::move(cars));
         features_.push_back(std::make_unique<rp::features::Teleport>(*tasks_, *admin_, *dialogs, *gps));
         auto help = std::make_unique<rp::features::Help>(*tasks_, *doors, *gps, *interaction);

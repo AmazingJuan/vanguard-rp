@@ -13,16 +13,16 @@ namespace rp::domain {
 /// General: offered everywhere, only in the list.
 enum class Role { Primary, Secondary, General };
 
-/// Among primary options, lower wins.
+/// Among primary options, lower wins. Jobs, the dealer and the like are not here: they start
+/// by stepping onto their marker (features/spots.hpp), not by a key.
 namespace priority {
 inline constexpr int kOngoing = 0;  // an activity already under way (pull the line in)
 inline constexpr int kGround = 1;   // an item on the ground right beside you
-inline constexpr int kTalk = 2;     // a neighbour or a person of the town to talk to
-inline constexpr int kJob = 3;      // the job of this spot
-inline constexpr int kShop = 4;     // a shop you are inside
-inline constexpr int kVehicle = 5;  // your vehicle, the dealer, the tow
-inline constexpr int kDoor = 6;     // the door menu
-inline constexpr int kGreet = 7;    // only when nothing else is here
+inline constexpr int kTalk = 2;     // a person of the town to talk to
+inline constexpr int kJob = 3;      // casting at the pier, the next crate at the warehouse
+inline constexpr int kShop = 4;     // a shop with no known counter: its door-less fallback
+inline constexpr int kVehicle = 5;  // your own vehicle
+inline constexpr int kDoor = 6;     // going through the door
 }  // namespace priority
 
 /// What ranking needs to know of an option.

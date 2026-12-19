@@ -16,14 +16,14 @@ struct Surroundings {
 /// The one thing worth knowing right here.
 inline std::string_view tipFor(const Surroundings& at) {
     const auto starts = [&](std::string_view prefix) { return at.place.substr(0, prefix.size()) == prefix; };
-    if (at.shop) return "Estás en una tienda: toca Y para comprar o vender.";
+    if (at.shop) return "Estás en una tienda: ve al mostrador (el icono) para comprar o vender; si no lo ves, toca Y.";
     if (at.indoors) return "Estás dentro: pulsa F junto a la puerta para salir.";
     if (at.driving) return "Al volante: /motor enciende o apaga. Baja y toca Y junto al vehículo.";
-    if (starts("Central de reparto")) return "Aquí se reparte: toca Y para repartir un paquete.";
-    if (starts("Almacén")) return "Aquí se preparan cajas de comida y salen los camiones: toca Y para preparar una caja.";
+    if (starts("Central de reparto")) return "Aquí se reparte: párate en el icono de la central y elige un pedido.";
+    if (starts("Almacén")) return "Aquí se preparan cajas de comida y salen los camiones: párate en el icono del almacén.";
     if (starts("Muelle")) return "Con una caña (24/7) puedes pescar: toca Y. Cuando pique, espacio.";
-    if (starts("Concesionario")) return "Aquí se compran vehículos: toca Y.";
-    if (starts("Depósito")) return "Aquí recuperas un vehículo destrozado o lejano: toca Y.";
+    if (starts("Concesionario")) return "Aquí se compran vehículos: párate en el icono del concesionario.";
+    if (starts("Depósito")) return "Aquí recuperas un vehículo destrozado o lejano: párate en el icono.";
     if (starts("Gasolinera")) return "Para repostar, baja junto a tu vehículo y toca Y.";
     if (starts("Taller")) return "Para reparar, baja junto a tu vehículo y toca Y.";
     return "¿Sin plan? Mantén Y y elige GPS: hay reparto en la central y pesca en el muelle.";

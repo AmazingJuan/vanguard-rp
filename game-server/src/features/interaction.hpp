@@ -14,6 +14,7 @@
 #include "features/dialogs.hpp"
 #include "features/feature.hpp"
 #include "features/player_tasks.hpp"
+#include "features/proximity.hpp"
 
 namespace rp::features {
 
@@ -30,16 +31,22 @@ struct Option {
     float distance = -1.0f;
 };
 
-/// The Y key. A tap runs the primary option of the place at once; holding it opens the
-/// list with everything. Each feature adds what it knows about.
+/// The Y key. A tap runs the primary option of the place at once (going through a door,
+/// talking, picking up, the line at the pier, your own vehicle); aiming at a person and tapping
+/// opens a menu for them; holding it opens the list with everything. Each feature adds what it knows about.
 class Interaction final : public Feature, public PlayerChangeEventHandler {
 public:
     using Provider = std::function<void(IPlayer&, rp::core::SessionTicket, std::vector<Option>&)>;
+    /// What can be done with one person next to you. Shown in the list for each of them,
+    /// and alone in the menu of the one you aim at.
+    using PersonProvider = std::function<void(IPlayer&, const Neighbour&, std::vector<Option>&)>;
 
     Interaction(PlayerTasks& tasks, Dialogs& dialogs) : tasks_(tasks), dialogs_(dialogs) {}
 
     /// Options appear in the order their providers were added.
     void add(Provider provider) { providers_.push_back(std::move(provider)); }
+
+    void addPerson(PersonProvider provider) { people_.push_back(std::move(provider)); }
 
     /// For what should always come first.
     void addFirst(Provider provider) { providers_.insert(providers_.begin(), std::move(provider)); }
@@ -48,6 +55,11 @@ public:
     std::vector<Option> optionsFor(IPlayer& player, rp::core::SessionTicket ticket) const {
         std::vector<Option> options;
         for (const auto& provider : providers_) provider(player, ticket, options);
+        if (!people_.empty()) {
+            for (const auto& other : neighbours(tasks_, player)) {
+                for (const auto& provider : people_) provider(player, other, options);
+            }
+        }
         return options;
     }
 
@@ -147,6 +159,10 @@ private:
         if (dialogs_.isOpen(player)) return;
         const auto ticket = tasks_.inWorld(id);
         if (!ticket) return;
+        if (aimedMenu(player)) {
+            lastTap_.insert_or_assign(id, now);
+            return;
+        }
         const auto options = optionsFor(player, *ticket);
         const auto primary = rp::domain::primaryOf(candidatesOf(options));
         if (!primary) {
@@ -155,6 +171,30 @@ private:
         }
         lastTap_.insert_or_assign(id, now);
         options[*primary].run(player, *ticket);
+    }
+
+    /// Aiming at someone next to you: their menu. Aiming needs a weapon in some clients, so the
+    /// same options are in the list too.
+    bool aimedMenu(IPlayer& player) {
+        if (people_.empty()) return false;
+        IPlayer* target = player.getTargetPlayer();
+        if (!target || target == &player || !nextTo(player, *target)) return false;
+        const auto theirs = tasks_.inWorld(target->getID());
+        if (!theirs) return false;
+        const StringView name = target->getName();
+        const Neighbour other{*theirs, std::string(name.data(), name.size())};
+        std::vector<Option> options;
+        for (const auto& provider : people_) provider(player, other, options);
+        if (options.empty()) return false;
+        std::vector<std::string> rows;
+        for (const auto& o : options) rows.push_back(o.label);
+        dialogs_.list(player, other.name, rows,
+                      [options = std::move(options)](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
+                          if (reply.item >= 0 && static_cast<std::size_t>(reply.item) < options.size()) {
+                              options[reply.item].run(p, t);
+                          }
+                      });
+        return true;
     }
 
     void openList(IPlayer& player) {
@@ -184,6 +224,7 @@ private:
     PlayerTasks& tasks_;
     Dialogs& dialogs_;
     std::vector<Provider> providers_;
+    std::vector<PersonProvider> people_;
     std::unordered_map<int, Press> pressed_;
     std::unordered_map<int, TimePoint> lastTap_;
 };

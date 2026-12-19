@@ -2,54 +2,50 @@
 
 #include <sdk.hpp>
 
-#include <Server/Components/Pickups/pickups.hpp>
-#include <Server/Components/TextLabels/textlabels.hpp>
 #include <Server/Components/Vehicles/vehicles.hpp>
 
 #include <string>
 #include <unordered_map>
 
-#include "domain/text_encoding.hpp"
+#include "domain/spot.hpp"
+#include "features/dialogs.hpp"
 #include "features/feature.hpp"
 #include "features/gps.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
 #include "features/progress.hpp"
 #include "features/proximity.hpp"
+#include "features/spots.hpp"
 #include "infrastructure/supply_gateway.hpp"
 
 namespace rp::features {
 
-/// The food warehouse: pack crates, or drive a truckload to the shop that needs it.
+/// The food warehouse: step onto its marker to pack crates, or to drive a truckload to the shop that needs it.
 class Freight final : public Feature, public PlayerTextEventHandler {
 public:
-    Freight(PlayerTasks& tasks, rp::infrastructure::SupplyGateway& supply, IVehiclesComponent*& vehicles,
-            IPickupsComponent*& pickups, ITextLabelsComponent*& labels, Interaction& interaction, Hud& hud,
-            Gps& gps)
-        : tasks_(tasks), supply_(supply), vehicles_(vehicles), pickups_(pickups), labels_(labels),
+    Freight(PlayerTasks& tasks, rp::infrastructure::SupplyGateway& supply, IVehiclesComponent*& vehicles, Spots& spots,
+            Dialogs& dialogs, Interaction& interaction, Hud& hud, Gps& gps)
+        : tasks_(tasks), supply_(supply), vehicles_(vehicles), spots_(spots), dialogs_(dialogs),
           interaction_(interaction), hud_(hud), gps_(gps) {}
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
+        spots_.set("warehouse", {{rp::domain::spotText("Almacén de alimentos", "Párate aquí: cajas y cargamentos"), kWarehouse, 0, 0,
+                                  1239, 20.0f, 3.0f, 4.5f, "Almacén de alimentos: ver opciones",
+                                  [this](IPlayer& p, rp::core::SessionTicket t) { openWarehouse(p, t); }}});
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
-            const bool driving = trucks_.count(player.getID());
             if (atWarehouse(player)) {
-                options.push_back({"Preparar una caja de comida",
-                                   [this](IPlayer& p, rp::core::SessionTicket t) { pack(p, t); },
+                // The marker opens its window once; packing is done over and over, so a tap repeats it.
+                options.push_back({"Preparar una caja", [this](IPlayer& p, rp::core::SessionTicket t) { pack(p, t); },
                                    rp::domain::Role::Primary, rp::domain::priority::kJob});
-                if (!driving) {
-                    options.push_back({"Llevar comida a una tienda",
-                                       [this](IPlayer& p, rp::core::SessionTicket t) { start(p, t); }});
-                }
             }
-            if (driving) {
-                options.push_back({"Cargamento: marcar la tienda", [this](IPlayer&, rp::core::SessionTicket t) {
-                                       ask(t, false, {});
-                                   }});
-                options.push_back({"Cargamento: dejarlo", [this](IPlayer& p, rp::core::SessionTicket t) {
-                                       cancel(p, t);
-                                   }});
-            }
+            if (!trucks_.count(player.getID())) return;
+            options.push_back({"Cargamento: marcar la tienda", [this](IPlayer&, rp::core::SessionTicket t) {
+                                   ask(t, false, {});
+                               }});
+            options.push_back({"Cargamento: dejarlo", [this](IPlayer& p, rp::core::SessionTicket t) {
+                                   cancel(p, t);
+                               }});
         });
         gps_.add([](std::vector<Place>& places) { places.push_back({"Almacén de alimentos", kWarehouse}); });
     }
@@ -65,19 +61,22 @@ public:
         return true;
     }
 
-    void onTick(TimePoint) override {
-        if (signed_ || !pickups_ || !labels_) return;
-        signed_ = true;
-        pickups_->create(1239, 1, kWarehouse, 0, true);
-        const auto text = rp::domain::utf8ToClient(
-            "{F2B134}Almacén de alimentos\n{97A2B6}[Y] Preparar cajas o llevar comida");
-        labels_->create(StringView(text.data(), text.size()), Colour::White(),
-                        {kWarehouse.x, kWarehouse.y, kWarehouse.z + 0.6f}, 20.0f, 0, true);
-    }
-
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override { park(player.getID()); }
 
 private:
+    /// Its two jobs, in a window; with a load already out, only the crates.
+    void openWarehouse(IPlayer& player, rp::core::SessionTicket) {
+        if (!atWarehouse(player)) return;
+        std::vector<std::string> rows{"Preparar una caja de comida"};
+        const bool driving = trucks_.count(player.getID()) > 0;
+        if (!driving) rows.push_back("Llevar comida a una tienda");
+        dialogs_.list(player, "Almacén de alimentos", rows,
+                      [this](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
+                          if (reply.item == 0) pack(p, t);
+                          else if (reply.item == 1) start(p, t);
+                      });
+    }
+
     // Must match WAREHOUSE in the backend, which is what really checks it.
     inline static const Vector3 kWarehouse{2786.0f, -2417.5f, 13.6f};
     static constexpr int kTruck = 414;  // Mule
@@ -216,13 +215,12 @@ private:
     PlayerTasks& tasks_;
     rp::infrastructure::SupplyGateway& supply_;
     IVehiclesComponent*& vehicles_;
-    IPickupsComponent*& pickups_;
-    ITextLabelsComponent*& labels_;
+    Spots& spots_;
+    Dialogs& dialogs_;
     Interaction& interaction_;
     Hud& hud_;
     Gps& gps_;
     std::unordered_map<int, int> trucks_;  // player -> vehicle, while driving a load
-    bool signed_ = false;
 };
 
 }  // namespace rp::features

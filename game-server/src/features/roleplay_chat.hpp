@@ -34,6 +34,16 @@ public:
 
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
         limiters_.erase(player.getID());
+        gates_.erase(player.getID());
+    }
+
+    /// What someone's body does after the server accepted it ("mete el paquete en la moto"),
+    /// said like /me for whoever is close. At most one every few seconds per person; the rest
+    /// are dropped. Say what anyone watching would see, nothing they could not.
+    void act(IPlayer& player, const std::string& what) {
+        if (!tasks_.inWorld(player.getID())) return;
+        if (!gates_[player.getID()].allow(rp::domain::ActionGate::Clock::now())) return;
+        broadcast(player, rp::domain::ChatType::Me, what + " *", rp::domain::ChatSystem::kDefaultRadius);
     }
 
     bool onPlayerText(IPlayer& player, StringView message) override {
@@ -64,21 +74,21 @@ private:
             return;
         }
 
+        if (spoke_ && line.type != rp::domain::ChatType::OocLocal) spoke_(sender);
+        broadcast(sender, line.type, rp::domain::clientToUtf8(line.text), line.radius);
+    }
+
+    void broadcast(IPlayer& sender, rp::domain::ChatType type, const std::string& utf8, float radius) {
         std::vector<rp::domain::ProximityRecipient> candidates;
         for (IPlayer* other : tasks_.core.getPlayers().players()) {
             if (tasks_.inWorld(other->getID())) candidates.push_back(locate(*other));
         }
-
-        if (spoke_ && line.type != rp::domain::ChatType::OocLocal) spoke_(sender);
-
         const StringView name = sender.getName();
-        const std::string message = rp::domain::ChatSystem::formatMessage(
-            line.type, std::string(name.data(), name.size()),
-            rp::domain::clientToUtf8(line.text));
-        for (int id : rp::domain::ChatSystem::filterRecipientsInRange(locate(sender), candidates,
-                                                                      line.radius)) {
+        const std::string message =
+            rp::domain::ChatSystem::formatMessage(type, std::string(name.data(), name.size()), utf8);
+        for (int id : rp::domain::ChatSystem::filterRecipientsInRange(locate(sender), candidates, radius)) {
             if (IPlayer* recipient = tasks_.core.getPlayers().get(id)) {
-                PlayerTasks::say(*recipient, message, rp::domain::ChatSystem::colourOf(line.type));
+                PlayerTasks::say(*recipient, message, rp::domain::ChatSystem::colourOf(type));
             }
         }
     }
@@ -86,6 +96,7 @@ private:
     PlayerTasks& tasks_;
     std::function<void(IPlayer&)> spoke_;
     std::unordered_map<int, rp::domain::FloodLimiter> limiters_;
+    std::unordered_map<int, rp::domain::ActionGate> gates_;
 };
 
 }  // namespace rp::features

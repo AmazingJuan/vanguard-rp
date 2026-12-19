@@ -59,7 +59,8 @@ if(BUILD_TESTS)
                                 tests/world_clock_test.cpp
                                 tests/layout_test.cpp
                                 tests/skill_test.cpp
-                                tests/interaction_test.cpp)
+                                tests/interaction_test.cpp
+                                tests/spots_test.cpp)
         target_link_libraries(rp_tests PRIVATE rp_domain GTest::gtest_main Threads::Threads)
         include(GoogleTest)
         gtest_discover_tests(rp_tests)

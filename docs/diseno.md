@@ -48,7 +48,7 @@ Lo que más se nota con poca gente, y la base (hechos) de todo lo demás.
 | 1.3 Misiones del día | Tres por personaje y día, hechas con lo que ya se puede hacer | CRL2 `quest.pwn`; tareas diarias de Medieval |
 | 1.4 Paga por jugar | Cada hora **activa**, con tope diario | `neetoons_samp-super-roleplay/gamemodes/core/playerPayDay.inc` |
 | 1.5 Tablón | «¿Qué hago ahora?»: misiones, tienda con menos comida, trabajos; elegir marca el GPS | tablones y «Suggested» de `DignitySAMP_medieval-roleplay/full-overview.md` |
-| 1.6 Teclas en pantalla | Cerca de algo aparece «Y  Repartir un paquete» | `Southclaws_ScavengeSurvive/gamemodes/sss/core/ui/key-actions.pwn` |
+| 1.6 Teclas en pantalla | Cerca de algo aparece «Y  Entrar a Casa» | `Southclaws_ScavengeSurvive/gamemodes/sss/core/ui/key-actions.pwn` |
 | 1.7 Hora y clima | Día de 2 horas reales; el clima se calcula, no se sortea, así que se puede anunciar | `OpenRP.Framework/Features/WorldWeather`, `WorldTime` |
 
 ### Ola 2 · Oficios que se necesitan (#32, #33, #35)
@@ -176,17 +176,19 @@ de navegación.
 - Cada 60 minutos activos: $100 + $10 por nivel, hasta $250. Máximo tres pagas por día.
 
 ### 1.5 Tablón
-- **Y** → «¿Qué hago ahora?», o `/tablon`. Primera opción del menú a pie.
+- **Y** mantenida → «¿Qué hago ahora?», o `/tablon`. Primera opción del menú a pie.
 - Arriba, nivel y misiones con su progreso. Debajo, hasta cinco propuestas ordenadas por el
   backend: la tienda que más comida necesita, reparto, pesca, cajas. Elegir una marca el GPS.
 - Las propuestas salen de datos reales: si ninguna tienda necesita comida, no se ofrece.
 
 ### 1.6 Teclas en pantalla
-- Cuando hay algo propio del lugar, una línea pequeña: «Y  Repartir un paquete». Con varias,
+- Cuando un toque de Y hace algo aquí, una línea pequeña: «Y  Entrar a Casa». Con varias,
   lo que hará el toque de Y, y «mantén: más» si la lista tiene más del lugar. Sin nada, no se muestra.
+  Los trabajos y ventanas de sitios no van en Y: se abren al pisar su icono (`features/spots.hpp`).
 - Reutiliza los proveedores de `Interaction`. Las opciones que están en todas partes (GPS, ayuda,
   tablón, dinero) son generales: solo salen en la lista.
-- Se recalcula cuatro veces por segundo y solo se repinta si cambia. No se ve al volante ni con un menú
+- Se recalcula si la persona se movió o cambió de estado (hasta cuatro veces por segundo) y, quieta,
+  una vez por segundo; solo se repinta si cambia. No se ve al volante ni con un menú
   abierto.
 
 ### 1.7 Hora y clima

@@ -57,7 +57,8 @@ private:
     void help(IPlayer& player) {
         namespace theme = rp::domain::theme;
         PlayerTasks::say(player, std::string(rp::domain::tipFor(around(player))), theme::kGold);
-        PlayerTasks::say(player, "Teclas: Y (toque) lo de aquí, Y (mantener) más opciones, N mochila, F puertas. /tablon, /gps, /dinero, /guia, /reglas, /bug");
+        PlayerTasks::say(player, "Teclas: Y (toque) puertas, hablar y recoger; apunta a alguien y Y: acciones con esa persona; Y (mantener) más opciones; N mochila; F puertas.");
+        PlayerTasks::say(player, "Los trabajos y las tiendas se abren al pisar su icono. /tablon, /gps, /guia, /reglas, /bug");
         PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g /s. Preguntar a todos: /duda texto",
                          theme::kMuted);
     }

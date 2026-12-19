@@ -52,6 +52,15 @@ inline constexpr Rect kSkill{560.0f, 262.0f, 64.0f, 170.0f};
 inline constexpr Rect kBoard{16.0f, 112.0f, 448.0f, 216.0f};
 inline constexpr Rect kTalk{96.0f, 112.0f, 364.0f, 206.0f};  // the conversation with a neighbour, also alone on screen  // with a window open, nothing else of ours is on screen
 
+// The depot's window with the orders, alone on screen like the board.
+inline constexpr Rect kDepot{140.0f, 112.0f, 316.0f, 170.0f};
+
+/// The card of order `slot` (from 0) inside the depot's window.
+inline Rect offerCard(std::size_t slot) {
+    return {kDepot.x + 6.0f, kDepot.y + 34.0f + static_cast<float>(slot) * (kCardHeight + kCardGap), kDepot.w - 12.0f,
+            kCardHeight};
+}
+
 // Ours, bottom centre, one above the other.
 inline constexpr Rect kHint{220.0f, 336.0f, 200.0f, 16.0f};
 inline constexpr Rect kNotice{200.0f, 356.0f, 240.0f, 22.0f};
@@ -84,6 +93,7 @@ struct DrawBudget {
     static constexpr int kBoardCards = 3 * 11;  // card, portrait, name, title, step (2 lines), hint, count, pay, bar (2)
     static constexpr int kBoardProposals = 1 + 3 * 4;  // heading, then box, stripe, text and distance for each
     static constexpr int kBoardGoal = 8;    // box, title, bar (2), numbers, days, button (2)
+    static constexpr int kOffers = 5 + 2 + 3 * 5;  // window (5), heading and clock, three cards of five
     static constexpr int kFeedCards = 3 * 5;  // background, accent, title, two lines of text
     static constexpr int kXp = 3;
     static constexpr int kDelta = 1;

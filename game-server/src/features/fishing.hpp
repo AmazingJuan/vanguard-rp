@@ -18,6 +18,7 @@
 #include "features/interaction.hpp"
 #include "features/panels.hpp"
 #include "features/progress.hpp"
+#include "features/roleplay_chat.hpp"
 #include "features/proximity.hpp"
 #include "features/skill_bar.hpp"
 #include "infrastructure/job_gateway.hpp"
@@ -31,8 +32,12 @@ class Fishing final : public Feature, public PlayerChangeEventHandler,
                 public PlayerDamageEventHandler, public PlayerTextEventHandler {
 public:
     Fishing(PlayerTasks& tasks, rp::infrastructure::JobGateway& jobs, Interaction& interaction, Hud& hud, Gps& gps,
-            SkillBar& bar, Panels& panels)
-        : tasks_(tasks), jobs_(jobs), interaction_(interaction), hud_(hud), gps_(gps), bar_(bar), panels_(panels) {}
+            SkillBar& bar, Panels& panels, RoleplayChat& chat)
+        : tasks_(tasks), jobs_(jobs), interaction_(interaction), hud_(hud), gps_(gps), bar_(bar), panels_(panels),
+          chat_(chat) {}
+
+    /// Whether the line is in the water (the fight, the wait): nothing else should start meanwhile.
+    bool busy(IPlayer& player) const { return trips_.count(player.getID()) > 0; }
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerChangeDispatcher().addEventHandler(this);
@@ -153,6 +158,7 @@ private:
                               PlayerAnimationSyncType_Sync);
         player.playSound(1053, {0.0f, 0.0f, 0.0f});
         PlayerTasks::say(player, "Lanzas el sedal. Espera a que pique.");
+        chat_.act(player, "lanza el sedal al agua");
     }
 
     /// Puts the player back as they were, whatever phase they were in. Safe to repeat.
@@ -260,6 +266,7 @@ private:
         if (caught.item_name().empty()) {
             hud_.notice(player, caught.message().empty() ? "Se escapó..." : caught.message());
         } else {
+            chat_.act(player, "saca un pez del agua");
             const auto card = rp::domain::catchCard(caught.species().empty() ? caught.item_name() : caught.species(),
                                                     caught.weight_g(), caught.size(), caught.personal_best(),
                                                     caught.city_record());
@@ -283,6 +290,7 @@ private:
     Gps& gps_;
     SkillBar& bar_;
     Panels& panels_;
+    RoleplayChat& chat_;
     std::unordered_map<int, Trip> trips_;
     unsigned epochs_ = 0;
     std::mt19937 random_{std::random_device{}()};

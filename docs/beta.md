@@ -69,17 +69,31 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
         que la hora del cliente coincida con la del backend (puede haber un desfase de segundos) y
         que un encargo «con lluvia» se cumpla cuando el cielo del juego llueve.
   - [ ] Subir de nivel avisa (poner `xp` a 95 en la base y hacer un reparto).
-  - [ ] Teclas en pantalla: «Y  Repartir un paquete» junto a la central, «Pescar» en el muelle;
-        no tapa el aviso ni la columna de la zona; desaparece al subir a un vehículo y con una
-        ventana abierta; «mantén: más» cuando hay más cosas del lugar.
-  - [ ] Y (toque): en el muelle pesca al instante, sin lista; un segundo toque seguido no repite.
+  - [ ] Teclas en pantalla: la línea «Y  Entrar a …» junto a una puerta, «Pescar» en el muelle, «Hablar
+        con …» junto a un vecino; ya no sale nada de la central ni del concesionario; no
+        tapa el aviso ni la columna de la zona; desaparece al subir a un vehículo y con una ventana abierta.
+  - [ ] Y (toque): en la puerta entra y sale igual que F; en el muelle pesca al instante, sin lista;
+        un segundo toque seguido no repite; junto a la central o el concesionario no hace nada; en el almacén prepara otra caja.
   - [ ] Y (mantener ~0,4 s): se abre la lista mientras sigue pulsada y al soltar no hace nada más;
-        lo del lugar va primero, lo general después.
-  - [ ] El texto de la línea coincide siempre con lo que hace el toque (central, muelle, objeto en el
-        suelo, vecino, almacén).
-  - [ ] Tienda: tocar Y dentro abre la tienda; puerta: tocar Y en la entrada abre el menú de la puerta.
-  - [ ] Junto a otro jugador sin nada más: el toque saluda; «Reportar», «Dar dinero» e identificación
-        solo están en la lista. Sin acción principal, el toque avisa «Mantén Y para ver más opciones».
+        trae el menú de la puerta, las acciones de las personas y las ventanas de los sitios.
+  - [ ] Apuntar a otro jugador (a menos de 4 m) y tocar Y abre su menú: saludar, dar dinero, enseñar
+        identificación, reportar. Probar con y sin arma en la mano (si sin arma no apunta, anotarlo).
+  - [ ] Central de reparto: al pisar el icono se abre la ventana sola, una vez; cerrarla con X o Esc y
+        seguir dentro no la reabre; salir del círculo y volver a entrar sí. Con `Prueba2` (nueva) sale
+        solo «Empezar»; con otro personaje, tres tarjetas con tipo, destino, distancia y paga.
+  - [ ] Cada tipo de pedido se puede completar: normal; urgente (el texto dice el tiempo que queda);
+        frágil (siempre llega «como nuevo»: aún no se cuentan los golpes); ruta (al llegar a una parada
+        marca la siguiente y solo paga la última). Entregar es automático al llegar a la marca.
+  - [ ] Con un paquete en marcha, volver a la central ofrece «Marcar» o «Dejarlo», no pedidos nuevos.
+  - [ ] Aparecer, morir y reaparecer, entrar por una puerta o conectarse encima de un icono no abre su
+        ventana; ir en moto sobre ella, pescar o tener la mochila abierta tampoco.
+  - [ ] Almacén de alimentos y concesionario/depósito: pisar el icono abre su ventana; «Preparar una
+        caja» y «Llevar comida» siguen funcionando.
+  - [ ] Tiendas: en un 24/7, el bar, la hamburguesería y la pizzería, el mostrador tiene su icono y al
+        pisarlo abre la tienda (en dos puertas distintas al mismo interior); lo del mostrador (posición
+        sacada de Optimus) cae donde está la caja. Tienda de ropa y de armas: tocar Y dentro abre la tienda.
+  - [ ] Líneas de rol automáticas («* Nombre mete el paquete en la moto *»…) a quien está cerca, como
+        /me; como mucho una cada 3 s; no salen si el servidor rechaza la acción.
   - [ ] Morir, subir a un vehículo o abrir una ventana con Y pulsada no deja acciones a medias; con
         /menus el toque y la lista funcionan igual.
   - [ ] Paga por jugar: andar un rato, esperar al guardado (30 s) y ver que suma; quieto no suma. Para

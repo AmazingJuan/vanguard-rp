@@ -26,11 +26,9 @@ public:
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
-        interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
-            for (const auto& other : neighbours(tasks_, player)) {
-                options.push_back({"Reportar a " + other.name,
-                                   [this, other](IPlayer& p, rp::core::SessionTicket) { askReason(p, other); }});
-            }
+        interaction_.addPerson([this](IPlayer&, const Neighbour& other, std::vector<Option>& options) {
+            options.push_back({"Reportar a " + other.name,
+                               [this, other](IPlayer& p, rp::core::SessionTicket) { askReason(p, other); }});
         });
     }
 

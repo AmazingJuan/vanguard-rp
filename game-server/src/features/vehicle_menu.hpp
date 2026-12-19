@@ -2,31 +2,30 @@
 
 #include <sdk.hpp>
 
-#include <Server/Components/Pickups/pickups.hpp>
-#include <Server/Components/TextLabels/textlabels.hpp>
-
 #include <string>
 #include <vector>
 
-#include "domain/text_encoding.hpp"
+#include "domain/spot.hpp"
 #include "features/dialogs.hpp"
 #include "features/gps.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
 #include "features/progress.hpp"
 #include "features/proximity.hpp"
+#include "features/roleplay_chat.hpp"
+#include "features/spots.hpp"
 #include "features/vehicles.hpp"
 
 namespace rp::features {
 
-/// The Y options of vehicles: next to one, at the dealer and at the depot.
+/// Vehicles: the Y menu next to your own, and the dealer and the tow depot (and the pumps and
+/// workshops) as places on the map.
 class VehicleMenu final : public Feature {
 public:
-    VehicleMenu(PlayerTasks& tasks, rp::infrastructure::VehicleGateway& gateway, Vehicles& vehicles,
-                IPickupsComponent*& pickups, ITextLabelsComponent*& labels, Dialogs& dialogs,
-                Interaction& interaction, Hud& hud, Gps& gps)
-        : tasks_(tasks), gateway_(gateway), vehicles_(vehicles), pickups_(pickups), labels_(labels),
-          dialogs_(dialogs), interaction_(interaction), hud_(hud), gps_(gps) {}
+    VehicleMenu(PlayerTasks& tasks, rp::infrastructure::VehicleGateway& gateway, Vehicles& vehicles, Spots& spots,
+                Dialogs& dialogs, Interaction& interaction, Hud& hud, Gps& gps, RoleplayChat& chat)
+        : tasks_(tasks), gateway_(gateway), vehicles_(vehicles), spots_(spots), dialogs_(dialogs),
+          interaction_(interaction), hud_(hud), gps_(gps), chat_(chat) {}
 
     void attach() override {
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket ticket, std::vector<Option>& options) {
@@ -35,17 +34,7 @@ public:
                                    [this, id](IPlayer& p, rp::core::SessionTicket t) { open(p, t, id); },
                                    rp::domain::Role::Primary, rp::domain::priority::kVehicle});
             }
-            if (at(player, rp::domain::PlaceKind::Dealer)) {
-                options.push_back({"Comprar un vehículo",
-                                   [this](IPlayer& p, rp::core::SessionTicket) { showroom(p); },
-                                   rp::domain::Role::Primary, rp::domain::priority::kVehicle});
-            }
             if (mine(ticket).empty()) return;
-            if (at(player, rp::domain::PlaceKind::Depot)) {
-                options.push_back({"Grúa: recuperar un vehículo",
-                                   [this](IPlayer& p, rp::core::SessionTicket t) { depot(p, t); },
-                                   rp::domain::Role::Primary, rp::domain::priority::kVehicle});
-            }
             options.push_back({"Mis vehículos",
                                [this](IPlayer& p, rp::core::SessionTicket t) { locate(p, t); }, rp::domain::Role::General});
         });
@@ -56,34 +45,32 @@ public:
         });
     }
 
-    /// The signs go up once the backend has said where the places are.
+    /// The places go up once the backend has said where they are.
     void onTick(TimePoint) override {
-        if (signed_ || !pickups_ || !labels_ || vehicles_.places().empty()) return;
+        if (signed_ || vehicles_.places().empty()) return;
         signed_ = true;
+        std::vector<Spots::Def> defs;
         for (const auto& place : vehicles_.places()) {
-            const Vector3 position = Vehicles::vectorOf(place.position());
-            pickups_->create(1239, 1, position, 0, false);
-            const bool onFoot = place.kind() == rp::vehicles::PLACE_KIND_DEALER ||
-                                place.kind() == rp::vehicles::PLACE_KIND_DEPOT;
-            const auto text = rp::domain::utf8ToClient("{F2B134}" + place.name() + "\n{97A2B6}" +
-                                                       (onFoot ? "[Y] Ver opciones" : "[Y] junto a tu vehículo"));
-            labels_->create(StringView(text.data(), text.size()), Colour::White(),
-                            {position.x, position.y, position.z + 0.6f}, 20.0f, 0, true);
+            Spots::Def def;
+            def.position = Vehicles::vectorOf(place.position());
+            const auto kind = static_cast<rp::domain::PlaceKind>(place.kind());
+            if (kind == rp::domain::PlaceKind::Dealer) {
+                def.label = rp::domain::spotText(place.name(), "Párate aquí para ver los vehículos");
+                def.action = "Concesionario: comprar un vehículo";
+                def.onEnter = [this](IPlayer& p, rp::core::SessionTicket) { showroom(p); };
+            } else if (kind == rp::domain::PlaceKind::Depot) {
+                def.label = rp::domain::spotText(place.name(), "Párate aquí para recuperar tu vehículo");
+                def.action = "Depósito: recuperar un vehículo";
+                def.onEnter = [this](IPlayer& p, rp::core::SessionTicket t) { depotWindow(p, t); };
+            } else {
+                def.label = rp::domain::spotText(place.name(), "Baja junto a tu vehículo y toca Y");
+            }
+            defs.push_back(std::move(def));
         }
+        spots_.set("vehicles", std::move(defs));
     }
 
 private:
-    bool at(IPlayer& player, rp::domain::PlaceKind kind) const {
-        if (player.getInterior() || player.getVirtualWorld()) return false;
-        for (const auto& place : vehicles_.places()) {
-            if (static_cast<int>(place.kind()) == static_cast<int>(kind) &&
-                within(player.getPosition(), Vehicles::vectorOf(place.position()), 10.0f)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     std::vector<int> mine(rp::core::SessionTicket ticket) {
         const std::string character = tasks_.sessions.find(ticket)->characterId();
         std::vector<int> ids;
@@ -193,8 +180,10 @@ private:
             [this, t = target(player, ticket, id), option, targetId] {
                 return gateway_.use(t, option.action, targetId, option.amount);
             },
-            [this, moves](IPlayer& p, rp::core::SessionTicket, rp::vehicles::VehicleResult result) {
+            [this, moves, repair = option.action == VehicleAction::Repair](IPlayer& p, rp::core::SessionTicket,
+                                                                              rp::vehicles::VehicleResult result) {
                 settle(p, result, moves);
+                if (repair && result.status() == rp::common::STATUS_CODE_OK) chat_.act(p, "repara el vehículo");
             });
     }
 
@@ -248,8 +237,12 @@ private:
         return rows;
     }
 
-    void depot(IPlayer& player, rp::core::SessionTicket ticket) {
+    void depotWindow(IPlayer& player, rp::core::SessionTicket ticket) {
         const auto ids = mine(ticket);
+        if (ids.empty()) {
+            PlayerTasks::say(player, "No tienes ningún vehículo en el depósito.");
+            return;
+        }
         dialogs_.list(player, "Depósito", describeMine(ids),
                       [this, ids](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
                           if (reply.item < 0 || static_cast<std::size_t>(reply.item) >= ids.size()) return;
@@ -275,14 +268,15 @@ private:
                       });
     }
 
-    void trunk(IPlayer& player, rp::core::SessionTicket ticket, int id) {
+    void trunk(IPlayer& player, rp::core::SessionTicket ticket, int id, bool opening = true) {
         tasks_.run(ticket,
             [this, t = target(player, ticket, id)] { return gateway_.trunk(t); },
-            [this, id](IPlayer& p, rp::core::SessionTicket, rp::vehicles::TrunkResponse trunk) {
+            [this, id, opening](IPlayer& p, rp::core::SessionTicket, rp::vehicles::TrunkResponse trunk) {
                 if (trunk.status() != rp::common::STATUS_CODE_OK) {
                     PlayerTasks::fail(p, trunk.message() + ".");
                     return;
                 }
+                if (opening) chat_.act(p, "abre el maletero");
                 std::vector<std::pair<std::string, bool>> moves;  // item, into the trunk
                 std::vector<std::string> rows;
                 int held = 0;
@@ -314,19 +308,19 @@ private:
             [this, t = target(player, ticket, id), item, intoTrunk] { return gateway_.moveTrunk(t, item, intoTrunk); },
             [this, id](IPlayer& p, rp::core::SessionTicket t, rp::vehicles::VehicleResult result) {
                 settle(p, result, false);
-                if (result.status() == rp::common::STATUS_CODE_OK) trunk(p, t, id);  // keep it open
+                if (result.status() == rp::common::STATUS_CODE_OK) trunk(p, t, id, false);  // keep it open
             });
     }
 
     PlayerTasks& tasks_;
     rp::infrastructure::VehicleGateway& gateway_;
     Vehicles& vehicles_;
-    IPickupsComponent*& pickups_;
-    ITextLabelsComponent*& labels_;
+    Spots& spots_;
     Dialogs& dialogs_;
     Interaction& interaction_;
     Hud& hud_;
     Gps& gps_;
+    RoleplayChat& chat_;
     bool signed_ = false;
 };
 

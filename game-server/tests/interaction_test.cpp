@@ -24,7 +24,7 @@ TEST(InteractionRank, PriorityDecidesThenDistanceThenOrder) {
     EXPECT_EQ(primaryOf({primary(priority::kTalk, 1.5f), primary(priority::kTalk, 3.0f)}), 0u);
     EXPECT_EQ(primaryOf({primary(priority::kTalk), primary(priority::kTalk, 1.0f)}), 0u);  // unknown: provider order
     EXPECT_EQ(primaryOf({primary(priority::kJob), primary(priority::kJob)}), 0u);
-    EXPECT_EQ(primaryOf({primary(priority::kDoor), primary(priority::kGreet)}), 0u);
+    EXPECT_EQ(primaryOf({primary(priority::kDoor), primary(priority::kDoor, 2.0f)}), 0u);
 }
 
 TEST(InteractionRank, TheListShowsTheTapFirstThenThePlaceThenGeneral) {

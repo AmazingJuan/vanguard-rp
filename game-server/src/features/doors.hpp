@@ -2,9 +2,6 @@
 
 #include <sdk.hpp>
 
-#include <Server/Components/Pickups/pickups.hpp>
-#include <Server/Components/TextLabels/textlabels.hpp>
-
 #include <chrono>
 #include <string>
 #include <utility>
@@ -12,27 +9,32 @@
 
 #include "domain/door.hpp"
 #include "domain/money_command.hpp"
-#include "domain/text_encoding.hpp"
+#include "domain/spot.hpp"
 #include "features/dialogs.hpp"
 #include "features/feature.hpp"
 #include "features/gps.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
 #include "features/proximity.hpp"
+#include "features/spots.hpp"
 #include "infrastructure/world_gateway.hpp"
 
 namespace rp::features {
 
-/// Entrances to interiors. F goes through, a tap of Y opens the door menu, holding it lists the rest.
+/// Entrances to interiors. F or a tap of Y goes through; holding Y has the door menu.
 class Doors final : public Feature,
                     public PlayerChangeEventHandler,
                     public PlayerTextEventHandler,
                     public PlayerSpawnEventHandler {
 public:
-    Doors(PlayerTasks& tasks, rp::infrastructure::WorldGateway& world, IPickupsComponent*& pickups,
-          ITextLabelsComponent*& labels, Dialogs& dialogs, Interaction& interaction, Hud& hud, Gps& gps)
-        : tasks_(tasks), world_(world), pickups_(pickups), labels_(labels), dialogs_(dialogs),
-          interaction_(interaction), hud_(hud), gps_(gps) {}
+    Doors(PlayerTasks& tasks, rp::infrastructure::WorldGateway& world, Spots& spots, Dialogs& dialogs,
+          Interaction& interaction, Hud& hud, Gps& gps)
+        : tasks_(tasks), world_(world), spots_(spots), dialogs_(dialogs), interaction_(interaction), hud_(hud),
+          gps_(gps) {}
+
+    /// Every door, and a number that changes whenever the list is loaded again.
+    const std::vector<rp::domain::Door>& all() const { return doors_; }
+    unsigned version() const { return version_; }
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerChangeDispatcher().addEventHandler(this);
@@ -42,13 +44,11 @@ public:
             const auto hit = rp::domain::doorAt(doors_, spotOf(player));
             if (!hit.door) return;
             const int id = hit.door->id;
-            if (hit.inside) {
-                options.push_back({"Salir de " + hit.door->name,
-                                   [this](IPlayer& p, rp::core::SessionTicket) { leave(p); }});
-            }
-            options.push_back({"Puerta: " + hit.door->name,
-                               [this, id](IPlayer& p, rp::core::SessionTicket t) { openMenu(p, t, id); },
+            options.push_back({(hit.inside ? "Salir de " : "Entrar a ") + hit.door->name,
+                               [this](IPlayer& p, rp::core::SessionTicket) { pass(p); },
                                rp::domain::Role::Primary, rp::domain::priority::kDoor});
+            options.push_back({"Puerta: " + hit.door->name,
+                               [this, id](IPlayer& p, rp::core::SessionTicket t) { openMenu(p, t, id); }});
         });
         gps_.add([this](std::vector<Place>& places) {
             for (const auto& door : doors_) {
@@ -82,7 +82,12 @@ public:
 
     void onPlayerKeyStateChange(IPlayer& player, uint32_t newKeys, uint32_t oldKeys) override {
         const bool pressed = (newKeys & Key::SECONDARY_ATTACK) && !(oldKeys & Key::SECONDARY_ATTACK);
-        if (!pressed || player.getState() != PlayerState_OnFoot) return;
+        if (pressed) pass(player);
+    }
+
+    /// Through the door beside you, in either direction: what F does, and a tap of Y.
+    void pass(IPlayer& player) {
+        if (player.getState() != PlayerState_OnFoot) return;
         const auto ticket = tasks_.inWorld(player.getID());
         const auto hit = rp::domain::doorAt(doors_, spotOf(player));
         if (!ticket || !hit.door || holding(*ticket)) return;
@@ -191,42 +196,30 @@ private:
                                doors_ = std::move(list.doors);
                                interiors_ = std::move(list.interiors);
                                loaded_ = true;
+                               ++version_;
                                draw();
                                for (IPlayer* p : tasks_.core.getPlayers().players()) rescue(*p, before);
                            });
     }
 
-    /// Recreates the pickups and floating texts; there are few and they change rarely.
+    /// The arrows and signs of every door; there are few and they change rarely.
     void draw() {
-        for (int id : pickupIds_) {
-            if (pickups_) pickups_->release(id);
-        }
-        for (int id : labelIds_) {
-            if (labels_) labels_->release(id);
-        }
-        pickupIds_.clear();
-        labelIds_.clear();
+        std::vector<Spots::Def> defs;
+        const auto mark = [&](const rp::domain::Spot& at, int model, const std::string& sign) {
+            Spots::Def def;
+            def.label = sign;
+            def.position = {at.x, at.y, at.z};
+            def.interior = at.interior;
+            def.world = at.virtualWorld;
+            def.model = model;
+            def.labelRange = 12.0f;
+            defs.push_back(std::move(def));
+        };
         for (const auto& door : doors_) {
             mark(door.outside, door.price > 0 ? kForSale : kArrow, rp::domain::doorSign(door));
-            mark(door.inside, kArrow, std::string(rp::domain::theme::kTagMuted) + "[F] Salir");
+            mark(door.inside, kArrow, std::string(rp::domain::theme::kTagMuted) + "[Y] o [F] Salir");
         }
-    }
-
-    void mark(const rp::domain::Spot& at, int model, const std::string& sign) {
-        if (pickups_) {
-            // Type 1 shows the model and nothing happens on touching it. Not "static":
-            // open.mp never releases static pickups.
-            if (IPickup* p = pickups_->create(model, 1, {at.x, at.y, at.z}, at.virtualWorld, false)) {
-                pickupIds_.push_back(p->getID());
-            }
-        }
-        if (labels_) {
-            const auto text = rp::domain::utf8ToClient(sign);
-            if (ITextLabel* l = labels_->create(StringView(text.data(), text.size()), Colour::White(),
-                                                {at.x, at.y, at.z + 0.6f}, 12.0f, at.virtualWorld, true)) {
-                labelIds_.push_back(l->getID());
-            }
-        }
+        spots_.set("doors", std::move(defs));
     }
 
     void openMenu(IPlayer&, rp::core::SessionTicket ticket, int doorId) {
@@ -363,17 +356,15 @@ private:
 
     PlayerTasks& tasks_;
     rp::infrastructure::WorldGateway& world_;
-    IPickupsComponent*& pickups_;
-    ITextLabelsComponent*& labels_;
+    Spots& spots_;
     Dialogs& dialogs_;
     Interaction& interaction_;
     Hud& hud_;
     Gps& gps_;
     std::vector<rp::domain::Door> doors_;
     std::vector<std::string> interiors_;
-    std::vector<int> pickupIds_;
-    std::vector<int> labelIds_;
     std::vector<std::pair<rp::core::SessionTicket, TimePoint>> thaws_;
+    unsigned version_ = 0;
     bool loaded_ = false;
     TimePoint nextLoad_{};
 };

@@ -60,15 +60,23 @@ cercana. `/guia` repite el paso y `/guia saltar` la quita. Al reiniciar el entor
 `/ayuda` (o **Y** mantenida → Ayuda) dice qué se puede hacer donde estás. `/duda texto` pregunta a todo el
 servidor y `/dudas` oculta o muestra ese canal.
 
-La tecla **Y** (a pie) hace lo de donde estás: **tócala** y ocurre la acción principal (repartir en la
-central, pescar en el muelle, recoger lo que hay a tus pies, hablar con un vecino, abrir la tienda o
-la puerta, tu vehículo). **Manténla** (~0,4 s) y se abre la lista con todo: lo del lugar primero y
-después saludar, identificarte, dar dinero, ver tu dinero, el GPS, la mochila y la ayuda. Si no hay
-acción principal, tocarla avisa «Mantén Y para ver más opciones». Nunca se hace sola lo que cancela,
-cuesta dinero sin confirmar o toca a otra persona (salvo saludar, y solo si no hay nada más).
-Sobre la zona una línea «Y  Repartir un paquete» dice qué hará el toque, con «mantén: más» si la
-lista tiene más cosas del lugar; no se ve al volante ni con una ventana abierta. Los comandos quedan
-como atajo.
+Los **sitios con algo que hacer** (central de reparto, almacén, concesionario, depósito, el mostrador
+de una tienda) tienen un icono y un texto flotante que dicen qué hacen: **pisa el icono a pie** y se
+abre su ventana, una sola vez; para que vuelva a abrirse hay que salir y volver a entrar (aparecer,
+teletransportarse o cruzar una puerta ya dentro no cuenta). No se abre al volante, pescando ni con
+otra ventana abierta.
+
+La tecla **Y** (a pie) queda para lo que está a tu lado: **tócala** para cruzar la puerta (igual que
+**F**), hablar con un vecino, recoger lo que hay a tus pies, lanzar o recoger el sedal en el muelle, o
+abrir el menú de tu vehículo. **Apunta a otra persona y toca Y**: saludar, dar dinero, enseñar la
+identificación o reportar. **Manténla** (~0,4 s) y se abre la lista con todo (también el menú de la
+puerta, y lo mismo de las personas por si no puedes apuntar). Una línea «Y  Entrar a Casa» dice qué
+hará el toque, con «mantén: más» si la lista tiene más cosas del lugar; no se ve al volante ni con
+una ventana abierta. Los comandos quedan como atajo.
+
+Lo que haces con el cuerpo (meter un paquete en la moto, recoger o tirar algo, lanzar el sedal, sacar
+un pez, enseñar la identificación, abrir el maletero, reparar) sale solo como una línea de rol cerca
+(«* Carlos mete el paquete en la moto *»), como mucho una cada 3 s por persona.
 
 ### Encargos, vecinos, tablón y paga
 
@@ -110,14 +118,15 @@ y el tablón. El backend decide todo; el juego pinta.
 ### Puertas y propiedades
 
 El staff (rango 2) crea una puerta desde la calle con `/puerta`: nombre e interior. Se cruza con
-**F**; con **Y** se compra, se cierra con llave, se dan copias, se vende (devuelve la mitad) o, si
+**F** o tocando **Y**; con **Y** mantenida se compra, se cierra con llave, se dan copias, se vende (devuelve la mitad) o, si
 eres staff, se le pone precio o se borra. Desde dentro siempre se puede salir.
 
 ### Mochila y tiendas
 
 Con **N** se abre la mochila: usar, dar o tirar. Lo que está en el suelo se recoge con **Y** (dura
 una hora). Toda puerta que lleve a un 24/7, pizzería, hamburguesería, bar o tienda de armas es una
-tienda: se compra y vende desde dentro tocando **Y**. Morir cuesta $100 de hospital.
+tienda: se compra y vende desde dentro, en el icono del mostrador (donde no hay mostrador conocido,
+tocando **Y**). Morir cuesta $100 de hospital.
 
 En las **tiendas de ropa** cada conjunto se ve en 3D; lo comprado queda en tu armario y ponértelo de
 nuevo es gratis.
@@ -125,7 +134,7 @@ nuevo es gratis.
 ### Vehículos
 
 Se compran en el **concesionario** (hasta 2, uno de cada modelo). Todos los sitios salen en `/gps`.
-Junto a tu vehículo, **Y** → cerrar o abrir, maletero, repostar (en una gasolinera), reparar (en el
+Junto a tu vehículo, **Y** (toque) → cerrar o abrir, maletero, repostar (en una gasolinera), reparar (en el
 taller), dar o anular copias de la llave y venderlo en el concesionario (devuelve la mitad).
 
 El motor arranca solo al ponerte al volante si tienes llave; `/motor` lo apaga o enciende. La
@@ -147,14 +156,16 @@ desaparecen al alejarse 40 m.
 
 Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
 
-- **Reparto:** en la central (junto al aeropuerto), toca **Y** y te prestan una moto y marcan el destino.
-  Paga según la distancia.
-- **Pesca:** con una caña (24/7), en el muelle, **Y** → Pescar. Cuando pique, **espacio**. El pescado
+- **Reparto:** pisa el icono de la central (junto al aeropuerto): hasta tres pedidos con tipo
+  (normal, urgente, frágil, ruta de tres paradas según el nivel), destino, distancia y paga; quien es
+  nuevo solo ve «Empezar». Te prestan una moto y marcan el destino; al llegar se entrega solo y la
+  ruta pasa a la parada siguiente. Paga según la distancia.
+- **Pesca:** con una caña (24/7), en el muelle, toca **Y** para lanzar. Cuando pique, **espacio**. El pescado
   se vende en los 24/7.
 
 ### Cadena de comida
 
-Las tiendas se quedan sin comida. En el **almacén de alimentos** (`/gps`), **Y** → preparar cajas
+Las tiendas se quedan sin comida. En el **almacén de alimentos** (`/gps`), pisa su icono (o toca **Y** para repetir) → preparar cajas
 (o `/caja`), o llevar un camión cargado a la tienda que más lo necesite. La tienda muestra cuántas
 raciones le quedan. El Súper del Aeropuerto arranca casi vacío para probarlo.
 
@@ -180,7 +191,7 @@ raciones le quedan. El Súper del Aeropuerto arranca casi vacío para probarlo.
 | `/dardinero id cantidad` | Staff: crear dinero (ver `docs/economia.md`) |
 | `/kick id motivo`, `/ban id horas motivo` | Staff: expulsar, suspender |
 | `/reglas`, `/bug texto` | Reglas de la ciudad; avisar de un fallo (`/bugs` para el staff) |
-| `/reportar id motivo` | Avisar al staff (también **Y** junto a la persona) |
+| `/reportar id motivo` | Avisar al staff (también apuntando a la persona y tocando **Y**) |
 | `/reportes` | Staff: cola de reportes; ir, observar o cerrar |
 | `/espectar id`, `/espectar` | Staff: observar a alguien y volver |
 | `/historial nombre` | Staff: sanciones y trampas de una cuenta |
