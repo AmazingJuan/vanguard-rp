@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace rp::domain {
 
@@ -9,11 +10,12 @@ struct Credentials {
     std::string token;
 };
 
-enum class AuthStatus { Ok, WrongPassword, AlreadyOnline, Rejected };
+enum class AuthStatus { Ok, WrongPassword, AlreadyOnline, TooManyAttempts, Rejected };
 
 struct AuthResult {
     AuthStatus status;
     Credentials credentials;
+    std::string message;  // written by the backend, shown to the player
 };
 
 struct CharacterSummary {
@@ -21,11 +23,15 @@ struct CharacterSummary {
     std::string name;
 };
 
-enum class CreateStatus { Ok, NameTaken, InvalidName };
+struct CharacterList {
+    std::vector<CharacterSummary> characters;
+    bool canCreate;
+};
 
 struct CreateResult {
-    CreateStatus status;
+    bool ok;
     std::string characterId;
+    std::string message;  // why it was rejected
 };
 
 /// What the game server reports back when saving.
@@ -36,6 +42,12 @@ struct CharacterState {
     float angle;
     int interior;
     int virtualWorld;
+    bool dead = false;
+};
+
+struct SpawnPoint {
+    float x, y, z;
+    float angle;
 };
 
 struct CharacterData {
@@ -44,6 +56,7 @@ struct CharacterData {
     int skin;
     int cash;
     CharacterState state;
+    SpawnPoint respawn;
 };
 
 }  // namespace rp::domain

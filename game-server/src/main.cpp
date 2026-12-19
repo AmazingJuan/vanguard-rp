@@ -10,7 +10,6 @@
 
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
-#include "domain/save_rules.hpp"
 #include "features/entry_flow.hpp"
 #include "features/roleplay_chat.hpp"
 #include "infrastructure/backend_client.hpp"
@@ -128,11 +127,10 @@ private:
             return std::nullopt;
         }
         const Vector3 position = player.getPosition();
-        return rp::domain::stateToSave(
-            {player.getHealth(), player.getArmour(), position.x, position.y, position.z,
-             player.getRotation().ToEuler().z, static_cast<int>(player.getInterior()),
-             player.getVirtualWorld()},
-            dead);
+        return rp::domain::CharacterState{
+            player.getHealth(), player.getArmour(), position.x, position.y, position.z,
+            player.getRotation().ToEuler().z, static_cast<int>(player.getInterior()),
+            player.getVirtualWorld(), dead};
     }
 
     /// Periodic save: a crash loses at most this interval.

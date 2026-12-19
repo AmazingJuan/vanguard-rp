@@ -78,7 +78,8 @@ public:
         player.setCameraBehind();
 
         // Dying sends the player to the hospital, not back to where they logged in.
-        setSpawn(player, data.skin, {1172.0f, -1323.3f, 15.4f}, 270.0f);
+        setSpawn(player, data.skin, {data.respawn.x, data.respawn.y, data.respawn.z},
+                 data.respawn.angle);
         say(player, "Bienvenido a Vanguard RP, " + data.name + ".");
     }
 
@@ -87,17 +88,14 @@ private:
     static constexpr int kPassword = 9001;
     static constexpr int kList = 9002;
     static constexpr int kName = 9003;
-    static constexpr int kMaxAttempts = 3;
-    static constexpr std::size_t kMaxCharacters = 3;
-    static constexpr int kDefaultSkin = 26;
 
     struct Entry {
         rp::core::SessionTicket ticket{};
         std::string username;
         bool registering = false;
-        int attempts = 0;
         int expected = kNoDialog;
         std::vector<rp::domain::CharacterSummary> characters;
+        bool canCreate = false;
         std::optional<rp::domain::CharacterData> pending;
     };
 
@@ -156,7 +154,7 @@ private:
     void askPassword(IPlayer& player, const std::string& error = "") {
         const Entry& e = entries_[player.getID()];
         const std::string body = (error.empty() ? "" : error + "\n\n") +
-            (e.registering ? "No hay cuenta para " + e.username + ".\nElige una contraseña (mínimo 6 caracteres):"
+            (e.registering ? "No hay cuenta para " + e.username + ".\nElige una contraseña:"
                            : "Escribe la contraseña de " + e.username + ":");
         show(player, kPassword, DialogStyle_PASSWORD, e.registering ? "Registro" : "Entrar", body,
              e.registering ? "Registrar" : "Entrar");
@@ -176,20 +174,14 @@ private:
             },
             [this](IPlayer& p, rp::core::SessionTicket t, rp::domain::AuthResult result) {
                 using rp::domain::AuthStatus;
-                Entry& entry = entries_[p.getID()];
-                if (result.status == AuthStatus::AlreadyOnline) {
-                    say(p, "Esa cuenta ya está conectada.");
+                if (result.status == AuthStatus::AlreadyOnline ||
+                    result.status == AuthStatus::TooManyAttempts) {
+                    say(p, result.message + ".");
                     p.kick();
                     return;
                 }
                 if (result.status != AuthStatus::Ok) {
-                    if (++entry.attempts >= kMaxAttempts) {
-                        p.kick();
-                        return;
-                    }
-                    askPassword(p, entry.registering
-                        ? "No se pudo registrar. Usa 6 a 64 caracteres y un nick de 3 a 24."
-                        : "Contraseña incorrecta.");
+                    askPassword(p, result.message + ".");
                     return;
                 }
                 auto* session = sessions_.find(t);
@@ -211,8 +203,9 @@ private:
 
     void listCharacters(IPlayer&, rp::core::SessionTicket ticket) {
         run(ticket, [this, who = credentials(ticket)] { return backend_.listCharacters(who); },
-            [this](IPlayer& p, rp::core::SessionTicket, std::vector<rp::domain::CharacterSummary> list) {
-                entries_[p.getID()].characters = std::move(list);
+            [this](IPlayer& p, rp::core::SessionTicket, rp::domain::CharacterList list) {
+                entries_[p.getID()].characters = std::move(list.characters);
+                entries_[p.getID()].canCreate = list.canCreate;
                 if (entries_[p.getID()].characters.empty()) askName(p);
                 else showList(p);
             });
@@ -222,7 +215,7 @@ private:
         const auto& characters = entries_[player.getID()].characters;
         std::string body;
         for (const auto& c : characters) body += c.name + "\n";
-        if (characters.size() < kMaxCharacters) body += "Crear personaje nuevo";
+        if (entries_[player.getID()].canCreate) body += "Crear personaje nuevo";
         show(player, kList, DialogStyle_LIST, "Tus personajes", body, "Elegir");
     }
 
@@ -236,7 +229,7 @@ private:
         const auto& characters = entries_[player.getID()].characters;
         if (item >= 0 && static_cast<std::size_t>(item) < characters.size()) {
             load(ticket, characters[item].id);
-        } else if (characters.size() < kMaxCharacters) {
+        } else if (entries_[player.getID()].canCreate) {
             askName(player);
         } else {
             showList(player);
@@ -246,13 +239,11 @@ private:
     void createCharacter(IPlayer&, rp::core::SessionTicket ticket, const std::string& name) {
         run(ticket,
             [this, who = credentials(ticket), name] {
-                return backend_.createCharacter(who, name, kDefaultSkin);
+                return backend_.createCharacter(who, name);
             },
             [this](IPlayer& p, rp::core::SessionTicket t, rp::domain::CreateResult result) {
-                using rp::domain::CreateStatus;
-                if (result.status == CreateStatus::NameTaken) askName(p, "Ese nombre ya existe.");
-                else if (result.status == CreateStatus::InvalidName) askName(p, "Formato no válido.");
-                else load(t, result.characterId);
+                if (result.ok) load(t, result.characterId);
+                else askName(p, result.message + ".");
             });
     }
 

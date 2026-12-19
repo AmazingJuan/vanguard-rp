@@ -63,35 +63,31 @@ public:
             &rp::auth::AuthService::Stub::Register, username, password, ip);
     }
 
-    std::vector<rp::domain::CharacterSummary> listCharacters(const rp::domain::Credentials& who) {
+    rp::domain::CharacterList listCharacters(const rp::domain::Credentials& who) {
         rp::character::ListCharactersRequest request;
         request.set_account_id(who.accountId);
         request.set_session_token(who.token);
         rp::character::ListCharactersResponse response;
         call(*characters_, &rp::character::CharacterService::Stub::ListCharacters, request, response);
         requireOk(response.status());
-        std::vector<rp::domain::CharacterSummary> out;
-        for (const auto& c : response.characters()) out.push_back({c.id(), c.name()});
+        rp::domain::CharacterList out{{}, response.can_create()};
+        for (const auto& c : response.characters()) out.characters.push_back({c.id(), c.name()});
         return out;
     }
 
     rp::domain::CreateResult createCharacter(const rp::domain::Credentials& who,
-                                             const std::string& name, int skin) {
+                                             const std::string& name) {
         rp::character::CreateCharacterRequest request;
         request.set_account_id(who.accountId);
         request.set_session_token(who.token);
         request.set_name(name);
-        request.set_skin_id(skin);
         rp::character::CreateCharacterResponse response;
         call(*characters_, &rp::character::CharacterService::Stub::CreateCharacter, request, response);
-        if (response.status() == rp::common::STATUS_CODE_ALREADY_EXISTS) {
-            return {rp::domain::CreateStatus::NameTaken, {}};
+        if (response.status() == rp::common::STATUS_CODE_OK) {
+            return {true, response.character().id(), {}};
         }
-        if (response.status() == rp::common::STATUS_CODE_VALIDATION_ERROR) {
-            return {rp::domain::CreateStatus::InvalidName, {}};
-        }
-        requireOk(response.status());
-        return {rp::domain::CreateStatus::Ok, response.character().id()};
+        if (response.message().empty()) requireOk(response.status());
+        return {false, {}, response.message()};
     }
 
     rp::domain::CharacterData loadCharacter(const rp::domain::Credentials& who,
@@ -107,7 +103,9 @@ public:
         const auto& t = c.transform();
         return {c.id(), c.name(), c.skin_id(), static_cast<int>(c.cash()),
                 {c.health(), c.armor(), t.position().x(), t.position().y(), t.position().z(),
-                 t.angle(), t.interior(), t.virtual_world()}};
+                 t.angle(), t.interior(), t.virtual_world()},
+                {c.respawn().position().x(), c.respawn().position().y(), c.respawn().position().z(),
+                 c.respawn().angle()}};
     }
 
     void saveCharacter(const rp::domain::Credentials& who, const std::string& characterId,
@@ -118,6 +116,7 @@ public:
         request.set_character_id(characterId);
         request.set_health(state.health);
         request.set_armor(state.armor);
+        request.set_dead(state.dead);
         auto* transform = request.mutable_transform();
         transform->mutable_position()->set_x(state.x);
         transform->mutable_position()->set_y(state.y);
@@ -176,13 +175,15 @@ private:
         using rp::domain::AuthStatus;
         switch (response.status()) {
             case rp::common::STATUS_CODE_OK:
-                return {AuthStatus::Ok, {response.account_id(), response.session_token()}};
+                return {AuthStatus::Ok, {response.account_id(), response.session_token()}, {}};
             case rp::common::STATUS_CODE_INVALID_CREDENTIALS:
-                return {AuthStatus::WrongPassword, {}};
+                return {AuthStatus::WrongPassword, {}, response.message()};
             case rp::common::STATUS_CODE_ALREADY_ONLINE:
-                return {AuthStatus::AlreadyOnline, {}};
+                return {AuthStatus::AlreadyOnline, {}, response.message()};
+            case rp::common::STATUS_CODE_TOO_MANY_ATTEMPTS:
+                return {AuthStatus::TooManyAttempts, {}, response.message()};
             default:
-                return {AuthStatus::Rejected, {}};
+                return {AuthStatus::Rejected, {}, response.message()};
         }
     }
 
