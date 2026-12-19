@@ -1,0 +1,179 @@
+import { Injectable } from '@nestjs/common';
+import { PoolClient } from 'pg';
+import { Caller, CallerService } from '../auth/caller.service';
+import { Rejected, refusal } from '../common/rejected';
+import { Status } from '../common/status';
+import { charge, lockBalances, reward } from '../economy/ledger';
+import { DatabaseService } from '../infrastructure/database.service';
+import { GROUND_TTL_MINUTES, itemType, shopOf } from './items';
+import { add, known, lockPockets, remove } from './pockets';
+
+export interface ItemRequest extends Caller {
+  item: string;
+  targetCharacterId: string;
+  at?: { position?: { x: number; y: number; z: number }; interior?: number; virtualWorld?: number };
+}
+
+export interface TradeRequest extends Caller {
+  doorId: number;
+  item: string;
+}
+
+@Injectable()
+export class InventoryService {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly callers: CallerService,
+  ) {}
+
+  async inventory(req: Caller) {
+    try {
+      const who = await this.callers.require(req);
+      return { status: Status.OK, items: await this.carried(who.id) };
+    } catch (err) {
+      return refusal(err);
+    }
+  }
+
+  use(req: ItemRequest) {
+    return this.change(req, [], async (client, me) => {
+      const type = known(req.item);
+      if (!type.heal && !type.armor) {
+        throw new Rejected(Status.VALIDATION_ERROR, `${type.name}: no se puede usar así`);
+      }
+      await remove(client, me, req.item);
+      return { heal: type.heal ?? 0, armor: type.armor ?? 0, itemName: type.name };
+    });
+  }
+
+  give(req: ItemRequest) {
+    return this.change(req, [req.targetCharacterId], async (client, me) => {
+      const target = await this.callers.find(req.targetCharacterId);
+      if (!target || target.id === me) throw new Rejected(Status.NOT_FOUND, 'Personaje no encontrado');
+      await remove(client, me, req.item);
+      await add(client, target.id, req.item, 'A esa persona no le cabe más');
+      return { itemName: known(req.item).name };
+    });
+  }
+
+  drop(req: ItemRequest) {
+    return this.change(req, [], async (client, me) => {
+      const at = req.at?.position;
+      if (!at) throw new Rejected(Status.VALIDATION_ERROR, 'Falta el sitio');
+      await remove(client, me, req.item);
+      await client.query(
+        `INSERT INTO ground_items (item, x, y, z, interior, virtual_world) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [req.item, at.x, at.y, at.z, req.at?.interior ?? 0, req.at?.virtualWorld ?? 0],
+      );
+      return { groundChanged: true, itemName: known(req.item).name };
+    });
+  }
+
+  pickUp(req: Caller & { groundId: number }) {
+    return this.change(req, [], async (client, me) => {
+      // Deleting it is what claims it: only one of two people gets the row.
+      const res = await client.query<{ item: string }>(
+        `DELETE FROM ground_items
+         WHERE id = $1 AND dropped_at > NOW() - make_interval(mins => $2) RETURNING item`,
+        [req.groundId, GROUND_TTL_MINUTES],
+      );
+      if (!res.rows[0]) throw new Rejected(Status.NOT_FOUND, 'Ya no está');
+      await add(client, me, res.rows[0].item);
+      return { groundChanged: true, itemName: known(res.rows[0].item).name };
+    });
+  }
+
+  async ground() {
+    await this.db.query('DELETE FROM ground_items WHERE dropped_at <= NOW() - make_interval(mins => $1)', [
+      GROUND_TTL_MINUTES,
+    ]);
+    const res = await this.db.query<{
+      id: number; item: string; x: number; y: number; z: number; interior: number; virtual_world: number;
+    }>('SELECT * FROM ground_items ORDER BY id');
+    return {
+      items: res.rows.flatMap((r) => {
+        const type = itemType(r.item);
+        if (!type) return [];
+        const at = { position: { x: r.x, y: r.y, z: r.z }, interior: r.interior, virtualWorld: r.virtual_world };
+        return [{ id: r.id, item: r.item, name: type.name, model: type.model, at }];
+      }),
+    };
+  }
+
+  async shop(req: Caller & { doorId: number }) {
+    try {
+      const who = await this.callers.require(req);
+      const shop = await this.shopBehind(req.doorId);
+      const carried = await this.carried(who.id);
+      return {
+        status: Status.OK,
+        message: '',
+        forSale: Object.entries(shop.sells).map(([key, price]) => ({ key, name: known(key).name, price })),
+        wanted: carried.filter((i) => shop.buys[i.key]).map((i) => ({ ...i, price: shop.buys[i.key] })),
+      };
+    } catch (err) {
+      return refusal(err);
+    }
+  }
+
+  buy(req: TradeRequest) {
+    return this.change(req, [], async (client, me) => {
+      const price = (await this.shopBehind(req.doorId)).sells[req.item];
+      if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no venden eso');
+      await add(client, me, req.item);
+      const balances = await charge(client, me, price, 'shop_purchase');
+      return { cash: balances.cash, itemName: known(req.item).name };
+    });
+  }
+
+  sell(req: TradeRequest) {
+    return this.change(req, [], async (client, me) => {
+      const price = (await this.shopBehind(req.doorId)).buys[req.item];
+      if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no compran eso');
+      await remove(client, me, req.item);
+      const balances = await reward(client, me, price, 'shop_sale');
+      return { cash: balances.cash, itemName: known(req.item).name };
+    });
+  }
+
+  /// One transaction with everyone involved locked; a refusal undoes all of it.
+  private async change(
+    req: Caller,
+    others: string[],
+    work: (client: PoolClient, characterId: string) => Promise<object>,
+  ) {
+    try {
+      const who = await this.callers.require(req);
+      const targets = (await Promise.all(others.map((id) => this.callers.find(id)))).flatMap((c) => c?.id ?? []);
+      return await this.db.withTransaction(async (client) => {
+        await lockPockets(client, [who.id, ...targets]);
+        const result = await work(client, who.id);
+        const { cash } = await lockBalances(client, who.id);
+        return { status: Status.OK, message: '', cash, ...result };
+      });
+    } catch (err) {
+      return refusal(err);
+    }
+  }
+
+  private async shopBehind(doorId: number) {
+    const res = await this.db.query<{ interior_name: string }>('SELECT interior_name FROM doors WHERE id = $1', [
+      doorId,
+    ]);
+    const shop = res.rows[0] && shopOf(res.rows[0].interior_name);
+    if (!shop) throw new Rejected(Status.NOT_FOUND, 'Aquí no hay ninguna tienda');
+    return shop;
+  }
+
+  private async carried(characterId: string) {
+    const res = await this.db.query<{ item: string; quantity: number }>(
+      'SELECT item, quantity FROM inventory_items WHERE character_id = $1 ORDER BY item',
+      [characterId],
+    );
+    return res.rows.flatMap((r) => {
+      const type = itemType(r.item);
+      if (!type) return [];
+      return [{ key: r.item, name: type.name, quantity: r.quantity, usable: !!(type.heal || type.armor) }];
+    });
+  }
+}

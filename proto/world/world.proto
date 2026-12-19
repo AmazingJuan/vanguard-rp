@@ -34,6 +34,8 @@ message Door {
   // Price while nobody owns it; 0 means it is not for sale.
   int64 price = 5;
   bool owned = 6;
+  // Something can be bought or sold inside.
+  bool shop = 7;
 }
 
 message ListDoorsRequest {}
