@@ -50,7 +50,9 @@ public:
         // Order matters on leave: persistence reads the player before others forget them.
         features_.push_back(std::make_unique<rp::features::SessionKeeper>(*tasks_, *accounts_));
         features_.push_back(std::make_unique<rp::features::Persistence>(*tasks_, *accounts_, *characters_));
-        features_.push_back(std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, classes_, *accounts_, *characters_));
+        auto respawn = std::make_unique<rp::features::Respawn>(*tasks_, classes_);
+        features_.push_back(std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, *respawn, *accounts_, *characters_));
+        features_.push_back(std::move(respawn));
         features_.push_back(std::make_unique<rp::features::RoleplayChat>(*tasks_));
         features_.push_back(std::make_unique<rp::features::StaffCommands>(*tasks_, *admin_));
 

@@ -2,7 +2,6 @@
 
 #include <sdk.hpp>
 
-#include <Server/Components/Classes/classes.hpp>
 #include <Server/Components/Dialogs/dialogs.hpp>
 
 #include <optional>
@@ -15,6 +14,7 @@
 #include "domain/text_encoding.hpp"
 #include "features/feature.hpp"
 #include "features/player_tasks.hpp"
+#include "features/respawn.hpp"
 #include "infrastructure/account_gateway.hpp"
 #include "infrastructure/character_gateway.hpp"
 
@@ -23,28 +23,22 @@ namespace rp::features {
 /// From connecting to standing in the world: password, character and spawn.
 class EntryFlow final : public Feature,
                         public PlayerDialogEventHandler,
-                        public PlayerSpawnEventHandler,
-                        public ClassEventHandler,
-                        public PlayerDamageEventHandler {
+                        public PlayerSpawnEventHandler {
 public:
-    EntryFlow(PlayerTasks& tasks, IDialogsComponent* dialogs, IClassesComponent* classes,
+    EntryFlow(PlayerTasks& tasks, IDialogsComponent* dialogs, Respawn& respawn,
               rp::infrastructure::AccountGateway& accounts,
               rp::infrastructure::CharacterGateway& characters)
-        : tasks_(tasks), dialogs_(dialogs), classes_(classes), accounts_(accounts), characters_(characters) {}
+        : tasks_(tasks), dialogs_(dialogs), respawn_(respawn), accounts_(accounts), characters_(characters) {}
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerSpawnDispatcher().addEventHandler(this);
-        tasks_.core.getPlayers().getPlayerDamageDispatcher().addEventHandler(this);
         if (dialogs_) dialogs_->getEventDispatcher().addEventHandler(this);
         else tasks_.core.printLn("[rp] the Dialogs component is required to log in");
-        if (classes_) classes_->getEventDispatcher().addEventHandler(this);
     }
 
     void detach() override {
         tasks_.core.getPlayers().getPlayerSpawnDispatcher().removeEventHandler(this);
-        tasks_.core.getPlayers().getPlayerDamageDispatcher().removeEventHandler(this);
         if (dialogs_) dialogs_->getEventDispatcher().removeEventHandler(this);
-        if (classes_) classes_->getEventDispatcher().removeEventHandler(this);
     }
 
     void onJoin(IPlayer& player) override {
@@ -90,11 +84,7 @@ public:
 
     void onPlayerSpawn(IPlayer& player) override {
         const auto it = entries_.find(player.getID());
-        if (it == entries_.end()) return;
-        if (!it->second.pending) {
-            if (it->second.respawn) placeAt(player, *it->second.respawn);
-            return;
-        }
+        if (it == entries_.end() || !it->second.pending) return;  // a respawn
         const rp::domain::CharacterData data = *std::exchange(it->second.pending, std::nullopt);
 
         const auto& s = data.state;
@@ -107,52 +97,11 @@ public:
         player.setCameraBehind();
 
         // Dying sends the player to the hospital, not back to where they logged in.
-        it->second.respawn = data.respawn;
-        it->second.skin = data.skin;
-        setSpawn(player, data.skin, {data.respawn.x, data.respawn.y, data.respawn.z},
-                 data.respawn.angle);
+        respawn_.remember(it->second.ticket, data.skin, data.respawn);
         PlayerTasks::say(player, "Bienvenido a Vanguard RP, " + data.name + ".");
     }
 
-    /// Hand the client its respawn point as it dies, so it comes back on its own
-    /// without ever showing class selection.
-    void onPlayerDeath(IPlayer& player, IPlayer*, int) override {
-        const auto it = entries_.find(player.getID());
-        if (it == entries_.end() || !it->second.respawn) return;
-        const auto& at = *it->second.respawn;
-        setSpawn(player, it->second.skin, {at.x, at.y, at.z}, at.angle);
-        tasks_.core.printLn("[rp] player %d died", player.getID());
-    }
-
-    /// The client asks for a class again after some deaths. With none defined, open.mp
-    /// would replace the spawn point with its default one, so put ours back.
-    bool onPlayerRequestClass(IPlayer& player, unsigned int) override {
-        const auto it = entries_.find(player.getID());
-        if (it == entries_.end() || !it->second.respawn || it->second.pending) return true;
-        const auto& at = *it->second.respawn;
-        setSpawn(player, it->second.skin, {at.x, at.y, at.z}, at.angle);
-        tasks_.core.printLn("[rp] class requested by %d after spawning; respawning", player.getID());
-        const auto ticket = it->second.ticket;
-        // Next tick: open.mp still has to answer this request.
-        tasks_.io.dispatch([] {}, [this, ticket] {
-            if (!tasks_.sessions.find(ticket)) return;
-            if (IPlayer* p = tasks_.core.getPlayers().get(ticket.playerId)) p->spawn();
-        });
-        return true;
-    }
-
 private:
-    /// Moves the player explicitly instead of trusting the client's spawn info.
-    void placeAt(IPlayer& player, const rp::domain::SpawnPoint& at) {
-        player.setInterior(0);
-        player.setVirtualWorld(0);
-        player.setPosition({at.x, at.y, at.z});
-        player.setRotation(GTAQuat(0.0f, 0.0f, at.angle));
-        player.setHealth(100.0f);
-        player.setCameraBehind();
-        tasks_.core.printLn("[rp] player %d respawned at %.1f %.1f %.1f", player.getID(), at.x, at.y, at.z);
-    }
-
     static constexpr int kNoDialog = -1;
     static constexpr int kPassword = 9001;
     static constexpr int kList = 9002;
@@ -166,8 +115,6 @@ private:
         std::vector<rp::domain::CharacterSummary> characters;
         bool canCreate = false;
         std::optional<rp::domain::CharacterData> pending;
-        std::optional<rp::domain::SpawnPoint> respawn;  // set once in the world
-        int skin = 0;
     };
 
     void show(IPlayer& player, int id, DialogStyle style, const std::string& title,
@@ -296,21 +243,15 @@ private:
                 session->transitionTo(rp::core::SessionState::InGame);
 
                 const auto& s = data.state;
-                setSpawn(p, data.skin, {s.x, s.y, s.z}, s.angle);
+                Respawn::setSpawn(p, data.skin, {s.x, s.y, s.z}, s.angle);
                 entries_[p.getID()].pending = std::move(data);
                 p.setSpectating(false);  // leaving spectator mode spawns the player
             });
     }
 
-    static void setSpawn(IPlayer& player, int skin, Vector3 position, float angle) {
-        if (auto* classData = queryExtension<IPlayerClassData>(player)) {
-            classData->setSpawnInfo(PlayerClass(skin, TEAM_NONE, position, angle, WeaponSlots{}));
-        }
-    }
-
     PlayerTasks& tasks_;
     IDialogsComponent* dialogs_;
-    IClassesComponent* classes_;
+    Respawn& respawn_;
     rp::infrastructure::AccountGateway& accounts_;
     rp::infrastructure::CharacterGateway& characters_;
     std::unordered_map<int, Entry> entries_;
