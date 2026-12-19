@@ -42,6 +42,9 @@ No activarlo en producción: la contraseña es pública.
 Al conectar se pide contraseña (o registro si el nick no tiene cuenta) y luego el personaje.
 La posición se guarda al salir y cada 30 segundos.
 
+Con la tecla **Y** (a pie) se abre lo que se puede hacer donde estás: saludar, identificarte o dar
+dinero a quien tengas al lado, ver tu dinero y usar el GPS. Los comandos quedan como atajo.
+
 | Comando | Qué hace |
 |---|---|
 | texto normal | Hablar (20 m) |
@@ -49,6 +52,7 @@ La posición se guarda al salir y cada 30 segundos.
 | `/g`, `/s` | Gritar (35 m), susurrar (4 m) |
 | `/b` | Fuera de rol, local |
 | `/ayuda` | Lista de comandos |
+| `/gps` | Marcar un sitio en el radar |
 | `/dinero` | Efectivo y banco |
 | `/pagar id cantidad` | Entregar efectivo a alguien a tu lado |
 | `/dardinero id cantidad` | Staff: crear dinero (ver `docs/economia.md`) |
