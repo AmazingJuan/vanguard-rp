@@ -34,6 +34,7 @@ public:
 
     void onInit(IComponentList* components) override {
         dialogs_ = components->queryComponent<IDialogsComponent>();
+        classes_ = components->queryComponent<IClassesComponent>();
         io_ = std::make_unique<rp::core::AsyncDispatcher>(4);
         io_->onError([this](const char* what) { core_->printLn("[rp] %s", what); });
         tasks_ = std::make_unique<rp::features::PlayerTasks>(*core_, sessions_, *io_);
@@ -49,7 +50,7 @@ public:
         // Order matters on leave: persistence reads the player before others forget them.
         features_.push_back(std::make_unique<rp::features::SessionKeeper>(*tasks_, *accounts_));
         features_.push_back(std::make_unique<rp::features::Persistence>(*tasks_, *accounts_, *characters_));
-        features_.push_back(std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, *accounts_, *characters_));
+        features_.push_back(std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, classes_, *accounts_, *characters_));
         features_.push_back(std::make_unique<rp::features::RoleplayChat>(*tasks_));
         features_.push_back(std::make_unique<rp::features::StaffCommands>(*tasks_, *admin_));
 
@@ -61,6 +62,7 @@ public:
     /// Another component is going away: stop touching it.
     void onFree(IComponent* component) override {
         if (component == dialogs_) dialogs_ = nullptr;
+        if (component == classes_) classes_ = nullptr;
     }
 
     void onTick(Microseconds, TimePoint now) override {
@@ -95,6 +97,7 @@ public:
 private:
     ICore* core_ = nullptr;
     IDialogsComponent* dialogs_ = nullptr;
+    IClassesComponent* classes_ = nullptr;
     rp::core::SessionRegistry sessions_;
     std::unique_ptr<rp::infrastructure::Rpc> rpc_;
     std::unique_ptr<rp::infrastructure::AccountGateway> accounts_;
