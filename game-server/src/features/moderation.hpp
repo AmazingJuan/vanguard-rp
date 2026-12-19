@@ -51,7 +51,7 @@ public:
         if (!command->complete) {
             PlayerTasks::say(player,
                              "Uso: /reportar id motivo, /vigilar nombre motivo, /historial nombre, "
-                             "/bannick nombre horas motivo, /desban nombre, /rango nombre nivel");
+                             "/bannick nombre horas motivo, /desban nombre, /rango nombre nivel, /bug texto");
             return true;
         }
         using A = rp::domain::ModerationAction;
@@ -67,6 +67,9 @@ public:
                 break;
             }
             case A::Reports: showReports(*ticket); break;
+            case A::Bug: send(*ticket, &Stub::Bug, r); break;
+            case A::Bugs: send(*ticket, &Stub::Bugs, r); break;
+            case A::Rules: rules(player); break;
             case A::Watch: send(*ticket, &Stub::Watch, r); break;
             case A::Unwatch: send(*ticket, &Stub::Unwatch, r); break;
             case A::Watchlist: send(*ticket, &Stub::Watchlist, r); break;
@@ -79,6 +82,20 @@ public:
     }
 
 private:
+    static void rules(IPlayer& player) {
+        static constexpr const char* kRules[] = {
+            "1. Actúa como tu personaje: lo de fuera del juego va en /b.",
+            "2. No mates ni ataques sin un motivo dentro de la historia.",
+            "3. Valora tu vida: con un arma delante, nadie se hace el héroe.",
+            "4. No uses lo que tu personaje no puede saber.",
+            "5. Sin insultos fuera de rol, acoso ni discriminación.",
+            "6. Sin trampas ni aprovechar fallos: repórtalos con /bug.",
+            "7. ¿Alguien no cumple? /reportar id motivo, sin discutir en el chat.",
+        };
+        PlayerTasks::say(player, "Reglas de la ciudad", rp::domain::theme::kGold);
+        for (const char* rule : kRules) PlayerTasks::say(player, rule);
+    }
+
     using Gateway = rp::infrastructure::ModerationGateway;
     using Stub = Gateway::Stub;
 

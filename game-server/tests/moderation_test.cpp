@@ -19,4 +19,6 @@ TEST(ModerationCommands, IncompleteOnesAreNoticedAndOthersIgnored) {
     EXPECT_FALSE(parseModerationCommand("/reportar 3")->complete);
     EXPECT_FALSE(parseModerationCommand("/rango Ana")->complete);
     EXPECT_FALSE(parseModerationCommand("/me saluda"));
+    EXPECT_TRUE(parseModerationCommand("/reglas")->complete);
+    EXPECT_FALSE(parseModerationCommand("/bug")->complete);
 }
