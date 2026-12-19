@@ -5,6 +5,7 @@ import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { charge, lockBalances, reward } from '../economy/ledger';
 import { DatabaseService } from '../infrastructure/database.service';
+import { CLOTHES_SHOP, OUTFIT_PREFIX, OUTFITS, outfitOf } from './clothes';
 import { GROUND_TTL_MINUTES, itemType, shopOf } from './items';
 import { add, known, lockPockets, remove } from './pockets';
 
@@ -103,7 +104,8 @@ export class InventoryService {
   async shop(req: Caller & { doorId: number }) {
     try {
       const who = await this.callers.require(req);
-      const shop = await this.shopBehind(req.doorId);
+      const { shop, interior } = await this.shopBehind(req.doorId);
+      if (interior === CLOTHES_SHOP) return { status: Status.OK, message: '', forSale: await this.outfits(who.id), wanted: [] };
       const carried = await this.carried(who.id);
       return {
         status: Status.OK,
@@ -121,7 +123,9 @@ export class InventoryService {
 
   buy(req: TradeRequest) {
     return this.change(req, [], async (client, me) => {
-      const price = (await this.shopBehind(req.doorId)).sells[req.item];
+      const { shop, interior } = await this.shopBehind(req.doorId);
+      if (interior === CLOTHES_SHOP) return this.dress(client, me, req.item);
+      const price = shop.sells[req.item];
       if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no venden eso');
       await add(client, me, req.item);
       const balances = await charge(client, me, price, 'shop_purchase');
@@ -131,7 +135,7 @@ export class InventoryService {
 
   sell(req: TradeRequest) {
     return this.change(req, [], async (client, me) => {
-      const price = (await this.shopBehind(req.doorId)).buys[req.item];
+      const price = (await this.shopBehind(req.doorId)).shop.buys[req.item];
       if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no compran eso');
       await remove(client, me, req.item);
       const balances = await reward(client, me, price, 'shop_sale');
@@ -159,13 +163,41 @@ export class InventoryService {
     }
   }
 
+  /// Buying an outfit puts it on; one already paid for costs nothing again.
+  private async dress(client: PoolClient, characterId: string, key: string) {
+    const outfit = outfitOf(key);
+    if (!outfit) throw new Rejected(Status.NOT_FOUND, 'Aquí no venden eso');
+    const owned = await client.query(
+      'INSERT INTO wardrobe (character_id, skin_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [characterId, outfit.skin],
+    );
+    if (owned.rowCount === 1) await charge(client, characterId, outfit.price, 'clothes');
+    await client.query('UPDATE characters SET skin_id = $2 WHERE id = $1', [characterId, outfit.skin]);
+    const { cash } = await lockBalances(client, characterId);
+    return { cash, itemName: outfit.name, skin: outfit.skin };
+  }
+
+  /// Price 0 marks what is already in the wardrobe.
+  private async outfits(characterId: string) {
+    const res = await this.db.query<{ skin_id: number }>('SELECT skin_id FROM wardrobe WHERE character_id = $1', [
+      characterId,
+    ]);
+    const owned = new Set(res.rows.map((r) => r.skin_id));
+    return OUTFITS.map((o) => ({
+      key: `${OUTFIT_PREFIX}${o.skin}`,
+      name: o.name,
+      model: o.skin,
+      price: owned.has(o.skin) ? 0 : o.price,
+    }));
+  }
+
   private async shopBehind(doorId: number) {
     const res = await this.db.query<{ interior_name: string }>('SELECT interior_name FROM doors WHERE id = $1', [
       doorId,
     ]);
     const shop = res.rows[0] && shopOf(res.rows[0].interior_name);
     if (!shop) throw new Rejected(Status.NOT_FOUND, 'Aquí no hay ninguna tienda');
-    return shop;
+    return { shop, interior: res.rows[0].interior_name };
   }
 
   private async carried(characterId: string) {
