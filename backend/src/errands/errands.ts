@@ -36,11 +36,14 @@ export async function errandsOfDay(db: Db, characterId: string, day: string): Pr
   return saved.rows[0].errands.flatMap((id) => errandOf(id) ?? []);
 }
 
-/// The facts of the city's day, in the order they happened.
+/// The facts of the city's day that came after the errands were handed out, in the order they happened.
+/// (A fact and the errands it creates share a transaction, and so a moment: that one counts.)
 export async function factsOfDay(db: Db, characterId: string, day: string): Promise<FactRow[]> {
   const res = await db.query<FactRow>(
-    `SELECT kind, amount, night, weather FROM facts
-     WHERE character_id = $1 AND created_at >= $2::date::timestamp AT TIME ZONE $3 ORDER BY id`,
+    `SELECT f.kind, f.amount, f.night, f.weather FROM facts f
+     JOIN errand_days d ON d.character_id = f.character_id AND d.day = $2::date
+     WHERE f.character_id = $1 AND f.created_at >= GREATEST($2::date::timestamp AT TIME ZONE $3, d.assigned_at)
+     ORDER BY f.id`,
     [characterId, day, CITY_TIMEZONE],
   );
   return res.rows;

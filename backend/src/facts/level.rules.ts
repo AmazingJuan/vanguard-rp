@@ -45,10 +45,11 @@ export function levelProgress(xp: number): { level: number; percent: number } {
 export const UNLOCKS: { level: number; text: string; playable: boolean }[] = [
   { level: 2, text: 'paquetes urgentes', playable: false },
   { level: 3, text: 'paquetes frágiles', playable: false },
+  { level: 3, text: 'encargos de gasolina y taller', playable: true },
   { level: 4, text: 'rutas de tres paradas', playable: false },
-  { level: 5, text: 'encargos difíciles de los vecinos', playable: false },
+  { level: 5, text: 'encargos difíciles de los vecinos', playable: true },
   { level: 7, text: 'pesca nocturna de especies raras', playable: false },
-  { level: 10, text: 'el título «Conocido en la ciudad»', playable: false },
+  { level: 10, text: 'el título «Conocido en la ciudad»', playable: true },
 ];
 
 export const unlocksAt = (level: number) => UNLOCKS.filter((u) => u.level === level && u.playable).map((u) => u.text);

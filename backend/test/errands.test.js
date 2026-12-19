@@ -203,3 +203,16 @@ test('the errands of the day are kept when the level changes, and old missions d
   assert.equal(legacy.status, 1);
   assert.ok(legacy.errands.every((m) => !m.paid), 'what the old system paid is not an errand paid');
 });
+
+test('what was done before the errands were handed out does not count for them', { skip }, async () => {
+  const me = await player();
+  await sql('DELETE FROM errand_days WHERE character_id = $1', [me.characterId]);
+  await sql(
+    "INSERT INTO facts (character_id, kind, amount) SELECT $1, k, 20 FROM unnest(ARRAY['delivery','fish','fish_sold','packing','freight','food_bought']) AS k",
+    [me.characterId],
+  );
+  const view = await call(board, 'Get', me);
+  assert.equal(view.status, 1);
+  assert.equal(view.errands.length, 3);
+  assert.ok(view.errands.every((e) => e.percent === 0 && !e.paid && e.step.length > 0));
+});

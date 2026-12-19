@@ -55,7 +55,7 @@ export class BoardService {
       const next = streakAfter(streak.days, streak.lastDay, day);
       const warehouse = await this.db.query<{ stock: number }>('SELECT stock FROM warehouse WHERE id = 1');
       const shop = await neediestShop(this.db);
-      const open = new Set(today.filter((e) => e.paid === null).map((e) => e.errand.steps[e.advance.step].kind));
+      const open = new Set(today.filter((e) => e.paid === null && !e.advance.done).map((e) => e.errand.steps[e.advance.step].kind));
       const goal = await goalState(this.db, who.id, day);
       return {
         status: Status.OK,
@@ -78,7 +78,7 @@ export class BoardService {
             neighbour: neighbour.name,
             skin: neighbour.skin,
             title: errand.title,
-            step: paid === null ? errand.steps[advance.step].label : '',
+            step: paid === null && !advance.done ? errand.steps[advance.step].label : '',
             stepIndex: advance.step,
             steps: errand.steps.length,
             percent: percentDone(errand, advance),

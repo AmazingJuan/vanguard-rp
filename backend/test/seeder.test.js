@@ -19,6 +19,8 @@ test('the test user comes in with an errand on its second step and a streak of t
     assert.equal((await sql('SELECT 1 FROM errand_claims WHERE character_id = $1', [characterId])).length, 0);
     const [streak] = await sql('SELECT days FROM errand_streaks WHERE character_id = $1', [characterId]);
     assert.ok(streak.days >= 2);
+    const { goal } = today;
+    assert.ok(goal.mine > 0 && goal.city > 0, 'the goal of the week has progress');
   } finally {
     await call(auth, 'Logout', session);
   }

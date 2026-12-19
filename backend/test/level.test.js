@@ -29,7 +29,11 @@ test('the bar fills inside the level and only announces what can be played', () 
   assert.deepEqual(levelProgress(200), { level: 2, percent: 50 });
   assert.deepEqual(levelProgress(10 ** 9), { level: MAX_LEVEL, percent: 100 });
   assert.deepEqual(unlocksAt(2), [], 'urgent parcels do not exist yet');
-  assert.ok(UNLOCKS.every((u, i) => i === 0 || UNLOCKS[i - 1].level < u.level));
+  assert.ok(UNLOCKS.every((u, i) => i === 0 || UNLOCKS[i - 1].level <= u.level));
+  assert.deepEqual(unlocksAt(3), ['encargos de gasolina y taller'], 'only what can be played is announced');
+  assert.equal(unlocksAt(5).length, 1);
+  const { ERRANDS } = require('../dist/errands/errands.rules');
+  for (const level of [3, 5]) assert.ok(ERRANDS.some((e) => e.minLevel === level), `errands exist for level ${level}`);
   assert.equal(titleFor(9), undefined);
   assert.equal(titleFor(10), 'Conocido en la ciudad');
 });

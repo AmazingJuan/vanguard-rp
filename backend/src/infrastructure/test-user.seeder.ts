@@ -1,6 +1,8 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { cityDay } from '../common/city-day';
+import type { FactKind } from '../facts/facts';
+import { goalState } from '../goals/goals';
 import { INTERIORS } from '../world/interiors';
 import { DatabaseService } from './database.service';
 
@@ -93,6 +95,7 @@ export class TestUserSeeder implements OnApplicationBootstrap {
     );
 
     await this.errandInProgress();
+    await this.goalProgress();
   }
 
   /// The first one comes in with an errand on its second step (the fish are caught,
@@ -120,6 +123,19 @@ export class TestUserSeeder implements OnApplicationBootstrap {
        WHERE errand_streaks.last_day < $2::date`,
       [first.id, day],
     );
+  }
+
+  /// Some of the week's city goal already done by the first one, so the board shows a bar that moves.
+  private async goalProgress() {
+    const [first] = (await this.db.query<{ id: string }>('SELECT id FROM characters WHERE name = $1', [TEST_USERS[0].character])).rows;
+    const state = await goalState(this.db, first.id, cityDay());
+    if (state.mine > 0) return;
+    const [kind, weight] = Object.entries(state.goal.weights)[0] as [FactKind, number];
+    await this.db.query("INSERT INTO facts (character_id, kind, amount, night, weather) VALUES ($1, $2, $3, false, 'clear')", [
+      first.id,
+      kind,
+      Math.max(1, Math.ceil(state.goal.minimum / 2 / weight)),
+    ]);
   }
 
   private async disableTestUsers() {
