@@ -86,6 +86,7 @@ export class CharacterService {
           [accountId, name, STARTING_SKIN],
         );
         const row = inserted.rows[0];
+        await client.query('INSERT INTO wardrobe (character_id, skin_id) VALUES ($1, $2)', [row.id, STARTING_SKIN]);
         return {
           status: Status.OK,
           message: 'Personaje creado',

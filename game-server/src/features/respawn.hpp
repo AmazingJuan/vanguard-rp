@@ -48,6 +48,13 @@ public:
         points_[ticket.playerId] = {ticket, skin, at};
     }
 
+    /// New clothes: deaths bring them back wearing these.
+    void dress(IPlayer& player, int skin) {
+        player.setSkin(skin);
+        const auto it = points_.find(player.getID());
+        if (it != points_.end()) it->second.skin = skin;
+    }
+
     static void setSpawn(IPlayer& player, int skin, Vector3 position, float angle) {
         if (auto* classData = queryExtension<IPlayerClassData>(player)) {
             classData->setSpawnInfo(PlayerClass(skin, TEAM_NONE, position, angle, WeaponSlots{}));

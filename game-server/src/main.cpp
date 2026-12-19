@@ -81,6 +81,7 @@ public:
         auto dialogs = std::make_unique<rp::features::Dialogs>(*tasks_, dialogs_, *panels);
         auto interaction = std::make_unique<rp::features::Interaction>(*tasks_, *dialogs);
         auto respawn = std::make_unique<rp::features::Respawn>(*tasks_, classes_);
+        auto& wardrobe = *respawn;  // keeps the skin a death brings back
         features_.push_back(std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, *respawn, *accounts_, *characters_));
         features_.push_back(std::move(respawn));
         features_.push_back(std::make_unique<rp::features::RoleplayChat>(*tasks_));
@@ -94,7 +95,7 @@ public:
                                                            *interaction, *hud, *gps);
         auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, pickups_, labels_,
                                                                    *dialogs, *panels, *interaction, *hud,
-                                                                   *doors);
+                                                                   *doors, wardrobe);
         features_.push_back(std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, pickups_, labels_,
                                                                      *interaction, *hud, *gps));
         features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps));

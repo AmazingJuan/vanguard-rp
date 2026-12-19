@@ -35,8 +35,8 @@ Con `SEED_TEST_USER=true` en `infra/.env` existe siempre:
 | `Prueba` (staff) | `prueba123` | `Carlos_Prueba` |
 | `Prueba2` | `prueba123` | `Ana_Prueba` |
 
-Junto al punto de aparición quedan tres puertas de ejemplo: **Bar del Aeropuerto**, **Súper del
-Aeropuerto** y **Casa de prueba** (en venta por $1500). `Prueba` lleva bocadillos, un botiquín y
+Junto al punto de aparición quedan cuatro puertas de ejemplo: **Bar del Aeropuerto**, **Súper del
+Aeropuerto**, **Ropa del Aeropuerto** y **Casa de prueba** (en venta por $1500). `Prueba` lleva bocadillos, un botiquín y
 una caña.
 
 No activarlo en producción: la contraseña es pública.
@@ -62,6 +62,9 @@ eres staff, se le pone precio o se borra. Desde dentro siempre se puede salir.
 Con **N** se abre la mochila: usar, dar o tirar. Lo que está en el suelo se recoge con **Y** (dura
 una hora). Toda puerta que lleve a un 24/7, pizzería, hamburguesería, bar o tienda de armas es una
 tienda: se compra y vende desde dentro con **Y**. Morir cuesta $100 de hospital.
+
+En las **tiendas de ropa** cada conjunto se ve en 3D; lo comprado queda en tu armario y ponértelo de
+nuevo es gratis.
 
 ### Trabajos
 

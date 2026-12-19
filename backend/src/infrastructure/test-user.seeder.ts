@@ -14,6 +14,7 @@ export const TEST_DOORS = [
   { name: 'Bar del Aeropuerto', x: 1650.0, interior: 'Bar', price: 0 },
   { name: 'Casa de prueba', x: 1634.0, interior: 'Casa de CJ', price: 1500 },
   { name: 'Súper del Aeropuerto', x: 1658.0, interior: 'Tienda 24/7', price: 0 },
+  { name: 'Ropa del Aeropuerto', x: 1666.0, interior: 'Tienda de ropa', price: 0 },
 ];
 
 /// Development only (SEED_TEST_USER=true): keeps a known account to try the server.

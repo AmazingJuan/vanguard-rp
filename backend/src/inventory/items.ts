@@ -36,6 +36,7 @@ export const SHOPS: Record<string, Shop> = {
   Hamburguesería: { sells: { sandwich: 8, soda: 4 }, buys: {} },
   Bar: { sells: { soda: 4, sandwich: 10 }, buys: {} },
   'Tienda de armas': { sells: { vest: 250 }, buys: {} },
+  'Tienda de ropa': { sells: {}, buys: {} }, // outfits: see clothes.ts
 };
 
 export const shopOf = (interior: string): Shop | undefined =>

@@ -20,7 +20,8 @@ y el saldo de un personaje es siempre la suma de sus movimientos (hay una prueba
 | Compra de propiedades | Hecho |
 | Gastos médicos al morir ($100, o lo que se tenga) | Hecho |
 | Comida, botiquines, chalecos y herramientas en tiendas | Hecho |
-| Combustible, ropa, alquiler e impuestos | Pendiente |
+| Ropa ($60 a $400, una vez por conjunto) | Hecho |
+| Combustible, alquiler e impuestos | Pendiente |
 
 ## Ritmo esperado
 Estimado sobre el papel, sin medir: un reparto deja $40–80 en uno o dos minutos y la pesca unos
