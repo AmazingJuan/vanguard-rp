@@ -1,8 +1,10 @@
-import { Controller } from '@nestjs/common';
+import { Controller, UseGuards } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
-import { AuthService } from './auth.service';
+import { ServerSecretGuard } from '../infrastructure/server-secret.guard';
+import { AuthService, Credentials } from './auth.service';
 
 @Controller()
+@UseGuards(ServerSecretGuard)
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
@@ -16,17 +18,27 @@ export class AuthController {
   }
 
   @GrpcMethod('AuthService', 'Register')
-  register(data: { username: string; password: string; ipAddress: string }) {
-    return this.authService.register(data.username, data.password, data.ipAddress);
+  register(data: Credentials) {
+    return this.authService.register(data);
   }
 
   @GrpcMethod('AuthService', 'Login')
-  login(data: { username: string; password: string; ipAddress: string }) {
-    return this.authService.login(data.username, data.password, data.ipAddress);
+  login(data: Credentials) {
+    return this.authService.login(data);
   }
 
   @GrpcMethod('AuthService', 'Logout')
   logout(data: { accountId: string; sessionToken: string }) {
     return this.authService.logout(data.accountId, data.sessionToken);
+  }
+
+  @GrpcMethod('AuthService', 'Heartbeat')
+  heartbeat(data: { sessions: { accountId: string; sessionToken: string }[] }) {
+    return this.authService.heartbeat(data.sessions);
+  }
+
+  @GrpcMethod('AuthService', 'ResetSessions')
+  resetSessions(data: { serverId: string }) {
+    return this.authService.resetSessions(data.serverId);
   }
 }

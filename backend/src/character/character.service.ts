@@ -8,6 +8,18 @@ const STATUS_VALIDATION_ERROR = 6;
 
 const RP_NAME_REGEX = /^[A-Z][a-z]+_[A-Z][a-z]+$/;
 
+export interface CharacterState {
+  characterId: string;
+  health: number;
+  armor: number;
+  transform?: {
+    position?: { x: number; y: number; z: number };
+    angle?: number;
+    interior?: number;
+    virtualWorld?: number;
+  };
+}
+
 @Injectable()
 export class CharacterService {
   constructor(private readonly db: DatabaseService) {}
@@ -136,19 +148,9 @@ export class CharacterService {
     };
   }
 
-  async saveCharacterState(data: {
-    characterId: string;
-    health: number;
-    armor: number;
-    transform?: {
-      position?: { x: number; y: number; z: number };
-      angle?: number;
-      interior?: number;
-      virtualWorld?: number;
-    };
-  }) {
+  async saveCharacterState(accountId: string, data: CharacterState) {
     const pos = data.transform?.position;
-    await this.db.query(
+    const res = await this.db.query(
       `UPDATE characters
        SET health = $1,
            armor = $2,
@@ -159,7 +161,7 @@ export class CharacterService {
            interior = COALESCE($7, interior),
            virtual_world = COALESCE($8, virtual_world),
            updated_at = NOW()
-       WHERE id = $9`,
+       WHERE id = $9 AND account_id = $10`,
       [
         data.health,
         data.armor,
@@ -170,9 +172,10 @@ export class CharacterService {
         data.transform?.interior ?? null,
         data.transform?.virtualWorld ?? null,
         data.characterId,
+        accountId,
       ],
     );
 
-    return { status: STATUS_OK };
+    return { status: res.rowCount ? STATUS_OK : STATUS_NOT_FOUND };
   }
 }

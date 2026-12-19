@@ -1,8 +1,11 @@
 #pragma once
 
+#include <chrono>
 #include <condition_variable>
+#include <exception>
 #include <functional>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <queue>
 #include <thread>
@@ -21,6 +24,11 @@ public:
         for (std::size_t i = 0; i < workerCount; ++i) {
             workers_.emplace_back([this]() { workerLoop(); });
         }
+    }
+
+    /// Receives any exception thrown by a job or callback. Called on the main thread.
+    void onError(std::function<void(const char*)> handler) {
+        errorHandler_ = std::move(handler);
     }
 
     ~AsyncDispatcher() {
@@ -86,13 +94,23 @@ public:
 
         const std::size_t executed = local.size();
         while (!local.empty()) {
-            local.front()();
+            try {
+                local.front()();
+            } catch (const std::exception& e) {
+                report(e.what());
+            } catch (...) {
+                report("unknown error");
+            }
             local.pop();
         }
         return executed;
     }
 
 private:
+    void report(const char* what) {
+        if (errorHandler_) errorHandler_(what);
+    }
+
     void enqueueMain(std::function<void()> fn) {
         std::lock_guard<std::mutex> lock(mainMutex_);
         mainQueue_.push(std::move(fn));
@@ -108,10 +126,16 @@ private:
                 task = std::move(workQueue_.front());
                 workQueue_.pop();
             }
-            task();
+            // An exception escaping a worker thread would terminate the whole server.
+            try {
+                task();
+            } catch (...) {
+                enqueueMain([error = std::current_exception()]() { std::rethrow_exception(error); });
+            }
         }
     }
 
+    std::function<void(const char*)> errorHandler_;
     std::vector<std::thread> workers_;
     std::queue<std::function<void()>> workQueue_;
     std::mutex workMutex_;

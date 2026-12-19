@@ -10,6 +10,13 @@ const STATUS_INVALID_CREDENTIALS = 2;
 const STATUS_ALREADY_EXISTS = 3;
 const STATUS_ALREADY_ONLINE = 4;
 
+export interface Credentials {
+  username: string;
+  password: string;
+  ipAddress: string;
+  serverId: string;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -17,7 +24,7 @@ export class AuthService {
     private readonly redis: RedisService,
   ) {}
 
-  async register(username: string, password: string, ipAddress: string) {
+  async register({ username, password, ipAddress, serverId }: Credentials) {
     const existing = await this.db.query(
       'SELECT id FROM accounts WHERE username = $1',
       [username],
@@ -41,7 +48,14 @@ export class AuthService {
 
     const accountId = inserted.rows[0].id;
     const sessionToken = randomUUID();
-    await this.redis.acquireSessionLock(accountId, sessionToken);
+    if (!(await this.redis.acquireSessionLock(accountId, serverId, sessionToken))) {
+      return {
+        status: STATUS_ALREADY_ONLINE,
+        message: 'Account is already connected',
+        accountId: '',
+        sessionToken: '',
+      };
+    }
 
     return {
       status: STATUS_OK,
@@ -51,7 +65,7 @@ export class AuthService {
     };
   }
 
-  async login(username: string, password: string, ipAddress: string) {
+  async login({ username, password, ipAddress, serverId }: Credentials) {
     const res = await this.db.query<{ id: string; password_hash: string }>(
       'SELECT id, password_hash FROM accounts WHERE username = $1',
       [username],
@@ -78,7 +92,11 @@ export class AuthService {
     }
 
     const sessionToken = randomUUID();
-    const locked = await this.redis.acquireSessionLock(account.id, sessionToken);
+    const locked = await this.redis.acquireSessionLock(
+      account.id,
+      serverId,
+      sessionToken,
+    );
     if (!locked) {
       return {
         status: STATUS_ALREADY_ONLINE,
@@ -104,5 +122,21 @@ export class AuthService {
   async logout(accountId: string, sessionToken: string) {
     await this.redis.releaseSessionLock(accountId, sessionToken);
     return { ok: true };
+  }
+
+  async heartbeat(sessions: { accountId: string; sessionToken: string }[]) {
+    const lostAccountIds: string[] = [];
+    await Promise.all(
+      sessions.map(async ({ accountId, sessionToken }) => {
+        if (!(await this.redis.refreshSessionLock(accountId, sessionToken))) {
+          lostAccountIds.push(accountId);
+        }
+      }),
+    );
+    return { lostAccountIds };
+  }
+
+  async resetSessions(serverId: string) {
+    return { released: await this.redis.releaseServerSessions(serverId) };
   }
 }

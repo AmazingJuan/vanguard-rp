@@ -17,13 +17,18 @@ async function bootstrap() {
       ],
       loader: {
         includeDirs: [protoRoot],
+        // Sin esto los valores en cero (vida, chaleco, interior) llegan como ausentes.
+        defaults: true,
       },
-      url: process.env.GRPC_BIND_ADDRESS ?? '0.0.0.0:50051',
+      url: process.env.GRPC_BIND_ADDRESS ?? '127.0.0.1:50051',
     },
   });
 
   await app.startAllMicroservices();
-  await app.listen(Number(process.env.HTTP_PORT ?? 3000));
+  await app.listen(
+    Number(process.env.HTTP_PORT ?? 3000),
+    process.env.HTTP_BIND_HOST ?? '127.0.0.1',
+  );
 }
 
 bootstrap();

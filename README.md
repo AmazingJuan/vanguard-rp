@@ -3,34 +3,36 @@
 Monorepo de arquitectura desacoplada en 3 capas:
 
 - `proto/`: Contratos gRPC compartidos (`auth`, `character`, `common`).
-- `game-server/`: Componente nativo C++20 para `open.mp` con puente asíncrono (`AsyncDispatcher`), máquina de estados (`PlayerSession`) y lógica de dominio testeable sin levantar el servidor de juego.
-- `backend/`: Servicio NestJS (gRPC en `:50051` + HTTP en `:3000`) con `argon2`, `pg` y `ioredis` (locks distribuidos de sesión).
-- `infra/`: Docker Compose con PostgreSQL 16, Redis 7 y NATS.
+- `game-server/`: Componente C++20 para `open.mp` (32 bits), con `AsyncDispatcher`, sesiones y lógica de dominio testeable.
+- `backend/`: Servicio NestJS (gRPC `:50051`) con `argon2`, PostgreSQL y Redis.
+- `infra/`: Docker Compose con todo el entorno.
 
 ## Arranque rápido
 
-### 1. Infraestructura (PostgreSQL + Redis + NATS)
+Solo hace falta Docker.
+
 ```bash
+git submodule update --init --recursive
+cp infra/.env.example infra/.env   # rellenar las tres claves (openssl rand -hex 24)
 cd infra
-docker compose up -d
+docker compose up -d --build
 ```
-Las tablas iniciales (`backend/migrations/001_init.sql`) se crean automáticamente al iniciar Postgres por primera vez.
 
-### 2. Backend NestJS
+El servidor queda en `localhost:7777` (UDP) y no se anuncia en la lista pública.
+En los logs (`docker compose logs game`) debe aparecer `[rp] pong from NestJS backend`.
+
+Las tablas de `backend/migrations/001_init.sql` se crean al iniciar Postgres por primera vez.
+Si ya tenías el volumen de una versión anterior, sus credenciales no cambian al editar `.env`.
+
+## Tests
+
+Los tests C++ se ejecutan al construir la imagen `game`.
+Los de integración del backend se ejecutan contra el entorno levantado (desde la raíz del repo):
+
 ```bash
-cd backend
-cp .env.example .env
-npm install
-npm run start:dev
+(cd backend && npm ci)
+set -a; . infra/.env; set +a
+docker run --rm --network infra_default --security-opt label=disable \
+  -e GRPC_SHARED_SECRET -e BACKEND_ADDRESS=backend:50051 \
+  -v "$PWD:/repo:ro" -w /repo/backend node:24-bookworm-slim node --test 'test/*.test.js'
 ```
-
-### 3. Game Server (C++20)
-Para compilar los tests unitarios de dominio sin necesitar `open.mp-sdk`:
-```bash
-cd game-server
-cmake -B build -DCMAKE_TOOLCHAIN_FILE=<ruta-a-vcpkg>/scripts/buildsystems/vcpkg.cmake
-cmake --build build
-ctest --test-dir build --output-on-failure
-```
-
-Para compilar el componente `.dll` / `.so` de `open.mp`, añade `-DOMP_SDK_DIR=<ruta-a-open.mp-sdk>`.

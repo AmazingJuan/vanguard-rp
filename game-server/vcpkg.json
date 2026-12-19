@@ -2,8 +2,6 @@
   "name": "omp-rp-core",
   "version-string": "0.1.0",
   "dependencies": [
-    "entt",
-    "spdlog",
     "grpc",
     "protobuf",
     "gtest"
