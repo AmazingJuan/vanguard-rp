@@ -9,17 +9,16 @@ y el saldo de un personaje es siempre la suma de sus movimientos (hay una prueba
 | Dinero inicial al crear un personaje (500 en efectivo, 2000 en banco) | Hecho |
 | Concesión del staff (`/dardinero`, rango 3) | Hecho |
 | Venta de una propiedad a la ciudad (la mitad del precio) | Hecho |
+| Venta de objetos en tiendas | Hecho |
 | Trabajos (#32, #33) | Pendiente |
 
 ## Por dónde sale
 | Destino | Estado |
 |---|---|
 | Compra de propiedades | Hecho |
-| Gastos médicos al morir | Pendiente |
-| Combustible, comida, ropa, alquiler e impuestos | Pendiente |
-
-**Importante:** la compra de propiedades es un gasto único. Antes de añadir trabajos hacen falta
-gastos que se repitan, o los precios perderán sentido.
+| Gastos médicos al morir ($100, o lo que se tenga) | Hecho |
+| Comida, botiquines, chalecos y herramientas en tiendas | Hecho |
+| Combustible, ropa, alquiler e impuestos | Pendiente |
 
 ## Reglas
 - Toda operación lleva una clave de idempotencia: repetirla no mueve dinero dos veces.
