@@ -2,6 +2,7 @@
 
 #include "domain/door.hpp"
 #include "domain/hud_text.hpp"
+#include "domain/item.hpp"
 #include "domain/money_command.hpp"
 #include "domain/zones.hpp"
 
@@ -43,4 +44,14 @@ TEST(DoorTest, SignsAndOptionsShowThePrice) {
     const rp::domain::Door door{1, "Bar", {}, {}, 400, false};
     EXPECT_NE(rp::domain::doorSign(door).find("En venta: $400"), std::string::npos);
     EXPECT_EQ(rp::domain::doorActionLabel({rp::domain::DoorAction::Buy, 400}), "Comprar por $400");
+}
+
+TEST(ItemTest, PicksTheClosestThingInReach) {
+    const std::vector<rp::domain::GroundItem> items{
+        {1, "Refresco", 1546, {10, 10, 3, 0, 0, 0}},
+        {2, "Pizza", 1582, {11, 10, 3, 0, 0, 0}},
+        {3, "Caña", 18632, {10, 10, 3, 0, 0, 7}},
+    };
+    EXPECT_EQ(rp::domain::itemAt(items, {10.8f, 10, 3, 0, 0, 0})->id, 2);
+    EXPECT_EQ(rp::domain::itemAt(items, {20, 10, 3, 0, 0, 0}), nullptr);
 }

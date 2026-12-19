@@ -95,6 +95,24 @@ public:
         return true;
     }
 
+    static rp::domain::Spot spotOf(IPlayer& p) {
+        const Vector3 at = p.getPosition();
+        return {at.x, at.y, at.z, p.getRotation().ToEuler().z, static_cast<int>(p.getInterior()),
+                p.getVirtualWorld()};
+    }
+
+    /// The shop someone is standing in, if any.
+    const rp::domain::Door* shopAround(IPlayer& player) const {
+        const int world = player.getVirtualWorld();
+        for (const auto& door : doors_) {
+            if (door.shop && door.inside.virtualWorld == world &&
+                static_cast<int>(player.getInterior()) == door.inside.interior) {
+                return &door;
+            }
+        }
+        return nullptr;
+    }
+
     /// Logging back in inside a door that no longer exists.
     void onPlayerSpawn(IPlayer& player) override { rescue(player, {}); }
 
@@ -102,12 +120,6 @@ private:
     static constexpr int kArrow = 1318;
     static constexpr int kForSale = 1273;
     static constexpr int kFirstDoorWorld = 1000;
-
-    static rp::domain::Spot spotOf(IPlayer& p) {
-        const Vector3 at = p.getPosition();
-        return {at.x, at.y, at.z, p.getRotation().ToEuler().z, static_cast<int>(p.getInterior()),
-                p.getVirtualWorld()};
-    }
 
     const rp::domain::Door* find(int id) const {
         for (const auto& door : doors_) {

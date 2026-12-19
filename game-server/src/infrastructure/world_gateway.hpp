@@ -42,7 +42,7 @@ public:
         DoorList out;
         for (const auto& d : response.doors()) {
             out.doors.push_back({d.id(), d.name(), spot(d.outside()), spot(d.inside()),
-                                 d.price(), d.owned()});
+                                 d.price(), d.owned(), d.shop()});
         }
         out.interiors.assign(response.interiors().begin(), response.interiors().end());
         return out;
