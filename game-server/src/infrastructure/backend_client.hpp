@@ -110,6 +110,27 @@ public:
                  t.angle(), t.interior(), t.virtual_world()}};
     }
 
+    void saveCharacter(const rp::domain::Credentials& who, const std::string& characterId,
+                       const rp::domain::CharacterState& state) {
+        rp::character::SaveCharacterStateRequest request;
+        request.set_account_id(who.accountId);
+        request.set_session_token(who.token);
+        request.set_character_id(characterId);
+        request.set_health(state.health);
+        request.set_armor(state.armor);
+        auto* transform = request.mutable_transform();
+        transform->mutable_position()->set_x(state.x);
+        transform->mutable_position()->set_y(state.y);
+        transform->mutable_position()->set_z(state.z);
+        transform->set_angle(state.angle);
+        transform->set_interior(state.interior);
+        transform->set_virtual_world(state.virtualWorld);
+        rp::character::SaveCharacterStateResponse response;
+        call(*characters_, &rp::character::CharacterService::Stub::SaveCharacterState, request,
+             response);
+        requireOk(response.status());
+    }
+
     void logout(const std::string& accountId, const std::string& token) {
         rp::auth::LogoutRequest request;
         request.set_account_id(accountId);
