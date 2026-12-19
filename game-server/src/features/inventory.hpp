@@ -266,7 +266,7 @@ private:
         for (const auto& item : ground_) {
             const Vector3 at{item.at.x, item.at.y, item.at.z};
             if (pickups_) {
-                if (IPickup* p = pickups_->create(item.model, 1, at, item.at.virtualWorld, true)) {
+                if (IPickup* p = pickups_->create(item.model, 1, at, item.at.virtualWorld, false)) {
                     pickupIds_.push_back(p->getID());
                 }
             }

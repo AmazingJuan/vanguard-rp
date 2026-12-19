@@ -84,7 +84,7 @@ public:
         if (!pressed || player.getState() != PlayerState_OnFoot) return;
         const auto ticket = tasks_.inWorld(player.getID());
         const auto hit = rp::domain::doorAt(doors_, spotOf(player));
-        if (!ticket || !hit.door) return;
+        if (!ticket || !hit.door || holding(*ticket)) return;
         if (hit.inside) leave(player);  // nobody gets locked in
         else use(*ticket, hit.door->id, rp::domain::DoorAction::Enter);
     }
@@ -114,7 +114,10 @@ public:
     }
 
     /// Logging back in inside a door that no longer exists.
-    void onPlayerSpawn(IPlayer& player) override { rescue(player, {}); }
+    void onPlayerSpawn(IPlayer& player) override {
+        if (player.getInterior()) hold(player);
+        rescue(player, {});
+    }
 
 private:
     static constexpr int kArrow = 1318;
@@ -137,16 +140,27 @@ private:
         return tasks_.sessions.find(ticket)->characterId();
     }
 
+    bool holding(rp::core::SessionTicket ticket) const {
+        for (const auto& [held, until] : thaws_) {
+            if (held.playerId == ticket.playerId && held.generation == ticket.generation) return true;
+        }
+        return false;
+    }
+
+    /// Holds someone still while the client loads the floor under their feet.
+    void hold(IPlayer& player) {
+        if (const auto ticket = tasks_.inWorld(player.getID())) {
+            player.setControllable(false);
+            thaws_.emplace_back(*ticket, Time::now() + std::chrono::milliseconds(1500));
+        }
+    }
+
     void teleport(IPlayer& player, const rp::domain::Spot& to) {
         player.setInterior(to.interior);
         player.setVirtualWorld(to.virtualWorld);
         player.setPosition({to.x, to.y, to.z});
         player.setCameraBehind();
-        // Holds them still while the client loads the floor under their feet.
-        if (const auto ticket = tasks_.inWorld(player.getID())) {
-            player.setControllable(false);
-            thaws_.emplace_back(*ticket, Time::now() + std::chrono::milliseconds(1200));
-        }
+        hold(player);
     }
 
     void leave(IPlayer& player) {
@@ -198,8 +212,9 @@ private:
 
     void mark(const rp::domain::Spot& at, int model, const std::string& sign) {
         if (pickups_) {
-            // Type 1 shows the model and nothing happens on touching it.
-            if (IPickup* p = pickups_->create(model, 1, {at.x, at.y, at.z}, at.virtualWorld, true)) {
+            // Type 1 shows the model and nothing happens on touching it. Not "static":
+            // open.mp never releases static pickups.
+            if (IPickup* p = pickups_->create(model, 1, {at.x, at.y, at.z}, at.virtualWorld, false)) {
                 pickupIds_.push_back(p->getID());
             }
         }
