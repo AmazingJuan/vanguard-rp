@@ -26,6 +26,14 @@ al arrancar: su contraseña es pública.
 `git pull && ./deploy.sh`: copia la base, reconstruye y comprueba que el backend quede sano. Las
 personas conectadas se desconectan; su posición se guarda cada 30 s.
 
+Cada cambio que llega a `main` se despliega solo (trabajo `deploy` de `.github/workflows/ci.yml`), salvo si solo
+toca documentación.
+
+## Modo aeropuerto
+`AIRPORT_TEST: "true"` en `docker-compose.prod.yml` junta todos los sitios frente al aeropuerto y crea allí sus
+doce puertas. No crea usuarios de prueba. Para volver a la ciudad real, pon `"false"` en `backend` y en `game`. Las
+doce puertas se quedan en la base (alguien puede haberlas comprado): hay que borrarlas a mano.
+
 ## Copias de seguridad
 Cada `BACKUP_HOURS` (6) en `infra/backups/`, las últimas `BACKUP_KEEP` (28).
 

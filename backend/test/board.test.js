@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const { board, call, player, quiet, sql } = require('./support');
 const { MAX_PROPOSALS, proposalsFor } = require('../dist/board/board.rules');
 const { cityDay } = require('../dist/common/city-day');
+const { eligibilityOf } = require('../dist/errands/errands');
 const { errandsFor } = require('../dist/errands/errands.rules');
 
 const skip = !process.env.DATABASE_URL;
@@ -47,9 +48,11 @@ test('the board shows level, missions with their progress and real proposals', {
   assert.equal(empty.level, 1);
   assert.equal(empty.xpToNext, 100);
   assert.equal(empty.errands.length, 3);
+  // What is possible right now counts: without rain ahead, nobody is asked to fish in the rain.
+  const can = await eligibilityOf({ query: (t, p) => sql(t, p).then((rows) => ({ rows })) }, me.characterId);
   assert.deepEqual(
     empty.errands.map((m) => m.title),
-    errandsFor(me.characterId, cityDay(), 1).map((e) => e.title),
+    errandsFor(me.characterId, cityDay(), 1, can).map((e) => e.title),
   );
   assert.ok(empty.errands.every((m) => m.percent === 0 && !m.paid));
   assert.ok(empty.proposals.length > 0 && empty.proposals.length <= MAX_PROPOSALS);

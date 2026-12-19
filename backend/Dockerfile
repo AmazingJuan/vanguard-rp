@@ -2,7 +2,7 @@
 FROM docker.io/library/node:24-bookworm-slim AS build
 WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --prefer-offline --no-audit --no-fund
 COPY backend ./
 RUN npm run build && npm prune --omit=dev
 

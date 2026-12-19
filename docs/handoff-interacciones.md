@@ -72,6 +72,10 @@ copia; nuestra regla de jugar con F y N es mejor. El objetivo es su **inmediatez
 - Los cambios de `.proto` solo añaden campos nuevos. Migraciones: archivo nuevo, nunca editar una aplicada.
 - No hacer commit salvo que se pida. Hay mucho trabajo sin commit en la rama: no descartar nada.
 
+Cada pieza del juego tiene un `.hpp` (qué ofrece) y un `.cpp` (cómo lo hace). Aquí se cita el `.hpp`; el código de
+las funciones está en el `.cpp` del mismo nombre. Escribir las funciones en el `.cpp`: así tocar una solo compila ese
+archivo (unos 15 s); tocar un `.hpp` compila también a quien lo incluye.
+
 ### Construir, probar y reiniciar
 
 ```bash

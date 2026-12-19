@@ -19,10 +19,7 @@ public:
     static constexpr std::chrono::seconds kDeadline{5};
     static constexpr std::chrono::seconds kStartupDeadline{30};
 
-    Rpc(const std::string& address, std::string secret, std::string serverId)
-        : channel_(connect(address)),
-          secret_(std::move(secret)),
-          serverId_(std::move(serverId)) {}
+    Rpc(const std::string& address, std::string secret, std::string serverId);
 
     const std::shared_ptr<grpc::Channel>& channel() const { return channel_; }
     const std::string& serverId() const { return serverId_; }
@@ -40,18 +37,9 @@ public:
         }
     }
 
-    static void requireOk(rp::common::StatusCode status) {
-        if (status != rp::common::STATUS_CODE_OK) {
-            throw std::runtime_error("backend: status " + std::to_string(status));
-        }
-    }
-
+    static void requireOk(rp::common::StatusCode status);
 private:
-    static std::shared_ptr<grpc::Channel> connect(const std::string& address) {
-        grpc::ChannelArguments args;
-        args.SetMaxReceiveMessageSize(16 * 1024 * 1024);  // the whole mapping comes in one answer
-        return grpc::CreateCustomChannel(address, grpc::InsecureChannelCredentials(), args);
-    }
+    static std::shared_ptr<grpc::Channel> connect(const std::string& address);
 
     std::shared_ptr<grpc::Channel> channel_;
     std::string secret_;

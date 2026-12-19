@@ -25,7 +25,8 @@ if(BUILD_COMPONENT)
     foreach(proto ${PROTO_FILES})
         file(RELATIVE_PATH name ${PROTO_DIR} ${proto})
         string(REGEX REPLACE "\\.proto$" "" base ${name})
-        set(outputs ${PROTO_OUT}/${base}.pb.cc ${PROTO_OUT}/${base}.grpc.pb.cc)
+        set(outputs ${PROTO_OUT}/${base}.pb.cc ${PROTO_OUT}/${base}.grpc.pb.cc
+                    ${PROTO_OUT}/${base}.pb.h ${PROTO_OUT}/${base}.grpc.pb.h)
         add_custom_command(
             OUTPUT ${outputs}
             COMMAND ${PROTOC} -I${PROTO_DIR} --cpp_out=${PROTO_OUT} --grpc_out=${PROTO_OUT}
@@ -35,10 +36,18 @@ if(BUILD_COMPONENT)
     endforeach()
 
     add_subdirectory(sdk)
-    add_library(omp_rp_component SHARED src/main.cpp ${PROTO_SOURCES})
+    include(cmake/sdk_headers.cmake)
+
+    # What protoc writes only changes with the .proto files.
+    add_library(rp_proto OBJECT ${PROTO_SOURCES})
+    set_target_properties(rp_proto PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_include_directories(rp_proto PUBLIC ${PROTO_OUT})
+
+    # One .cpp per feature: touching one compiles that one.
+    file(GLOB_RECURSE COMPONENT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
+    add_library(omp_rp_component SHARED ${COMPONENT_SOURCES})
     set_target_properties(omp_rp_component PROPERTIES PREFIX "")
-    target_include_directories(omp_rp_component PRIVATE ${PROTO_OUT})
-    target_link_libraries(omp_rp_component PRIVATE rp_domain OMP-SDK grpc++ protobuf pthread)
+    target_link_libraries(omp_rp_component PRIVATE rp_domain rp_proto OMP-SDK grpc++ protobuf pthread)
 endif()
 
 # Unit tests
@@ -51,16 +60,8 @@ if(BUILD_TESTS)
     endif()
     if(GTest_FOUND)
         find_package(Threads REQUIRED)
-        add_executable(rp_tests tests/session_and_chat_test.cpp tests/world_test.cpp
-                                tests/scenery_test.cpp
-                                tests/guide_test.cpp
-                                tests/anticheat_test.cpp
-                                tests/moderation_test.cpp
-                                tests/world_clock_test.cpp
-                                tests/layout_test.cpp
-                                tests/skill_test.cpp
-                                tests/interaction_test.cpp
-                                tests/spots_test.cpp)
+        file(GLOB TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*_test.cpp)
+        add_executable(rp_tests ${TEST_SOURCES})
         target_link_libraries(rp_tests PRIVATE rp_domain GTest::gtest_main Threads::Threads)
         include(GoogleTest)
         gtest_discover_tests(rp_tests)

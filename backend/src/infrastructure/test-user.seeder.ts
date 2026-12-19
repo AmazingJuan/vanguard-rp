@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { cityDay } from '../common/city-day';
+import { AIRPORT_TEST } from '../common/test-airport';
 import type { FactKind } from '../facts/facts';
 import { goalState } from '../goals/goals';
 import { INTERIORS } from '../world/interiors';
@@ -41,7 +42,12 @@ export class TestUserSeeder implements OnApplicationBootstrap {
   async onApplicationBootstrap() {
     // Their password is public, so in production they are shut, even if a copied
     // development database brought them along.
-    if (process.env.RP_ENV === 'production') return this.disableTestUsers();
+    if (process.env.RP_ENV === 'production') {
+      await this.disableTestUsers();
+      // The airport test needs its doors; they give nobody an account.
+      if (AIRPORT_TEST) await this.doors();
+      return;
+    }
     if (process.env.SEED_TEST_USER !== 'true') return;
 
     for (const user of TEST_USERS) {
@@ -88,7 +94,9 @@ export class TestUserSeeder implements OnApplicationBootstrap {
       );
     }
 
-    await this.doorsAndThings();
+    // Nothing lies on the ground any more: cleans the items that older starts left for ever.
+    await this.db.query("DELETE FROM ground_items WHERE dropped_at = 'infinity'");
+    await this.doors();
 
     // Something in the trunk of their car, to take out.
     await this.db.query(
@@ -111,10 +119,8 @@ export class TestUserSeeder implements OnApplicationBootstrap {
     await this.goalProgress();
   }
 
-  /// The doors, always where TEST_DOORS says (older databases had them elsewhere). Nothing lies
-  /// behind them any more; the delete cleans the items that older starts left for ever.
-  private async doorsAndThings() {
-    await this.db.query("DELETE FROM ground_items WHERE dropped_at = 'infinity'");
+  /// The doors, always where TEST_DOORS says (older databases had them elsewhere).
+  private async doors() {
     for (const door of TEST_DOORS) {
       const inside = INTERIORS[door.interior];
       await this.db.query(

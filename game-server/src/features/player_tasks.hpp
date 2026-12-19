@@ -21,73 +21,35 @@ namespace rp::features {
 /// What every feature needs to talk to a player and to the backend on their behalf.
 class PlayerTasks {
 public:
-    PlayerTasks(ICore& core, rp::core::SessionRegistry& sessions, rp::core::AsyncDispatcher& io)
-        : core(core), sessions(sessions), io(io) {}
+    PlayerTasks(ICore& core, rp::core::SessionRegistry& sessions, rp::core::AsyncDispatcher& io);
 
     ICore& core;
     rp::core::SessionRegistry& sessions;
     rp::core::AsyncDispatcher& io;
 
     static void say(IPlayer& player, const std::string& utf8,
-                    std::uint32_t colour = rp::domain::theme::kText) {
-        auto text = rp::domain::utf8ToClient(utf8);
-        if (text.size() > kClientLineLimit) text.resize(kClientLineLimit);
-        player.sendClientMessage(Colour::FromRGBA(colour), StringView(text.data(), text.size()));
-    }
+                    std::uint32_t colour = rp::domain::theme::kText);
 
     /// Something that could not be done, and why.
     static void fail(IPlayer& player, const std::string& utf8) { say(player, utf8, rp::domain::theme::kDanger); }
 
     /// What the server has given this connection; features tell it before they move or heal.
     rp::domain::Watch& watch(int playerId) { return watched_[playerId]; }
-    void forget(int playerId) {
-        watched_.erase(playerId);
-        calls_.erase(playerId);
-    }
+    void forget(int playerId);
 
     /// Says something to whoever is connected with one of these accounts.
     void tell(const std::vector<std::string>& accountIds, const std::string& utf8,
-              std::uint32_t colour = rp::domain::theme::kGold) {
-        sessions.forEach([&](rp::core::SessionTicket ticket, rp::core::PlayerSession& s) {
-            for (const auto& id : accountIds) {
-                if (s.accountId() != id) continue;
-                if (IPlayer* p = core.getPlayers().get(ticket.playerId)) say(*p, utf8, colour);
-            }
-        });
-    }
+              std::uint32_t colour = rp::domain::theme::kGold);
 
     /// The connection of a player whose character is standing in the world.
-    std::optional<rp::core::SessionTicket> inWorld(int playerId) {
-        std::optional<rp::core::SessionTicket> found;
-        sessions.forEach([&](rp::core::SessionTicket ticket, rp::core::PlayerSession& s) {
-            if (ticket.playerId == playerId && s.state() == rp::core::SessionState::InGame) {
-                found = ticket;
-            }
-        });
-        return found;
-    }
+    std::optional<rp::core::SessionTicket> inWorld(int playerId);
 
     /// Backend calls that failed since the last time this was asked.
     int takeErrors() { return std::exchange(errors_, 0); }
 
     /// Kicks a moment later, so the player can read why. `reason` is for the log.
-    void kickSoon(rp::core::SessionTicket ticket, const char* reason) {
-        core.printLn("[rp] kick (%d): %s", ticket.playerId, reason);
-        kicks_.push_back({ticket, Time::now() + std::chrono::milliseconds(500)});
-    }
-
-    void onTick(TimePoint now) {
-        for (std::size_t i = 0; i < kicks_.size();) {
-            if (now < kicks_[i].second) {
-                ++i;
-                continue;
-            }
-            const auto ticket = kicks_[i].first;
-            kicks_.erase(kicks_.begin() + i);
-            if (!sessions.find(ticket)) continue;
-            if (IPlayer* player = core.getPlayers().get(ticket.playerId)) player->kick();
-        }
-    }
+    void kickSoon(rp::core::SessionTicket ticket, const char* reason);
+    void onTick(TimePoint now);
 
     /// Runs a backend call and resumes only if that same connection is still there.
     /// `orphan` undoes what the call acquired when the player already left.

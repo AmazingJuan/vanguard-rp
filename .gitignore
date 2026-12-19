@@ -22,3 +22,6 @@ Thumbs.db
 infra/backups/
 infra/load-memory.csv
 infra/prod/config.local.json
+
+# CI
+.ccache/
