@@ -19,6 +19,7 @@
 #include "features/landmarks.hpp"
 #include "features/medical.hpp"
 #include "features/money.hpp"
+#include "features/panels.hpp"
 #include "features/persistence.hpp"
 #include "features/roleplay_chat.hpp"
 #include "features/session_keeper.hpp"
@@ -52,6 +53,7 @@ public:
         pickups_ = components->queryComponent<IPickupsComponent>();
         labels_ = components->queryComponent<ITextLabelsComponent>();
         vehicles_ = components->queryComponent<IVehiclesComponent>();
+        textDraws_ = components->queryComponent<ITextDrawsComponent>();
         io_ = std::make_unique<rp::core::AsyncDispatcher>(4);
         io_->onError([this](const char* what) { core_->printLn("[rp] %s", what); });
         tasks_ = std::make_unique<rp::features::PlayerTasks>(*core_, sessions_, *io_);
@@ -75,7 +77,8 @@ public:
         // Order matters on leave: persistence reads the player before others forget them.
         features_.push_back(std::make_unique<rp::features::SessionKeeper>(*tasks_, *accounts_));
         features_.push_back(std::make_unique<rp::features::Persistence>(*tasks_, *accounts_, *characters_));
-        auto dialogs = std::make_unique<rp::features::Dialogs>(*tasks_, dialogs_);
+        auto panels = std::make_unique<rp::features::Panels>(*tasks_, textDraws_);
+        auto dialogs = std::make_unique<rp::features::Dialogs>(*tasks_, dialogs_, *panels);
         auto interaction = std::make_unique<rp::features::Interaction>(*tasks_, *dialogs);
         auto respawn = std::make_unique<rp::features::Respawn>(*tasks_, classes_);
         features_.push_back(std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, *respawn, *accounts_, *characters_));
@@ -102,6 +105,7 @@ public:
         features_.push_back(std::move(gps));  // after the others: it closes the Y menu
         features_.push_back(std::move(hud));
         features_.push_back(std::move(dialogs));
+        features_.push_back(std::move(panels));
         features_.push_back(std::move(interaction));
 
         core_->getEventDispatcher().addEventHandler(this);
@@ -117,6 +121,7 @@ public:
         if (component == pickups_) pickups_ = nullptr;
         if (component == labels_) labels_ = nullptr;
         if (component == vehicles_) vehicles_ = nullptr;
+        if (component == textDraws_) textDraws_ = nullptr;
     }
 
     void onTick(Microseconds, TimePoint now) override {
@@ -156,6 +161,7 @@ private:
     IPickupsComponent* pickups_ = nullptr;
     ITextLabelsComponent* labels_ = nullptr;
     IVehiclesComponent* vehicles_ = nullptr;
+    ITextDrawsComponent* textDraws_ = nullptr;
     rp::core::SessionRegistry sessions_;
     std::unique_ptr<rp::infrastructure::Rpc> rpc_;
     std::unique_ptr<rp::infrastructure::AccountGateway> accounts_;

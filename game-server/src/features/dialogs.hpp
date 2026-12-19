@@ -5,13 +5,17 @@
 #include <Server/Components/Dialogs/dialogs.hpp>
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "domain/layout.hpp"
 #include "domain/text_encoding.hpp"
+#include "domain/theme.hpp"
 #include "features/feature.hpp"
+#include "features/panels.hpp"
 #include "features/player_tasks.hpp"
 
 namespace rp::features {
@@ -21,13 +25,14 @@ struct DialogReply {
     std::string text;  // typed text, UTF-8
 };
 
-/// Dialogs for people already in the world. A person has one open at a time, and
-/// only the answer to that one is accepted.
+/// Questions for people already in the world. Lists are our own clickable menu;
+/// typing and confirming use the game's dialogs, of which only the last one counts.
 class Dialogs final : public Feature, public PlayerDialogEventHandler {
 public:
     using Handler = std::function<void(IPlayer&, rp::core::SessionTicket, const DialogReply&)>;
 
-    Dialogs(PlayerTasks& tasks, IDialogsComponent*& component) : tasks_(tasks), component_(component) {}
+    Dialogs(PlayerTasks& tasks, IDialogsComponent*& component, Panels& panels)
+        : tasks_(tasks), component_(component), panels_(panels) {}
 
     void attach() override {
         if (component_) component_->getEventDispatcher().addEventHandler(this);
@@ -43,9 +48,7 @@ public:
 
     void list(IPlayer& player, const std::string& title, const std::vector<std::string>& rows,
               Handler onChoose) {
-        std::string body;
-        for (const auto& row : rows) body += row + "\n";
-        show(player, DialogStyle_LIST, title, body, "Elegir", "Cerrar", std::move(onChoose));
+        menu(player, std::make_shared<Menu>(Menu{title, rows, std::move(onChoose)}), 0);
     }
 
     void input(IPlayer& player, const std::string& title, const std::string& body, Handler onAccept) {
@@ -65,6 +68,44 @@ private:
     static constexpr int kFirstId = 10000;
     static constexpr int kIds = 20000;
 
+    static constexpr std::size_t kRows = 9;
+
+    struct Menu {
+        std::string title;
+        std::vector<std::string> rows;
+        Handler onChoose;
+    };
+
+    /// A column on the right, clear of the radar and the money.
+    void menu(IPlayer& player, const std::shared_ptr<Menu>& menu, std::size_t wanted) {
+        namespace theme = rp::domain::theme;
+        const auto page = rp::domain::pageOf(menu->rows.size(), kRows, wanted);
+        panels_.show(player, [&](Panels::Canvas& canvas) {
+            constexpr float x = 420.0f, y = 130.0f, w = 200.0f, row = 19.0f;
+            const auto shown = static_cast<float>(page.to - page.from);
+            const float h = 24.0f + shown * row + (page.count > 1 ? row : 0.0f) + 4.0f;
+            canvas.window({x, y, w, h}, theme::fit(menu->title, 24),
+                          [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); });
+            float at = y + 24.0f;
+            for (std::size_t i = page.from; i < page.to; ++i, at += row) {
+                canvas.box({x + 4.0f, at, w - 8.0f, row - 2.0f}, theme::kCard,
+                           [this, menu, i](IPlayer& p, rp::core::SessionTicket t) {
+                               panels_.close(p);
+                               menu->onChoose(p, t, {static_cast<int>(i), {}});
+                           });
+                canvas.box({x + 4.0f, at, 2.0f, row - 2.0f}, theme::kGold);
+                canvas.text({x + 11.0f, at + 3.5f}, theme::fit(menu->rows[i], 40), 1.0f, theme::kText);
+            }
+            if (page.count > 1) {
+                const std::size_t next = (page.number + 1) % page.count;
+                canvas.button({x + 4.0f, at, w - 8.0f, row - 2.0f},
+                              "Más (" + std::to_string(page.number + 1) + "/" + std::to_string(page.count) + ")",
+                              theme::kPanel, theme::kGold,
+                              [this, menu, next](IPlayer& p, rp::core::SessionTicket) { this->menu(p, menu, next); });
+            }
+        });
+    }
+
     struct Open {
         int id;
         rp::core::SessionTicket ticket;
@@ -76,9 +117,10 @@ private:
         auto* dialog = queryExtension<IPlayerDialogData>(player);
         const auto ticket = tasks_.inWorld(player.getID());
         if (!dialog || !ticket) return;
+        panels_.close(player);
         const int id = kFirstId + (next_++ % kIds);
         open_.insert_or_assign(player.getID(), Open{id, *ticket, std::move(handler)});
-        const auto t = rp::domain::utf8ToClient(title);
+        const auto t = rp::domain::utf8ToClient(std::string(rp::domain::theme::kTagGold) + title);
         const auto b = rp::domain::utf8ToClient(body);
         const auto a = rp::domain::utf8ToClient(accept);
         const auto c = rp::domain::utf8ToClient(cancel);
@@ -100,6 +142,7 @@ private:
 
     PlayerTasks& tasks_;
     IDialogsComponent*& component_;  // cleared by the component if it goes away
+    Panels& panels_;
     std::unordered_map<int, Open> open_;
     int next_ = 0;
 };
