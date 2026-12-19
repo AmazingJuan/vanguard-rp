@@ -29,6 +29,8 @@ message CharacterData {
   float health = 7;
   float armor = 8;
   rp.common.Transform transform = 9;
+  // Where the character reappears after dying.
+  rp.common.Transform respawn = 10;
 }
 
 message ListCharactersRequest {
@@ -39,12 +41,13 @@ message ListCharactersRequest {
 message ListCharactersResponse {
   rp.common.StatusCode status = 1;
   repeated CharacterSummary characters = 2;
+  bool can_create = 3;
 }
 
 message CreateCharacterRequest {
   string account_id = 1;
   string name = 2;
-  int32 skin_id = 3;
+  reserved 3;  // the skin is chosen by the backend
   string session_token = 4;
 }
 
@@ -73,6 +76,8 @@ message SaveCharacterStateRequest {
   rp.common.Transform transform = 4;
   string account_id = 5;
   string session_token = 6;
+  // The character was dead when saved; the backend decides what that means.
+  bool dead = 7;
 }
 
 message SaveCharacterStateResponse {

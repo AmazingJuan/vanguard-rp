@@ -42,7 +42,6 @@ async function newCharacter(session) {
   const res = await call(characters, 'CreateCharacter', {
     ...session,
     name: `${name[0].toUpperCase()}${name.slice(1)}_Prueba`,
-    skinId: 26,
   });
   assert.equal(res.status, 1);
   return res.character.id;
@@ -55,17 +54,17 @@ test('rejects calls without the shared secret', async () => {
   });
 });
 
-test('saves zero health, armor, interior and world', async () => {
+test('saves zero armor, interior and world', async () => {
   const { session } = await newAccount();
   const characterId = await newCharacter(session);
   const save = (state) => call(characters, 'SaveCharacterState', { ...session, characterId, ...state });
 
   await save({ health: 50, armor: 40, transform: { position: { x: 1, y: 2, z: 3 }, interior: 5, virtualWorld: 9, angle: 90 } });
   // Zero-valued fields are left off the wire, as the C++ client does.
-  assert.equal((await save({ transform: { position: { x: 4, y: 5, z: 6 } } })).status, 1);
+  assert.equal((await save({ health: 80, transform: { position: { x: 4, y: 5, z: 6 } } })).status, 1);
 
   const { character } = await call(characters, 'LoadCharacter', { ...session, characterId });
-  assert.equal(character.health, 0);
+  assert.equal(character.health, 80);
   assert.equal(character.armor, 0);
   assert.equal(character.transform.interior, 0);
   assert.equal(character.transform.virtualWorld, 0);
@@ -121,4 +120,33 @@ test('register rejects short passwords and invalid usernames', async () => {
     call(auth, 'Register', { username, password, serverId: 'test-1' });
   assert.equal((await register(`u_${letters()}`, '123')).status, 6);
   assert.equal((await register('no spaces', 'secreta123')).status, 6);
+});
+
+test('a dead character wakes up at the hospital', async () => {
+  const { session } = await newAccount();
+  const characterId = await newCharacter(session);
+  await call(characters, 'SaveCharacterState', {
+    ...session, characterId, dead: true, armor: 50,
+    transform: { position: { x: 1, y: 2, z: 3 }, interior: 5 },
+  });
+
+  const { character } = await call(characters, 'LoadCharacter', { ...session, characterId });
+  assert.equal(character.health, 100);
+  assert.equal(character.armor, 0);
+  assert.equal(character.transform.interior, 0);
+  assert.equal(character.transform.position.x, character.respawn.position.x);
+});
+
+test('the backend enforces the character limit, even with parallel requests', async () => {
+  const { session } = await newAccount();
+  const create = () => {
+    const name = letters();
+    return call(characters, 'CreateCharacter', {
+      ...session, name: `${name[0].toUpperCase()}${name.slice(1)}_Limite`,
+    });
+  };
+
+  const statuses = (await Promise.all([1, 2, 3, 4, 5].map(create))).map((r) => r.status).sort();
+  assert.deepEqual(statuses, [1, 1, 1, 9, 9]);
+  assert.equal((await call(characters, 'ListCharacters', session)).canCreate, false);
 });

@@ -26,9 +26,9 @@ export class CharacterController {
   }
 
   @GrpcMethod('CharacterService', 'CreateCharacter')
-  createCharacter(data: Session & { name: string; skinId: number }) {
+  createCharacter(data: Session & { name: string }) {
     return this.withSession(data, () =>
-      this.characterService.createCharacter(data.accountId, data.name, data.skinId),
+      this.characterService.createCharacter(data.accountId, data.name),
     );
   }
 
