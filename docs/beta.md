@@ -36,3 +36,19 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
 - [ ] Reportar con **Y**, `/reportes`, `/bannick`, `/desban`.
 - [ ] La contraseña de la beta.
 - [ ] Usar una máquina de refrescos: la vida vuelve atrás (se queda registrado, sin expulsar).
+- [ ] Ola 1 (ver `docs/diseno.md`), nada de esto se ha visto en un cliente:
+  - [ ] Tablón (**Y** → primera opción, o `/tablon`): cabe en pantalla, las misiones y el nivel se
+        leen, elegir una propuesta marca el radar y no pisa la marca de la guía.
+  - [ ] `Prueba` entra con una misión a medias; al completarla sale el aviso dorado en el chat y el
+        dinero que muestra el cliente coincide con `/dinero`.
+  - [ ] Subir de nivel avisa (poner `xp` a 95 en la base y hacer un reparto).
+  - [ ] Teclas en pantalla: «Y  Repartir un paquete» junto a la central, «Pescar» en el muelle;
+        no tapa el aviso ni la columna de la zona; desaparece al subir a un vehículo y con una
+        ventana abierta; «+N» cuando hay varias cosas.
+  - [ ] Paga por jugar: andar un rato, esperar al guardado (30 s) y ver que suma; quieto no suma. Para
+        no esperar una hora: `UPDATE characters SET active_seconds = 3590 WHERE name = 'Carlos_Prueba'`.
+  - [ ] Hora y clima: la hora junto a la zona avanza y coincide entre dos clientes; el cielo no
+        parpadea al fijar la hora cada segundo; lluvia y niebla se ven bien y se avisan dos minutos
+        antes; dentro de un interior la luz es fija; nunca tormenta de arena.
+  - [ ] Con 40 llamadas por 10 s por jugador: abrir el tablón repetidamente no dispara «Vas muy
+        rápido» en uso normal.

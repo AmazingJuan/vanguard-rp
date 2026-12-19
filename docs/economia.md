@@ -15,6 +15,8 @@ y el saldo de un personaje es siempre la suma de sus movimientos (hay una prueba
 | Pesca: $8 el pescado y $35 el grande, al venderlos | Hecho |
 | Preparar cajas de comida: $8 cada una, una cada 8 s, hasta llenar el almacén (60) | Hecho |
 | Transporte de comida: $30 + $0,04 por metro, +$3 por caja preparada por jugadores, +$1 por importada | Hecho |
+| Misiones del día: $60 a $150 cada una, $150 más por las tres (`mission`, `mission_bonus`) | Hecho |
+| Paga por jugar: cada hora activa, $100 + $10 por nivel (hasta $250), 3 al día (`payday`) | Hecho |
 | Otros trabajos (#32, #33) | Pendiente |
 
 ## Por dónde sale
@@ -33,6 +35,14 @@ Almacén → camión → estantería de la tienda → cliente. Cada bocadillo, r
 gasta una ración; la tienda admite 30. Sin transportistas se repone sola hasta 5, a una cada dos
 minutos, así que con poca gente nunca queda cerrada del todo. El pescado vendido a un 24/7 también
 suma una ración.
+
+## Misiones y paga
+Tres misiones al día por personaje (calculadas con el personaje y la fecha, no sorteadas al entrar),
+pagadas una sola vez cada una al cumplirse, dentro de la misma transacción que el hecho que las
+completa. Tabla `mission_claims`: su clave primaria (personaje, día, misión) impide pagar dos veces.
+La paga por jugar solo suma tiempo si el personaje se movió más de 3 m desde el guardado anterior y
+nunca más de 60 s por guardado; con tres pagas en el día no acumula más (`paydays`).
+Máximo por día, sin contar el trabajo: $490 en misiones y $750 en pagas.
 
 ## Ritmo esperado
 Estimado sobre el papel, sin medir: un reparto deja $40–80 en uno o dos minutos y la pesca unos

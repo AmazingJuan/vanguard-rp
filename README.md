@@ -37,7 +37,7 @@ Con `SEED_TEST_USER=true` en `infra/.env` existe siempre:
 
 Junto al punto de aparición quedan cuatro puertas de ejemplo: **Bar del Aeropuerto**, **Súper del
 Aeropuerto**, **Ropa del Aeropuerto** y **Casa de prueba** (en venta por $1500). `Prueba` lleva bocadillos, un botiquín y
-una caña.
+una caña. `Prueba` entra además con una misión del día a medias, para ver el tablón con progreso.
 
 No activarlo en producción: la contraseña es pública.
 
@@ -61,6 +61,28 @@ servidor y `/dudas` oculta o muestra ese canal.
 
 Con la tecla **Y** (a pie) se abre lo que se puede hacer donde estás: saludar, identificarte o dar
 dinero a quien tengas al lado, ver tu dinero y usar el GPS. Los comandos quedan como atajo.
+Cuando hay algo propio del lugar (repartir en la central, pescar en el muelle, una puerta) aparece
+sobre la zona una línea «Y  Repartir un paquete» (con «+2» si hay más); no se ve al volante ni con
+una ventana abierta.
+
+### Misiones, tablón y paga
+
+Todo lo que haces (repartos, cajas, cargamentos, pesca, comprar comida, vender pescado) queda
+anotado. De ahí salen el nivel, las misiones del día y el tablón.
+
+- **Nivel:** la experiencia sale de trabajar (reparto 10, transporte 20, caja 2, pez 3). Sube de 1 a
+  50 con `50·n·(n−1)`; no da ventaja en combate. Al subir, un aviso.
+- **Misiones del día:** tres por personaje, las mismas todo el día y que cambian a medianoche
+  (`CITY_TIMEZONE`, por defecto `America/Bogota`). El progreso se cuenta con lo hecho ese día; al
+  cumplirse se pagan solas ($60 a $150 cada una, $150 más si haces las tres) y sale un aviso.
+- **Paga por jugar:** cada hora de juego **activo** (moverse más de 3 m entre guardados; quedarse
+  quieto no cuenta) pagan $100 + $10 por nivel, hasta $250, y tres veces al día como máximo.
+- **Tablón** (`/tablon` o **Y** → primera opción): tu nivel, las misiones con su progreso y hasta
+  cinco propuestas (la tienda que más comida necesita, reparto, pesca, cajas; primero lo que pide una
+  misión). Al elegir una se marca en el radar.
+- **Hora y clima:** un día del juego dura 2 horas reales, igual para todos; el clima cambia cada media
+  hora (casi siempre despejado) y la lluvia o la niebla se avisan dos minutos antes. Dentro de un
+  interior la hora es fija. La hora se ve junto a la zona.
 
 ### Puertas y propiedades
 
@@ -122,6 +144,7 @@ raciones le quedan. El Súper del Aeropuerto arranca casi vacío para probarlo.
 | `/ayuda` | Qué hacer donde estás, teclas y comandos |
 | `/duda texto`, `/dudas` | Preguntar a todos; ocultar o ver las dudas |
 | `/guia`, `/guia saltar` | Repetir o quitar la guía de primeros pasos |
+| `/tablon` | Nivel, misiones del día y qué hacer ahora |
 | `/gps` | Marcar un sitio en el radar |
 | `/motor` | Encender o apagar el motor |
 | `/pescar` | Lanzar el sedal en el muelle |
