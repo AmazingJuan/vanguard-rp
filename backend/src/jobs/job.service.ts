@@ -92,10 +92,10 @@ export class JobService {
 
       await client.query('DELETE FROM deliveries WHERE character_id = $1', [me]);
       const completed = await this.advance(client, me, 'delivery');
-      await record(client, me, 'delivery', { at: req.at });
+      const progress = await record(client, me, 'delivery', { at: req.at });
       const paid = Number(current.pay);
       const { cash } = await reward(client, me, paid, 'job_delivery');
-      return { paid, cash, level: levelFor(completed) };
+      return { paid, cash, level: levelFor(completed), progress };
     });
   }
 
@@ -117,8 +117,9 @@ export class JobService {
       const caught = catchFor(randomInt(1000) / 1000, levelFor(progress.completed));
       if (caught) await add(client, me, caught, 'La mochila está llena de pescado: ve a venderlo');
       const completed = await this.advance(client, me, 'fishing', caught ? 1 : 0);
-      if (caught) await record(client, me, 'fish', { at: req.at });
-      return { itemName: caught ? known(caught).name : '', level: levelFor(completed) };
+      const news = caught ? await record(client, me, 'fish', { at: req.at }) : { notes: [] };
+      const { cash } = await lockBalances(client, me);
+      return { itemName: caught ? known(caught).name : '', level: levelFor(completed), cash, progress: news };
     });
   }
 

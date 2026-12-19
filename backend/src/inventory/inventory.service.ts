@@ -137,9 +137,9 @@ export class InventoryService {
       if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no venden eso');
       if (FOOD.includes(req.item)) await takeFood(client, req.doorId);
       await add(client, me, req.item);
-      const balances = await charge(client, me, price, 'shop_purchase');
-      if (FOOD.includes(req.item)) await record(client, me, 'food_bought');
-      return { cash: balances.cash, itemName: known(req.item).name };
+      await charge(client, me, price, 'shop_purchase');
+      const progress = FOOD.includes(req.item) ? await record(client, me, 'food_bought') : undefined;
+      return { itemName: known(req.item).name, progress };
     });
   }
 
@@ -150,9 +150,9 @@ export class InventoryService {
       await remove(client, me, req.item);
       // What the shop buys is food for its shelves: fishing feeds the same chain.
       await stockShop(client, req.doorId, 1);
-      const balances = await reward(client, me, price, 'shop_sale');
-      if (FISH.includes(req.item)) await record(client, me, 'fish_sold');
-      return { cash: balances.cash, itemName: known(req.item).name };
+      await reward(client, me, price, 'shop_sale');
+      const progress = FISH.includes(req.item) ? await record(client, me, 'fish_sold') : undefined;
+      return { itemName: known(req.item).name, progress };
     });
   }
 

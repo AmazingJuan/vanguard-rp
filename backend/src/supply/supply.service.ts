@@ -68,9 +68,9 @@ export class SupplyService {
         throw new Rejected(Status.VALIDATION_ERROR, 'El almacén está lleno: hace falta llevar cajas a las tiendas');
       }
       await this.advance(client, me, 'packing');
-      await record(client, me, 'packing', { at: req.at });
+      const progress = await record(client, me, 'packing', { at: req.at });
       const { cash } = await reward(client, me, HARVEST_PAY, 'job_packing');
-      return { paid: HARVEST_PAY, cash, stock: packed.rows[0].stock };
+      return { paid: HARVEST_PAY, cash, stock: packed.rows[0].stock, progress };
     });
   }
 
@@ -128,10 +128,10 @@ export class SupplyService {
       await client.query('DELETE FROM freights WHERE character_id = $1', [me]);
       await stockShop(client, f.door_id, f.units);
       const completed = await this.advance(client, me, 'freight');
-      await record(client, me, 'freight', { at: req.at });
+      const progress = await record(client, me, 'freight', { at: req.at });
       const paid = Number(f.pay);
       const { cash } = await reward(client, me, paid, 'job_freight');
-      return { paid, cash, level: levelFor(completed) };
+      return { paid, cash, level: levelFor(completed), progress };
     });
   }
 

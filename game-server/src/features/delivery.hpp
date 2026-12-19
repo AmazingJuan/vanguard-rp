@@ -16,6 +16,7 @@
 #include "features/gps.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
+#include "features/progress.hpp"
 #include "features/proximity.hpp"
 #include "infrastructure/job_gateway.hpp"
 
@@ -144,11 +145,11 @@ private:
                     return;
                 }
                 park(p.getID());
-                p.resetMoney();
-                p.giveMoney(static_cast<int>(paid.cash()));
+                showCash(p, paid.cash());
                 hud_.notice(p, "Entregado: +$" + std::to_string(paid.paid()));
                 PlayerTasks::say(p, "Nivel de repartidor: " + std::to_string(paid.level()) +
                                         ". Vuelve a la central por otro paquete.");
+                announce(p, paid.progress());
                 notify(p);
             });
     }

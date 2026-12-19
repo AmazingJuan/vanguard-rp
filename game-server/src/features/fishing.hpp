@@ -12,6 +12,7 @@
 #include "features/gps.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
+#include "features/progress.hpp"
 #include "features/proximity.hpp"
 #include "infrastructure/job_gateway.hpp"
 
@@ -129,11 +130,12 @@ private:
             [this](IPlayer& p, rp::core::SessionTicket, rp::jobs::CatchResponse caught) {
                 if (caught.status() != rp::common::STATUS_CODE_OK) {
                     PlayerTasks::fail(p, caught.message() + ".");
-                } else if (caught.item_name().empty()) {
-                    hud_.notice(p, "El anzuelo salió vacío");
-                } else {
-                    hud_.notice(p, "Pescaste: " + caught.item_name());
+                    return;
                 }
+                showCash(p, caught.cash());
+                hud_.notice(p, caught.item_name().empty() ? "El anzuelo salió vacío"
+                                                          : "Pescaste: " + caught.item_name());
+                announce(p, caught.progress());
             });
     }
 

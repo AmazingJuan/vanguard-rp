@@ -1,6 +1,7 @@
 import { PoolClient } from 'pg';
+import { levelFor, XP_PER_UNIT } from './level.rules';
 
-/// Things a character has done. Missions, levels and the board are built on them.
+/// Things a character has done. Levels, missions and the board are built on them.
 export type FactKind = 'delivery' | 'freight' | 'packing' | 'fish' | 'fish_sold' | 'food_bought';
 
 export interface FactDetails {
@@ -9,14 +10,20 @@ export interface FactDetails {
   at?: { x: number; y: number };
 }
 
+/// What the person must be told about besides the action itself (rp.common.Progress).
+export interface Progress {
+  notes: string[];
+}
+
 /// Notes a finished action. Call it inside the transaction of the action, after
-/// locking the character: if the action is undone, so is the fact.
+/// locking the character: if the action is undone, so is the fact. Call it
+/// before reading the balance to show, since it may pay a mission.
 export async function record(
   client: PoolClient,
   characterId: string,
   kind: FactKind,
   { amount = 1, at }: FactDetails = {},
-): Promise<void> {
+): Promise<Progress> {
   await client.query('INSERT INTO facts (character_id, kind, amount, x, y) VALUES ($1, $2, $3, $4, $5)', [
     characterId,
     kind,
@@ -24,4 +31,15 @@ export async function record(
     at?.x ?? null,
     at?.y ?? null,
   ]);
+  const progress: Progress = { notes: [] };
+  const gained = XP_PER_UNIT[kind] * amount;
+  if (gained > 0) {
+    const res = await client.query<{ xp: number }>(
+      'UPDATE characters SET xp = xp + $2 WHERE id = $1 RETURNING xp',
+      [characterId, gained],
+    );
+    const now = levelFor(res.rows[0].xp);
+    if (now > levelFor(res.rows[0].xp - gained)) progress.notes.push(`¡Subes al nivel ${now}!`);
+  }
+  return progress;
 }

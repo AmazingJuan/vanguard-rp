@@ -82,4 +82,7 @@ message SaveCharacterStateRequest {
 
 message SaveCharacterStateResponse {
   rp.common.StatusCode status = 1;
+  // Set when the save paid for time played.
+  int64 cash = 2;
+  rp.common.Progress progress = 3;
 }

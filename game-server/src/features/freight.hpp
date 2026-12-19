@@ -14,6 +14,7 @@
 #include "features/gps.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
+#include "features/progress.hpp"
 #include "features/proximity.hpp"
 #include "infrastructure/supply_gateway.hpp"
 
@@ -99,11 +100,6 @@ private:
         return tasks_.sessions.find(ticket)->characterId();
     }
 
-    static void showCash(IPlayer& player, long long cash) {
-        player.resetMoney();
-        player.giveMoney(static_cast<int>(cash));
-    }
-
     void pack(IPlayer& player, rp::core::SessionTicket ticket) {
         if (!atWarehouse(player)) {
             PlayerTasks::fail(player, "Las cajas se preparan a pie en el almacén de alimentos (/gps).");
@@ -121,6 +117,7 @@ private:
                 showCash(p, packed.cash());
                 hud_.notice(p, "Caja lista: +$" + std::to_string(packed.paid()) + " (hay " +
                                    std::to_string(packed.stock()) + " en el almacén)");
+                announce(p, packed.progress());
             });
     }
 
@@ -176,6 +173,7 @@ private:
                 showCash(p, paid.cash());
                 hud_.notice(p, "Tienda abastecida: +$" + std::to_string(paid.paid()));
                 PlayerTasks::say(p, "Nivel de transportista: " + std::to_string(paid.level()) + ".");
+                announce(p, paid.progress());
             });
     }
 

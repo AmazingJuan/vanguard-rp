@@ -21,6 +21,7 @@
 #include "features/interaction.hpp"
 #include "features/item_grid.hpp"
 #include "features/panels.hpp"
+#include "features/progress.hpp"
 #include "features/proximity.hpp"
 #include "features/respawn.hpp"
 #include "infrastructure/inventory_gateway.hpp"
@@ -316,10 +317,10 @@ private:
             [this, buying, doorId, chosen](IPlayer& p, rp::core::SessionTicket t,
                                            rp::infrastructure::ItemResult result) {
                 if (refused(p, result)) return;
-                p.resetMoney();
-                p.giveMoney(static_cast<int>(result.cash));
+                showCash(p, result.cash);
                 if (result.skin) respawn_.dress(p, result.skin);
                 hud_.notice(p, (result.skin ? "Te pusiste: " : buying ? "Compraste: " : "Vendiste: ") + result.itemName);
+                for (const auto& note : result.notes) PlayerTasks::say(p, note, rp::domain::theme::kGold);
                 if (panels_.isOpen(p)) openShop(t, doorId, !buying, chosen);  // keep shopping
             });
     }

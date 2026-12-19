@@ -15,6 +15,12 @@ message Transform {
   int32 virtual_world = 4;
 }
 
+// What an action set in motion besides its own pay: levels gained, missions
+// completed. The lines are ready to show. Cash fields already include any pay.
+message Progress {
+  repeated string notes = 1;
+}
+
 enum StatusCode {
   STATUS_CODE_UNSPECIFIED = 0;
   STATUS_CODE_OK = 1;
