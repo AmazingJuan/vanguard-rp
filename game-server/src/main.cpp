@@ -9,6 +9,7 @@
 
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
+#include "features/entry_flow.hpp"
 #include "infrastructure/backend_client.hpp"
 
 namespace {
@@ -52,6 +53,19 @@ public:
             });
     }
 
+    void onInit(IComponentList* components) override {
+        dialogs_ = components->queryComponent<IDialogsComponent>();
+        entry_ = std::make_unique<rp::features::EntryFlow>(*core_, sessions_, *io_, *backend_);
+        core_->getPlayers().getPlayerSpawnDispatcher().addEventHandler(entry_.get());
+        if (dialogs_) dialogs_->getEventDispatcher().addEventHandler(entry_.get());
+        else core_->printLn("[rp] the Dialogs component is required to log in");
+    }
+
+    /// Another component is going away: stop touching it.
+    void onFree(IComponent* component) override {
+        if (component == dialogs_) dialogs_ = nullptr;
+    }
+
     void onTick(Microseconds, TimePoint now) override {
         if (now - lastHeartbeat_ >= kHeartbeatEvery) {
             lastHeartbeat_ = now;
@@ -61,10 +75,11 @@ public:
     }
 
     void onPlayerConnect(IPlayer& player) override {
-        sessions_.connect(player.getID());
+        if (entry_) entry_->begin(player);
     }
 
     void onPlayerDisconnect(IPlayer& player, PeerDisconnectReason) override {
+        if (entry_) entry_->end(player.getID());
         const auto session = sessions_.disconnect(player.getID());
         if (!session || session->accountId().empty()) return;
 
@@ -78,6 +93,8 @@ public:
 
     void free() override {
         if (core_) {
+            if (entry_) core_->getPlayers().getPlayerSpawnDispatcher().removeEventHandler(entry_.get());
+            if (entry_ && dialogs_) dialogs_->getEventDispatcher().removeEventHandler(entry_.get());
             core_->getPlayers().getPlayerConnectDispatcher().removeEventHandler(this);
             core_->getEventDispatcher().removeEventHandler(this);
         }
@@ -118,6 +135,8 @@ private:
     std::unique_ptr<rp::infrastructure::BackendClient> backend_;
     std::unique_ptr<rp::core::AsyncDispatcher> io_;
     rp::core::SessionRegistry sessions_;
+    std::unique_ptr<rp::features::EntryFlow> entry_;
+    IDialogsComponent* dialogs_ = nullptr;
     TimePoint lastHeartbeat_{};
 };
 
