@@ -7,42 +7,61 @@
 
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
-#include "core/async_dispatcher.hpp"
-#include "core/session_registry.hpp"
 #include "domain/character.hpp"
 #include "domain/text_encoding.hpp"
-#include "infrastructure/backend_client.hpp"
+#include "features/feature.hpp"
+#include "features/player_tasks.hpp"
+#include "infrastructure/account_gateway.hpp"
+#include "infrastructure/character_gateway.hpp"
 
 namespace rp::features {
 
 /// From connecting to standing in the world: password, character and spawn.
-class EntryFlow final : public PlayerDialogEventHandler, public PlayerSpawnEventHandler {
+class EntryFlow final : public Feature,
+                        public PlayerDialogEventHandler,
+                        public PlayerSpawnEventHandler {
 public:
-    EntryFlow(ICore& core, rp::core::SessionRegistry& sessions, rp::core::AsyncDispatcher& io,
-              rp::infrastructure::BackendClient& backend)
-        : core_(core), sessions_(sessions), io_(io), backend_(backend) {}
+    EntryFlow(PlayerTasks& tasks, IDialogsComponent* dialogs,
+              rp::infrastructure::AccountGateway& accounts,
+              rp::infrastructure::CharacterGateway& characters)
+        : tasks_(tasks), dialogs_(dialogs), accounts_(accounts), characters_(characters) {}
 
-    void begin(IPlayer& player) {
+    void attach() override {
+        tasks_.core.getPlayers().getPlayerSpawnDispatcher().addEventHandler(this);
+        if (dialogs_) dialogs_->getEventDispatcher().addEventHandler(this);
+        else tasks_.core.printLn("[rp] the Dialogs component is required to log in");
+    }
+
+    void detach() override {
+        tasks_.core.getPlayers().getPlayerSpawnDispatcher().removeEventHandler(this);
+        if (dialogs_) dialogs_->getEventDispatcher().removeEventHandler(this);
+    }
+
+    void onJoin(IPlayer& player) override {
         if (player.isBot()) return;
-        const auto ticket = sessions_.connect(player.getID());
+        const auto ticket = tasks_.sessions.connect(player.getID());
         auto& entry = entries_[player.getID()];
         entry = Entry{};
+        entry.ticket = ticket;
         const StringView name = player.getName();
         entry.username = std::string(name.data(), name.size());
 
         player.setSpectating(true);  // hides the class selection screen
-        sessions_.find(ticket)->transitionTo(rp::core::SessionState::Authenticating);
-        run(ticket, [this, user = entry.username] { return backend_.accountExists(user); },
-            [this](IPlayer& p, rp::core::SessionTicket, bool exists) {
-                entries_[p.getID()].registering = !exists;
-                askPassword(p);
-            });
+        tasks_.sessions.find(ticket)->transitionTo(rp::core::SessionState::Authenticating);
+        tasks_.run(ticket, [this, user = entry.username] { return accounts_.accountExists(user); },
+                   [this](IPlayer& p, rp::core::SessionTicket, bool exists) {
+                       entries_[p.getID()].registering = !exists;
+                       askPassword(p);
+                   });
     }
 
-    void end(int playerId) { entries_.erase(playerId); }
+    void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
+        entries_.erase(player.getID());
+    }
 
     void onDialogResponse(IPlayer& player, int dialogId, DialogResponse response, int listItem,
                           StringView inputText) override {
@@ -80,7 +99,7 @@ public:
         // Dying sends the player to the hospital, not back to where they logged in.
         setSpawn(player, data.skin, {data.respawn.x, data.respawn.y, data.respawn.z},
                  data.respawn.angle);
-        say(player, "Bienvenido a Vanguard RP, " + data.name + ".");
+        PlayerTasks::say(player, "Bienvenido a Vanguard RP, " + data.name + ".");
     }
 
 private:
@@ -99,56 +118,16 @@ private:
         std::optional<rp::domain::CharacterData> pending;
     };
 
-    /// Runs a backend call and resumes only if that same connection is still there.
-    template <typename Work, typename Done, typename Orphan = std::nullptr_t>
-    void run(rp::core::SessionTicket ticket, Work work, Done done, Orphan orphan = nullptr) {
-        entries_[ticket.playerId].ticket = ticket;
-        using Result = std::invoke_result_t<Work>;
-        io_.dispatch(
-            [work = std::move(work)]() mutable {
-                std::pair<std::optional<Result>, std::string> out;
-                try {
-                    out.first = work();
-                } catch (const std::exception& e) {
-                    out.second = e.what();
-                }
-                return out;
-            },
-            [this, ticket, done = std::move(done), orphan = std::move(orphan)](
-                std::pair<std::optional<Result>, std::string> out) mutable {
-                IPlayer* player = core_.getPlayers().get(ticket.playerId);
-                if (!player || !sessions_.find(ticket)) {
-                    // The player left while we waited: undo what the call acquired.
-                    if constexpr (!std::is_same_v<Orphan, std::nullptr_t>) {
-                        if (out.first) orphan(std::move(*out.first));
-                    }
-                    return;
-                }
-                if (!out.first) {
-                    core_.printLn("[rp] %s", out.second.c_str());
-                    say(*player, "El servidor no está disponible. Vuelve a intentarlo en un momento.");
-                    player->kick();
-                    return;
-                }
-                done(*player, ticket, std::move(*out.first));
-            });
-    }
-
     void show(IPlayer& player, int id, DialogStyle style, const std::string& title,
               const std::string& body, const std::string& accept) {
-        auto* dialogs = queryExtension<IPlayerDialogData>(player);
-        if (!dialogs) return;
+        auto* dialog = queryExtension<IPlayerDialogData>(player);
+        if (!dialog) return;
         entries_[player.getID()].expected = id;
         const auto t = rp::domain::utf8ToClient(title);
         const auto b = rp::domain::utf8ToClient(body);
         const auto a = rp::domain::utf8ToClient(accept);
-        dialogs->show(player, id, style, StringView(t.data(), t.size()),
+        dialog->show(player, id, style, StringView(t.data(), t.size()),
                       StringView(b.data(), b.size()), StringView(a.data(), a.size()), "Salir");
-    }
-
-    void say(IPlayer& player, const std::string& text) {
-        const auto t = rp::domain::utf8ToClient(text);
-        player.sendClientMessage(Colour::White(), StringView(t.data(), t.size()));
     }
 
     void askPassword(IPlayer& player, const std::string& error = "") {
@@ -166,43 +145,43 @@ private:
         PeerAddress::ToString(player.getNetworkData().networkID.address, address);
         const StringView view(address);
 
-        run(ticket,
+        tasks_.run(ticket,
             [this, user = e.username, password, registering = e.registering,
              ip = std::string(view.data(), view.size())] {
-                return registering ? backend_.registerAccount(user, password, ip)
-                                   : backend_.login(user, password, ip);
+                return registering ? accounts_.registerAccount(user, password, ip)
+                                   : accounts_.login(user, password, ip);
             },
             [this](IPlayer& p, rp::core::SessionTicket t, rp::domain::AuthResult result) {
                 using rp::domain::AuthStatus;
                 if (result.status == AuthStatus::AlreadyOnline ||
                     result.status == AuthStatus::TooManyAttempts) {
-                    say(p, result.message + ".");
-                    p.kick();
+                    PlayerTasks::say(p, result.message + ".");
+                    tasks_.kickSoon(t);
                     return;
                 }
                 if (result.status != AuthStatus::Ok) {
                     askPassword(p, result.message + ".");
                     return;
                 }
-                auto* session = sessions_.find(t);
+                auto* session = tasks_.sessions.find(t);
                 session->bindAccount(result.credentials.accountId, result.credentials.token);
                 session->transitionTo(rp::core::SessionState::CharacterSelect);
                 listCharacters(p, t);
             },
             [this](rp::domain::AuthResult result) {
                 if (result.status != rp::domain::AuthStatus::Ok) return;
-                io_.dispatch([this, who = result.credentials] { backend_.logout(who.accountId, who.token); },
+                tasks_.io.dispatch([this, who = result.credentials] { accounts_.logout(who.accountId, who.token); },
                              [] {});
             });
     }
 
     rp::domain::Credentials credentials(rp::core::SessionTicket ticket) {
-        const auto* session = sessions_.find(ticket);
+        const auto* session = tasks_.sessions.find(ticket);
         return {session->accountId(), session->sessionToken()};
     }
 
     void listCharacters(IPlayer&, rp::core::SessionTicket ticket) {
-        run(ticket, [this, who = credentials(ticket)] { return backend_.listCharacters(who); },
+        tasks_.run(ticket, [this, who = credentials(ticket)] { return characters_.listCharacters(who); },
             [this](IPlayer& p, rp::core::SessionTicket, rp::domain::CharacterList list) {
                 entries_[p.getID()].characters = std::move(list.characters);
                 entries_[p.getID()].canCreate = list.canCreate;
@@ -237,9 +216,9 @@ private:
     }
 
     void createCharacter(IPlayer&, rp::core::SessionTicket ticket, const std::string& name) {
-        run(ticket,
+        tasks_.run(ticket,
             [this, who = credentials(ticket), name] {
-                return backend_.createCharacter(who, name);
+                return characters_.createCharacter(who, name);
             },
             [this](IPlayer& p, rp::core::SessionTicket t, rp::domain::CreateResult result) {
                 if (result.ok) load(t, result.characterId);
@@ -248,16 +227,16 @@ private:
     }
 
     void load(rp::core::SessionTicket ticket, const std::string& characterId) {
-        sessions_.find(ticket)->transitionTo(rp::core::SessionState::LoadingCharacter);
-        run(ticket,
+        tasks_.sessions.find(ticket)->transitionTo(rp::core::SessionState::LoadingCharacter);
+        tasks_.run(ticket,
             [this, who = credentials(ticket), characterId] {
-                return backend_.loadCharacter(who, characterId);
+                return characters_.loadCharacter(who, characterId);
             },
             [this](IPlayer& p, rp::core::SessionTicket t, rp::domain::CharacterData data) {
-                auto* session = sessions_.find(t);
+                auto* session = tasks_.sessions.find(t);
                 if (p.setName(StringView(data.name.data(), data.name.size())) == EPlayerNameStatus::Taken) {
-                    say(p, "Ese personaje ya está en el servidor.");
-                    p.kick();
+                    PlayerTasks::say(p, "Ese personaje ya está en el servidor.");
+                    tasks_.kickSoon(t);
                     return;
                 }
                 session->bindCharacter(data.id);
@@ -276,10 +255,10 @@ private:
         }
     }
 
-    ICore& core_;
-    rp::core::SessionRegistry& sessions_;
-    rp::core::AsyncDispatcher& io_;
-    rp::infrastructure::BackendClient& backend_;
+    PlayerTasks& tasks_;
+    IDialogsComponent* dialogs_;
+    rp::infrastructure::AccountGateway& accounts_;
+    rp::infrastructure::CharacterGateway& characters_;
     std::unordered_map<int, Entry> entries_;
 };
 

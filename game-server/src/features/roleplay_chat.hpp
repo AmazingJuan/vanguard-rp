@@ -9,16 +9,28 @@
 #include "core/session_registry.hpp"
 #include "domain/chat_command.hpp"
 #include "domain/text_encoding.hpp"
+#include "features/feature.hpp"
+#include "features/player_tasks.hpp"
 
 namespace rp::features {
 
 /// Proximity chat: only people in the world, close by, hear each other.
-class RoleplayChat final : public PlayerTextEventHandler {
+class RoleplayChat final : public Feature, public PlayerTextEventHandler {
 public:
-    RoleplayChat(ICore& core, rp::core::SessionRegistry& sessions)
-        : core_(core), sessions_(sessions) {}
+    explicit RoleplayChat(PlayerTasks& tasks)
+        : core_(tasks.core), sessions_(tasks.sessions) {}
 
-    void end(int playerId) { limiters_.erase(playerId); }
+    void attach() override {
+        core_.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
+    }
+
+    void detach() override {
+        core_.getPlayers().getPlayerTextDispatcher().removeEventHandler(this);
+    }
+
+    void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
+        limiters_.erase(player.getID());
+    }
 
     bool onPlayerText(IPlayer& player, StringView message) override {
         send(player, {rp::domain::ChatType::Normal, {message.data(), message.size()},
@@ -29,25 +41,17 @@ public:
     bool onPlayerCommandText(IPlayer& player, StringView message) override {
         const std::string_view input{message.data(), message.size()};
         if (input == "/ayuda") {
-            tell(player, "Chat: /me /do /b (fuera de rol) /g (gritar) /s (susurrar)");
+            PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g (gritar) /s (susurrar)");
             return true;
         }
         const auto line = rp::domain::parseChatCommand(input);
         if (!line) return false;
-        if (line->text.empty()) tell(player, "Falta el texto. Escribe /ayuda.");
+        if (line->text.empty()) PlayerTasks::say(player, "Falta el texto. Escribe /ayuda.");
         else send(player, *line);
         return true;
     }
 
 private:
-    static constexpr std::size_t kClientLineLimit = 144;
-
-    void tell(IPlayer& player, const std::string& utf8) {
-        auto text = rp::domain::utf8ToClient(utf8);
-        if (text.size() > kClientLineLimit) text.resize(kClientLineLimit);
-        player.sendClientMessage(Colour::White(), StringView(text.data(), text.size()));
-    }
-
     static rp::domain::ProximityRecipient locate(IPlayer& p) {
         const Vector3 at = p.getPosition();
         return {p.getID(), {at.x, at.y, at.z}, p.getVirtualWorld(), static_cast<int>(p.getInterior())};
@@ -61,7 +65,7 @@ private:
     void send(IPlayer& sender, const rp::domain::ChatLine& line) {
         if (!inWorld(sender.getID())) return;
         if (!limiters_[sender.getID()].allow(rp::domain::FloodLimiter::Clock::now())) {
-            tell(sender, "Vas muy rápido, espera un momento.");
+            PlayerTasks::say(sender, "Vas muy rápido, espera un momento.");
             return;
         }
 
@@ -76,7 +80,7 @@ private:
             rp::domain::clientToUtf8(line.text));
         for (int id : rp::domain::ChatSystem::filterRecipientsInRange(locate(sender), candidates,
                                                                       line.radius)) {
-            if (IPlayer* recipient = core_.getPlayers().get(id)) tell(*recipient, message);
+            if (IPlayer* recipient = core_.getPlayers().get(id)) PlayerTasks::say(*recipient, message);
         }
     }
 

@@ -1,0 +1,92 @@
+#pragma once
+
+#include <sdk.hpp>
+
+#include <chrono>
+#include <optional>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+#include "core/async_dispatcher.hpp"
+#include "core/session_registry.hpp"
+#include "domain/text_encoding.hpp"
+
+namespace rp::features {
+
+/// What every feature needs to talk to a player and to the backend on their behalf.
+class PlayerTasks {
+public:
+    PlayerTasks(ICore& core, rp::core::SessionRegistry& sessions, rp::core::AsyncDispatcher& io)
+        : core(core), sessions(sessions), io(io) {}
+
+    ICore& core;
+    rp::core::SessionRegistry& sessions;
+    rp::core::AsyncDispatcher& io;
+
+    static void say(IPlayer& player, const std::string& utf8) {
+        auto text = rp::domain::utf8ToClient(utf8);
+        if (text.size() > kClientLineLimit) text.resize(kClientLineLimit);
+        player.sendClientMessage(Colour::White(), StringView(text.data(), text.size()));
+    }
+
+    /// Kicks a moment later, so the player can read why.
+    void kickSoon(rp::core::SessionTicket ticket) {
+        kicks_.push_back({ticket, Time::now() + std::chrono::milliseconds(500)});
+    }
+
+    void onTick(TimePoint now) {
+        for (std::size_t i = 0; i < kicks_.size();) {
+            if (now < kicks_[i].second) {
+                ++i;
+                continue;
+            }
+            const auto ticket = kicks_[i].first;
+            kicks_.erase(kicks_.begin() + i);
+            if (!sessions.find(ticket)) continue;
+            if (IPlayer* player = core.getPlayers().get(ticket.playerId)) player->kick();
+        }
+    }
+
+    /// Runs a backend call and resumes only if that same connection is still there.
+    /// `orphan` undoes what the call acquired when the player already left.
+    template <typename Work, typename Done, typename Orphan = std::nullptr_t>
+    void run(rp::core::SessionTicket ticket, Work work, Done done, Orphan orphan = nullptr) {
+        using Result = std::invoke_result_t<Work>;
+        io.dispatch(
+            [work = std::move(work)]() mutable {
+                std::pair<std::optional<Result>, std::string> out;
+                try {
+                    out.first = work();
+                } catch (const std::exception& e) {
+                    out.second = e.what();
+                }
+                return out;
+            },
+            [this, ticket, done = std::move(done), orphan = std::move(orphan)](
+                std::pair<std::optional<Result>, std::string> out) mutable {
+                IPlayer* player = core.getPlayers().get(ticket.playerId);
+                if (!player || !sessions.find(ticket)) {
+                    if constexpr (!std::is_same_v<Orphan, std::nullptr_t>) {
+                        if (out.first) orphan(std::move(*out.first));
+                    }
+                    return;
+                }
+                if (!out.first) {
+                    core.printLn("[rp] %s", out.second.c_str());
+                    say(*player, "El servidor no está disponible. Vuelve a intentarlo en un momento.");
+                    kickSoon(ticket);
+                    return;
+                }
+                done(*player, ticket, std::move(*out.first));
+            });
+    }
+
+private:
+    static constexpr std::size_t kClientLineLimit = 144;
+
+    std::vector<std::pair<rp::core::SessionTicket, TimePoint>> kicks_;
+};
+
+}  // namespace rp::features
