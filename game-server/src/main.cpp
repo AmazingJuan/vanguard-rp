@@ -37,6 +37,7 @@
 #include "features/teleport.hpp"
 #include "features/vehicle_menu.hpp"
 #include "features/vehicles.hpp"
+#include "features/world_time.hpp"
 
 namespace {
 
@@ -155,6 +156,7 @@ public:
         features_.push_back(std::move(inventory));
         features_.push_back(std::move(help));  // last in the Y menu
         features_.push_back(std::make_unique<rp::features::KeyHints>(*tasks_, *interaction, *panels));
+        features_.push_back(std::make_unique<rp::features::WorldTime>(*tasks_));
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
         features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
         features_.push_back(std::move(moderation));
