@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { randomUUID } from 'crypto';
 import { DatabaseService } from '../infrastructure/database.service';
-import { RedisService } from '../infrastructure/redis.service';
+import { SessionService } from './session.service';
 
 // Matches rp.common.StatusCode enum values in proto/common/types.proto
 const STATUS_OK = 1;
@@ -27,7 +27,7 @@ export interface Credentials {
 export class AuthService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly redis: RedisService,
+    private readonly sessions: SessionService,
   ) {}
 
   async accountExists(username: string) {
@@ -71,7 +71,7 @@ export class AuthService {
 
     const accountId = inserted.rows[0].id;
     const sessionToken = randomUUID();
-    if (!(await this.redis.acquireSessionLock(accountId, serverId, sessionToken))) {
+    if (!(await this.sessions.acquire(accountId, serverId, sessionToken))) {
       return {
         status: STATUS_ALREADY_ONLINE,
         message: 'Account is already connected',
@@ -115,7 +115,7 @@ export class AuthService {
     }
 
     const sessionToken = randomUUID();
-    const locked = await this.redis.acquireSessionLock(
+    const locked = await this.sessions.acquire(
       account.id,
       serverId,
       sessionToken,
@@ -143,7 +143,7 @@ export class AuthService {
   }
 
   async logout(accountId: string, sessionToken: string) {
-    await this.redis.releaseSessionLock(accountId, sessionToken);
+    await this.sessions.release(accountId, sessionToken);
     return { ok: true };
   }
 
@@ -151,7 +151,7 @@ export class AuthService {
     const lostAccountIds: string[] = [];
     await Promise.all(
       sessions.map(async ({ accountId, sessionToken }) => {
-        if (!(await this.redis.refreshSessionLock(accountId, sessionToken))) {
+        if (!(await this.sessions.refresh(accountId, sessionToken))) {
           lostAccountIds.push(accountId);
         }
       }),
@@ -160,6 +160,6 @@ export class AuthService {
   }
 
   async resetSessions(serverId: string) {
-    return { released: await this.redis.releaseServerSessions(serverId) };
+    return { released: await this.sessions.releaseServer(serverId) };
   }
 }

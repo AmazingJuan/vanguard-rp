@@ -1,7 +1,7 @@
 import { Controller, UseGuards } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
 import { ServerSecretGuard } from '../infrastructure/server-secret.guard';
-import { RedisService } from '../infrastructure/redis.service';
+import { SessionService } from '../auth/session.service';
 import { CharacterService, CharacterState } from './character.service';
 
 const STATUS_SESSION_INVALID = 8;
@@ -16,7 +16,7 @@ interface Session {
 export class CharacterController {
   constructor(
     private readonly characterService: CharacterService,
-    private readonly redis: RedisService,
+    private readonly sessions: SessionService,
   ) {}
 
   @GrpcMethod('CharacterService', 'ListCharacters')
@@ -48,7 +48,7 @@ export class CharacterController {
   }
 
   private async withSession<T>(session: Session, action: () => Promise<T>) {
-    const valid = await this.redis.holdsSessionLock(
+    const valid = await this.sessions.holds(
       session.accountId,
       session.sessionToken,
     );

@@ -1,4 +1,4 @@
-# Solo el puerto del juego se publica; Postgres, Redis y el backend quedan en la red interna.
+# Solo el puerto del juego se publica; Postgres y el backend quedan en la red interna.
 services:
   postgres:
     image: postgres:16-alpine
@@ -16,18 +16,6 @@ services:
       timeout: 5s
       retries: 20
 
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?define REDIS_PASSWORD en infra/.env}"]
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "--no-auth-warning", "ping"]
-      interval: 3s
-      timeout: 5s
-      retries: 20
-
   backend:
     build:
       context: ..
@@ -35,13 +23,11 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://rp_user:${POSTGRES_PASSWORD}@postgres:5432/rp_db
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       GRPC_BIND_ADDRESS: 0.0.0.0:50051
       SEED_TEST_USER: ${SEED_TEST_USER:-false}
       GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:?define GRPC_SHARED_SECRET en infra/.env}
     depends_on:
       postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
 
   game:
     build:
@@ -59,4 +45,3 @@ services:
 
 volumes:
   postgres_data:
-  redis_data:
