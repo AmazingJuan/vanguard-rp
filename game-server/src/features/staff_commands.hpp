@@ -29,11 +29,11 @@ public:
         const auto command = rp::domain::parseAdminCommand({message.data(), message.size()});
         if (!command) return false;
 
-        const auto actor = inWorld(player.getID());
+        const auto actor = tasks_.inWorld(player.getID());
         if (!actor) return true;
         const bool onSelf = command->action == rp::domain::StaffAction::Suicide;
         const auto target = onSelf ? actor
-            : command->targetId < 0 ? std::nullopt : inWorld(command->targetId);
+            : command->targetId < 0 ? std::nullopt : tasks_.inWorld(command->targetId);
         if (!target) {
             PlayerTasks::say(player, "Uso: /kick id motivo, /ban id horas motivo, /ir id, /traer id");
             return true;
@@ -57,16 +57,6 @@ public:
     }
 
 private:
-    std::optional<rp::core::SessionTicket> inWorld(int playerId) {
-        std::optional<rp::core::SessionTicket> found;
-        tasks_.sessions.forEach([&](rp::core::SessionTicket ticket, rp::core::PlayerSession& s) {
-            if (ticket.playerId == playerId && s.state() == rp::core::SessionState::InGame) {
-                found = ticket;
-            }
-        });
-        return found;
-    }
-
     static void moveNextTo(IPlayer& who, IPlayer& where) {
         const Vector3 at = where.getPosition();
         who.setInterior(where.getInterior());

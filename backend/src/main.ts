@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
+import { readdirSync } from 'fs';
 import { join } from 'path';
 import { AppModule } from './app.module';
 
@@ -7,15 +8,13 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   const protoRoot = join(__dirname, '..', '..', 'proto');
+  const services = readdirSync(protoRoot).filter((name) => name !== 'common');
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.GRPC,
     options: {
-      package: ['rp.auth', 'rp.character', 'rp.admin'],
-      protoPath: [
-        join(protoRoot, 'auth', 'auth.proto'),
-        join(protoRoot, 'character', 'character.proto'),
-        join(protoRoot, 'admin', 'admin.proto'),
-      ],
+      // Every service lives in proto/<name>/<name>.proto as package rp.<name>.
+      package: services.map((name) => `rp.${name}`),
+      protoPath: services.map((name) => join(protoRoot, name, `${name}.proto`)),
       loader: {
         includeDirs: [protoRoot],
         // Sin esto los valores en cero (vida, chaleco, interior) llegan como ausentes.
