@@ -21,3 +21,4 @@ Thumbs.db
 # Backups of the database
 infra/backups/
 infra/load-memory.csv
+infra/prod/config.local.json
