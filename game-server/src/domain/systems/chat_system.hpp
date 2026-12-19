@@ -32,7 +32,9 @@ enum class ChatType : std::uint8_t {
     Normal = 0,
     Me,
     Do,
-    OocLocal
+    OocLocal,
+    Shout,
+    Whisper
 };
 
 class ChatSystem {
@@ -52,6 +54,10 @@ public:
                 return "* " + text + " (( " + characterName + " ))";
             case ChatType::OocLocal:
                 return "(( [OOC] " + characterName + ": " + text + " ))";
+            case ChatType::Shout:
+                return characterName + " grita: ¡" + text + "!";
+            case ChatType::Whisper:
+                return characterName + " susurra: " + text;
         }
         return text;
     }

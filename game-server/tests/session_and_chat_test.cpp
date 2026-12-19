@@ -9,6 +9,7 @@
 #include "core/player_session.hpp"
 #include "core/session_registry.hpp"
 #include "domain/systems/chat_system.hpp"
+#include "domain/chat_command.hpp"
 #include "domain/save_rules.hpp"
 #include "domain/text_encoding.hpp"
 
@@ -110,4 +111,21 @@ TEST(SaveRulesTest, DeadCharactersWakeUpAtTheHospital) {
 
     const rp::domain::CharacterState alive{80.f, 50.f, 1.f, 2.f, 3.f, 90.f, 5, 7};
     EXPECT_EQ(rp::domain::stateToSave(alive, false).x, 1.f);
+}
+
+TEST(ChatCommandTest, ParsesRoleplayCommands) {
+    const auto me = rp::domain::parseChatCommand("/me  saluda");
+    ASSERT_TRUE(me.has_value());
+    EXPECT_EQ(me->type, rp::domain::ChatType::Me);
+    EXPECT_EQ(me->text, "saluda");
+    EXPECT_TRUE(rp::domain::parseChatCommand("/do")->text.empty());
+    EXPECT_FALSE(rp::domain::parseChatCommand("/menu abrir").has_value());
+}
+
+TEST(FloodLimiterTest, BlocksBurstsAndRecovers) {
+    rp::domain::FloodLimiter limiter;
+    const auto start = rp::domain::FloodLimiter::Clock::time_point{std::chrono::hours(1)};
+    for (int i = 0; i < 4; ++i) EXPECT_TRUE(limiter.allow(start));
+    EXPECT_FALSE(limiter.allow(start));
+    EXPECT_TRUE(limiter.allow(start + std::chrono::seconds(1)));
 }
