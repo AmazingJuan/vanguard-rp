@@ -9,4 +9,5 @@ export enum Status {
   INTERNAL_ERROR = 7,
   SESSION_INVALID = 8,
   CHARACTER_LIMIT = 9,
+  TOO_MANY_ATTEMPTS = 10,
 }

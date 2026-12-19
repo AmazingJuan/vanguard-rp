@@ -150,3 +150,20 @@ test('the backend enforces the character limit, even with parallel requests', as
   assert.deepEqual(statuses, [1, 1, 1, 9, 9]);
   assert.equal((await call(characters, 'ListCharacters', session)).canCreate, false);
 });
+
+test('too many wrong passwords lock the account for a while', async () => {
+  const { username, session } = await newAccount();
+  await call(auth, 'Logout', session);
+  const login = (password) => call(auth, 'Login', { username, password, serverId: 'test-1' });
+
+  for (let i = 0; i < 5; i += 1) assert.equal((await login('incorrecta')).status, 2);
+  assert.equal((await login('secreta123')).status, 10);
+});
+
+test('the same nick cannot be registered twice with other letter case', async () => {
+  const { username } = await newAccount();
+  const res = await call(auth, 'Register', {
+    username: username.toUpperCase(), password: 'secreta123', serverId: 'test-1',
+  });
+  assert.equal(res.status, 3);
+});
