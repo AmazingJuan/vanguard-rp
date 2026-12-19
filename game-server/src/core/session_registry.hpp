@@ -34,6 +34,12 @@ public:
         return session;
     }
 
+    /// The current session of a connected player, or nullptr.
+    const PlayerSession* current(int playerId) const {
+        auto it = entries_.find(playerId);
+        return it == entries_.end() ? nullptr : &it->second.session;
+    }
+
     /// nullptr when that connection is gone.
     PlayerSession* find(const SessionTicket& ticket) {
         auto it = entries_.find(ticket.playerId);

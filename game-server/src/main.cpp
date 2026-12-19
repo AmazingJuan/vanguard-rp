@@ -12,6 +12,7 @@
 #include "core/session_registry.hpp"
 #include "domain/save_rules.hpp"
 #include "features/entry_flow.hpp"
+#include "features/roleplay_chat.hpp"
 #include "infrastructure/backend_client.hpp"
 
 namespace {
@@ -42,6 +43,8 @@ public:
 
         core_->getEventDispatcher().addEventHandler(this);
         core_->getPlayers().getPlayerConnectDispatcher().addEventHandler(this);
+        chat_ = std::make_unique<rp::features::RoleplayChat>(*core_, sessions_);
+        core_->getPlayers().getPlayerTextDispatcher().addEventHandler(chat_.get());
 
         // Sessions left open by a previous run of this server would block their owners.
         io_->dispatch(
@@ -83,6 +86,7 @@ public:
 
     void onPlayerDisconnect(IPlayer& player, PeerDisconnectReason) override {
         if (entry_) entry_->end(player.getID());
+        if (chat_) chat_->end(player.getID());
         const auto session = sessions_.disconnect(player.getID());
         if (!session || session->accountId().empty()) return;
 
@@ -98,6 +102,7 @@ public:
 
     void free() override {
         if (core_) {
+            if (chat_) core_->getPlayers().getPlayerTextDispatcher().removeEventHandler(chat_.get());
             if (entry_) core_->getPlayers().getPlayerSpawnDispatcher().removeEventHandler(entry_.get());
             if (entry_ && dialogs_) dialogs_->getEventDispatcher().removeEventHandler(entry_.get());
             core_->getPlayers().getPlayerConnectDispatcher().removeEventHandler(this);
@@ -175,6 +180,7 @@ private:
     std::unique_ptr<rp::core::AsyncDispatcher> io_;
     rp::core::SessionRegistry sessions_;
     std::unique_ptr<rp::features::EntryFlow> entry_;
+    std::unique_ptr<rp::features::RoleplayChat> chat_;
     IDialogsComponent* dialogs_ = nullptr;
     TimePoint lastHeartbeat_{};
 };
