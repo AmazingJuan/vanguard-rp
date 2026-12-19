@@ -20,7 +20,7 @@ public:
     static constexpr std::chrono::seconds kStartupDeadline{30};
 
     Rpc(const std::string& address, std::string secret, std::string serverId)
-        : channel_(grpc::CreateChannel(address, grpc::InsecureChannelCredentials())),
+        : channel_(connect(address)),
           secret_(std::move(secret)),
           serverId_(std::move(serverId)) {}
 
@@ -47,6 +47,12 @@ public:
     }
 
 private:
+    static std::shared_ptr<grpc::Channel> connect(const std::string& address) {
+        grpc::ChannelArguments args;
+        args.SetMaxReceiveMessageSize(16 * 1024 * 1024);  // the whole mapping comes in one answer
+        return grpc::CreateCustomChannel(address, grpc::InsecureChannelCredentials(), args);
+    }
+
     std::shared_ptr<grpc::Channel> channel_;
     std::string secret_;
     std::string serverId_;
