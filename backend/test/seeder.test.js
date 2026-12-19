@@ -15,7 +15,7 @@ test('the test user comes in with an errand on its second step and a streak of t
     const characterId = list.characters.find((c) => c.name === 'Carlos_Prueba').id;
     const today = await call(board, 'Get', { ...session, characterId });
     assert.equal(today.status, 1);
-    assert.ok(today.missions.some((m) => m.done > 0 && m.done < m.target && !m.paid), 'one is under way');
+    assert.ok(today.errands.some((m) => m.percent > 0 && m.percent < 100 && !m.paid), 'one is under way');
     assert.equal((await sql('SELECT 1 FROM errand_claims WHERE character_id = $1', [characterId])).length, 0);
     const [streak] = await sql('SELECT days FROM errand_streaks WHERE character_id = $1', [characterId]);
     assert.ok(streak.days >= 2);

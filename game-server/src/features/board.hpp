@@ -2,22 +2,29 @@
 
 #include <sdk.hpp>
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #include "domain/board_text.hpp"
+#include "domain/layout.hpp"
 #include "domain/theme.hpp"
 #include "features/feature.hpp"
 #include "features/gps.hpp"
 #include "features/interaction.hpp"
 #include "features/panels.hpp"
 #include "features/player_tasks.hpp"
+#include "features/progress.hpp"
 #include "infrastructure/board_gateway.hpp"
 
 namespace rp::features {
 
-/// "What do I do now?": the level, the day's missions and a few places worth going
-/// to. Choosing one marks it on the radar. It only draws its own window: the lines
-/// of the HUD belong to the guide and to the GPS.
+namespace theme = rp::domain::theme;
+
+/// "What do I do now?": level and streak, the day's three errands with who asks
+/// for them, what is worth doing now and the city's goal of the week. Choosing an
+/// errand or a proposal marks it on the radar. It only draws its own window: the
+/// lines of the HUD belong to the guide and to the GPS.
 class Board final : public Feature, public PlayerTextEventHandler {
 public:
     Board(PlayerTasks& tasks, rp::infrastructure::BoardGateway& board, Panels& panels, Gps& gps,
@@ -43,6 +50,8 @@ public:
     }
 
 private:
+    using Rect = rp::domain::Rect;
+
     void open(rp::core::SessionTicket ticket) {
         const auto* session = tasks_.sessions.find(ticket);
         if (!session) return;
@@ -58,44 +67,132 @@ private:
             });
     }
 
+    void mark(IPlayer& player, const std::string& name, const rp::common::Vector3& at) {
+        panels_.close(player);
+        gps_.guideTo(player, {name, {at.x(), at.y(), at.z()}});
+        PlayerTasks::say(player, "Marcado en el radar: " + name + ".");
+    }
+
+    void claim(IPlayer& player, rp::core::SessionTicket ticket) {
+        const auto* session = tasks_.sessions.find(ticket);
+        if (!session) return;
+        tasks_.run(ticket,
+            [this, who = rp::domain::Credentials{session->accountId(), session->sessionToken()},
+             character = session->characterId()] { return board_.claimGoal(who, character); },
+            [this](IPlayer& p, rp::core::SessionTicket, rp::board::ClaimGoalResponse paid) {
+                panels_.close(p);
+                if (paid.status() != rp::common::STATUS_CODE_OK) {
+                    PlayerTasks::fail(p, paid.message() + ".");
+                    return;
+                }
+                showCash(p, paid.cash());
+                announce(p, paid.progress());
+            });
+        (void)player;
+    }
+
+    /// A thin bar: `percent` of `w`, never less than a pixel when there is something.
+    static void bar(Panels::Canvas& canvas, float x, float y, float w, int percent, std::uint32_t colour) {
+        canvas.box({x, y, w, 4.0f}, theme::kPanel);
+        if (percent > 0) canvas.box({x, y, std::max(1.0f, w * static_cast<float>(std::min(percent, 100)) / 100.0f), 4.0f}, colour);
+    }
+
     void show(IPlayer& player, const rp::board::BoardResponse& board) {
-        namespace theme = rp::domain::theme;
-        constexpr float x = 180.0f, y = 70.0f, w = 280.0f, row = 19.0f;
-        const auto missions = static_cast<float>(board.missions_size());
-        const auto proposals = static_cast<float>(board.proposals_size());
-        const float h = 54.0f + missions * row + (missions > 0.0f ? row : 0.0f) + 12.0f + proposals * row + 8.0f;
+        const Rect b = rp::domain::screen::kBoard;
+        const Click nothing = [](IPlayer&, rp::core::SessionTicket) {};
         panels_.show(player, [&](Panels::Canvas& canvas) {
-            canvas.window({x, y, w, h}, "Tablón", [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); });
+            canvas.window(b, "Tablón", [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); });
+
+            // Level, streak, the city's clock.
             std::string level = "Nivel " + std::to_string(board.level());
-            if (board.xp_to_next() > 0) level += "  (faltan " + std::to_string(board.xp_to_next()) + " de experiencia)";
-            canvas.heading({x + 8.0f, y + 26.0f}, level, 1.0f, theme::kText);
-            float at = y + 42.0f;
-            canvas.text({x + 8.0f, at}, "Misiones de hoy", 0.9f, theme::kMuted);
-            at += 12.0f;
-            const Click nothing = [](IPlayer&, rp::core::SessionTicket) {};
-            for (const auto& m : board.missions()) {
-                canvas.line({x + 4.0f, at, w - 8.0f, row - 2.0f},
-                            theme::fit(rp::domain::missionLine(m.name(), m.done(), m.target(), m.reward(), m.paid()), 46),
-                            nothing);
-                at += row;
+            if (!board.title().empty()) level += "  " + board.title();
+            canvas.heading({b.x + 8.0f, b.y + 25.0f}, theme::fit(level, 26), 0.95f, theme::kText);
+            const std::string streak = rp::domain::streakText(board.streak_days(), board.streak_percent());
+            const std::string sky = board.clock() + "  " + rp::domain::skyText(board.weather(), board.weather_next());
+            if (canvas.graphic()) {
+                canvas.text({b.x + 190.0f, b.y + 26.0f}, theme::fit(streak, 24), 0.85f, theme::kGold);
+                canvas.text({b.x + b.w - 8.0f, b.y + 26.0f}, theme::fit(sky, 34), 0.85f, theme::kMuted,
+                            TextDrawAlignment_Right);
+                bar(canvas, b.x + 8.0f, b.y + 40.0f, 140.0f, board.xp_percent(), theme::kGold);
+                canvas.text({b.x + 156.0f, b.y + 38.0f}, theme::fit(board.weather_hint(), 50), 0.8f, theme::kMuted);
+            } else {
+                canvas.row(streak.empty() ? "Racha: ninguna" : streak, nothing);
+                canvas.row(sky + (board.weather_hint().empty() ? "" : "  -  " + board.weather_hint()), nothing);
             }
-            if (board.missions_size()) {
-                const std::string bonus = board.bonus_paid() ? "Las tres: hecho" : "Las tres: +$" + std::to_string(board.bonus());
-                canvas.text({x + 8.0f, at + 3.0f}, bonus, 0.9f, theme::kGold);
-                at += row;
+
+            // The three errands.
+            constexpr float kCardW = 140.0f, kCardH = 86.0f, kGap = 6.0f;
+            for (int i = 0; i < board.errands_size(); ++i) {
+                const auto& e = board.errands(i);
+                const float x = b.x + 8.0f + static_cast<float>(i) * (kCardW + kGap);
+                const float y = b.y + 50.0f;
+                const bool hasPlace = !e.place().empty();
+                const Click go = hasPlace ? Click([this, name = e.place(), at = e.position()](IPlayer& p, rp::core::SessionTicket) {
+                                     mark(p, name, at);
+                                 })
+                                          : nothing;
+                const std::string row = rp::domain::errandRow(e.neighbour(), e.title(), e.step(), e.percent(), e.pay(), e.paid());
+                canvas.box({x, y, kCardW, kCardH}, theme::kCard);
+                canvas.model({x + 4.0f, y + 4.0f, 32.0f, 32.0f}, e.skin(), theme::kPanel, row, go);
+                canvas.text({x + 40.0f, y + 5.0f}, theme::fit(e.neighbour(), 13), 0.8f, theme::kMuted);
+                canvas.text({x + 40.0f, y + 17.0f}, theme::fit(e.title(), 24), 0.8f, e.paid() ? theme::kMuted : theme::kText);
+                if (e.paid()) {
+                    canvas.text({x + 6.0f, y + 42.0f}, "Hecho", 0.9f, theme::kGood);
+                    canvas.text({x + kCardW - 6.0f, y + 56.0f}, "+" + rp::domain::money(e.pay()), 0.9f, theme::kGood,
+                                TextDrawAlignment_Right);
+                } else {
+                    canvas.text({x + 6.0f, y + 42.0f}, theme::fit(e.step(), 28), 0.8f, theme::kText);
+                    canvas.text({x + 6.0f, y + 56.0f}, rp::domain::stepText(e.step_index(), e.steps()), 0.75f, theme::kMuted);
+                    canvas.text({x + kCardW - 6.0f, y + 56.0f}, rp::domain::money(e.pay()), 0.9f, theme::kGold,
+                                TextDrawAlignment_Right);
+                }
+                bar(canvas, x + 6.0f, y + 74.0f, kCardW - 12.0f, e.percent(), e.paid() ? theme::kGood : theme::kGold);
             }
-            canvas.text({x + 8.0f, at + 2.0f}, "Qué hacer ahora", 0.9f, theme::kMuted);
-            at += 12.0f;
+
+            // What is worth doing now.
+            const float below = b.y + 142.0f;
+            canvas.text({b.x + 8.0f, below}, "Qué hacer ahora", 0.85f, theme::kMuted);
+            float at = below + 11.0f;
+            int shown = 0;
             for (const auto& proposal : board.proposals()) {
-                const Place place{proposal.place(),
-                                  {proposal.position().x(), proposal.position().y(), proposal.position().z()}};
-                canvas.line({x + 4.0f, at, w - 8.0f, row - 2.0f}, theme::fit(proposal.text(), 46),
-                            [this, place](IPlayer& p, rp::core::SessionTicket) {
-                                panels_.close(p);
-                                gps_.guideTo(p, place);
-                                PlayerTasks::say(p, "Marcado en el radar: " + place.name + ".");
+                if (shown++ == 3) break;
+                const std::string reason = proposal.reason().empty() ? "" : "  (" + proposal.reason() + ")";
+                canvas.line({b.x + 4.0f, at, 250.0f, 15.0f}, theme::fit(proposal.text() + reason, 38),
+                            [this, name = proposal.place(), pos = proposal.position()](IPlayer& p, rp::core::SessionTicket) {
+                                mark(p, name, pos);
                             });
-                at += row;
+                at += 17.0f;
+            }
+
+            // The goal of the week.
+            const auto& goal = board.goal();
+            const float gx = b.x + 266.0f, gw = 174.0f;
+            if (canvas.graphic()) {
+                canvas.box({gx, below, gw, 66.0f}, theme::kCard);
+                canvas.text({gx + 6.0f, below + 4.0f}, theme::fit(goal.title(), 26), 0.8f, theme::kText);
+                bar(canvas, gx + 6.0f, below + 17.0f, gw - 12.0f,
+                    goal.target() > 0 ? goal.city() * 100 / goal.target() : 0, goal.city() >= goal.target() ? theme::kGood : theme::kGold);
+                canvas.text({gx + 6.0f, below + 24.0f},
+                            rp::domain::goalProgress(goal.city(), goal.target()) + "   tu parte: " + std::to_string(goal.mine()),
+                            0.75f, theme::kMuted);
+                canvas.text({gx + 6.0f, below + 34.0f},
+                            goal.claimed() ? "Ya cobraste esta semana"
+                                           : "Quedan " + std::to_string(goal.days_left()) + (goal.days_left() == 1 ? " día" : " días") +
+                                                 "; aporta " + std::to_string(goal.minimum()) + " o más",
+                            0.75f, theme::kMuted);
+                if (goal.can_claim()) {
+                    canvas.button({gx + 6.0f, below + 46.0f, gw - 12.0f, 16.0f}, "COBRAR  " + rp::domain::money(goal.pay()),
+                                  theme::kGold, theme::kPanel,
+                                  [this](IPlayer& p, rp::core::SessionTicket t) { claim(p, t); });
+                }
+            } else {
+                canvas.row("Meta de la semana: " + goal.title() + " - " + rp::domain::goalProgress(goal.city(), goal.target()) +
+                               " (tu parte: " + std::to_string(goal.mine()) + ")",
+                           nothing);
+                if (goal.can_claim()) {
+                    canvas.row("Cobrar la meta: " + rp::domain::money(goal.pay()),
+                               [this](IPlayer& p, rp::core::SessionTicket t) { claim(p, t); });
+                }
             }
         });
     }

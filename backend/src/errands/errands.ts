@@ -103,7 +103,8 @@ function stepNote(errand: Errand, now: Advance): Note {
     kind: NoteKind.ERRAND,
     title: errand.title,
     text: `Hecho. Ahora: ${next.label}`,
-    mark: place && { name: place.name, ...place.position },
+    markName: place?.name,
+    mark: place?.position,
   };
 }
 

@@ -20,10 +20,14 @@ test('only what exists is offered, in a fixed order', () => {
   assert.deepEqual(first.position, shop.position, 'choosing it marks the shop');
 });
 
-test('what a pending mission asks for comes first', () => {
-  assert.deepEqual(texts({ shop, roomForCrates: true, open: new Set(['fish', 'packing']) }), [
-    'Pesca en el muelle (misión)', 'Prepara cajas de comida (misión)', 'Súper de prueba necesita comida', 'Reparte un paquete',
+test('what a pending errand asks for comes first, and says why', () => {
+  const list = proposalsFor({ shop: { ...shop, units: 4 }, roomForCrates: true, open: new Set(['fish', 'packing']) });
+  assert.deepEqual(list.map((p) => p.text), [
+    'Pesca en el muelle', 'Prepara cajas de comida', 'Súper de prueba necesita comida', 'Reparte un paquete',
   ]);
+  assert.deepEqual(list.map((p) => p.reason), ['es parte de un encargo', 'es parte de un encargo', 'quedan 4 raciones', '']);
+  const rain = proposalsFor({ roomForCrates: false, open: new Set(), raining: true });
+  assert.equal(rain.find((p) => p.place === 'Muelle de pesca').reason, 'con lluvia pican más');
 });
 
 test('the board shows level, missions with their progress and real proposals', { skip }, async () => {
@@ -33,12 +37,12 @@ test('the board shows level, missions with their progress and real proposals', {
   assert.equal(empty.status, 1);
   assert.equal(empty.level, 1);
   assert.equal(empty.xpToNext, 100);
-  assert.equal(empty.missions.length, 3);
+  assert.equal(empty.errands.length, 3);
   assert.deepEqual(
-    empty.missions.map((m) => m.name),
+    empty.errands.map((m) => m.title),
     errandsFor(me.characterId, cityDay(), 1).map((e) => e.title),
   );
-  assert.ok(empty.missions.every((m) => m.done === 0 && !m.paid && m.target === 100));
+  assert.ok(empty.errands.every((m) => m.percent === 0 && !m.paid));
   assert.ok(empty.proposals.length > 0 && empty.proposals.length <= MAX_PROPOSALS);
 
   await sql('UPDATE characters SET xp = 150 WHERE id = $1', [me.characterId]);

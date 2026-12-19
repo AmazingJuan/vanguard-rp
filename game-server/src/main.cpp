@@ -10,6 +10,7 @@
 #include "features/anticheat.hpp"
 #include "features/board.hpp"
 #include "features/feed.hpp"
+#include "features/townsfolk.hpp"
 #include "features/delivery.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
@@ -66,6 +67,7 @@ public:
         checkpoints_ = components->queryComponent<ICheckpointsComponent>();
         pickups_ = components->queryComponent<IPickupsComponent>();
         labels_ = components->queryComponent<ITextLabelsComponent>();
+        actors_ = components->queryComponent<IActorsComponent>();
         vehicles_ = components->queryComponent<IVehiclesComponent>();
         textDraws_ = components->queryComponent<ITextDrawsComponent>();
         io_ = std::make_unique<rp::core::AsyncDispatcher>(4);
@@ -160,6 +162,8 @@ public:
         features_.push_back(std::move(help));  // last in the Y menu
         features_.push_back(std::make_unique<rp::features::Board>(*tasks_, *boardGateway_, *panels, *gps, *interaction));
         features_.push_back(std::make_unique<rp::features::Feed>(*tasks_, *gps));
+        features_.push_back(std::make_unique<rp::features::Townsfolk>(*tasks_, *boardGateway_, actors_, labels_,
+                                                                      *interaction, *gps));
         features_.push_back(std::make_unique<rp::features::KeyHints>(*tasks_, *interaction, *panels));
         features_.push_back(std::make_unique<rp::features::WorldTime>(*tasks_));
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
@@ -183,6 +187,7 @@ public:
         if (component == checkpoints_) checkpoints_ = nullptr;
         if (component == pickups_) pickups_ = nullptr;
         if (component == labels_) labels_ = nullptr;
+        if (component == actors_) actors_ = nullptr;
         if (component == vehicles_) vehicles_ = nullptr;
         if (component == textDraws_) textDraws_ = nullptr;
     }
@@ -223,6 +228,7 @@ private:
     ICheckpointsComponent* checkpoints_ = nullptr;
     IPickupsComponent* pickups_ = nullptr;
     ITextLabelsComponent* labels_ = nullptr;
+    IActorsComponent* actors_ = nullptr;
     IVehiclesComponent* vehicles_ = nullptr;
     ITextDrawsComponent* textDraws_ = nullptr;
     rp::core::SessionRegistry sessions_;

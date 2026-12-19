@@ -158,7 +158,7 @@ test('each finished step says so and offers the next place', { skip }, async () 
       if (cast.status === 1 && cast.itemName) {
         const step = cast.progress.notes.find((n) => n.title === 'Lo que se gana');
         assert.match(step.text, /Hecho\. Ahora: Vende 2 pescados/);
-        assert.equal(step.markName, undefined === step.markName ? undefined : step.markName);
+        assert.equal(step.markName, '', 'selling has no fixed place');
         return;
       }
       await sql("UPDATE job_progress SET last_at = NOW() - INTERVAL '1 minute' WHERE character_id = $1", [me.characterId]);
@@ -190,16 +190,16 @@ test('the streak raises what errands pay, and a miss only halves it', { skip }, 
 test('the errands of the day are kept when the level changes, and old missions do not get in the way', { skip }, async () => {
   const me = await player();
   const first = await call(board, 'Get', me);
-  assert.equal(first.missions.length, 0, 'the tests start without errands');
+  assert.equal(first.errands.length, 0, 'the tests start without errands');
   await sql('DELETE FROM errand_days WHERE character_id = $1', [me.characterId]);
   const fresh = await call(board, 'Get', me);
-  assert.equal(fresh.missions.length, 3);
+  assert.equal(fresh.errands.length, 3);
   await sql('UPDATE characters SET xp = 5000 WHERE id = $1', [me.characterId]);
   const later = await call(board, 'Get', me);
-  assert.deepEqual(later.missions.map((m) => m.name), fresh.missions.map((m) => m.name), 'a level halfway changes nothing');
+  assert.deepEqual(later.errands.map((m) => m.title), fresh.errands.map((m) => m.title), 'a level halfway changes nothing');
 
   await sql("INSERT INTO mission_claims (character_id, day, mission, paid) VALUES ($1, $2, 'meal', 60), ($1, $2, 'all', 150)", [me.characterId, cityDay()]);
   const legacy = await call(board, 'Get', me);
   assert.equal(legacy.status, 1);
-  assert.ok(legacy.missions.every((m) => !m.paid), 'what the old system paid is not an errand paid');
+  assert.ok(legacy.errands.every((m) => !m.paid), 'what the old system paid is not an errand paid');
 });

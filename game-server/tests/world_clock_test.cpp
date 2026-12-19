@@ -73,8 +73,26 @@ TEST(KeyHintTest, SaysTheFirstAndHowManyMore) {
     EXPECT_LE(plainText(keyHint({std::string(80, 'a'), "b"})).size(), 30u);
 }
 
-TEST(BoardTextTest, MissionLinesFitTheBoard) {
-    EXPECT_EQ(missionLine("Pesca 5 peces", 2, 5, 90, false), "Pesca 5 peces  2/5  $90");
-    EXPECT_EQ(missionLine("Pesca 5 peces", 5, 5, 90, true), "Pesca 5 peces  Hecho");
-    EXPECT_LE(plainText(missionLine("Lleva comida a una tienda", 0, 1, 150, false)).size(), 44u);
+TEST(BoardTextTest, TheLinesOfTheBoardSayWhatIsMissing) {
+    EXPECT_EQ(streakText(0, 0), "");
+    EXPECT_EQ(streakText(1, 0), "Racha de 1 día");
+    EXPECT_EQ(streakText(4, 30), "Racha de 4 días  +30 %");
+    EXPECT_EQ(stepText(1, 3), "Paso 2 de 3");
+    EXPECT_EQ(skyText("Lluvia", ""), "Lluvia");
+    EXPECT_EQ(skyText("Lluvia", "Despejado"), "Lluvia, luego Despejado");
+    EXPECT_EQ(errandRow("Chucho", "Tres direcciones", "Reparte 3 paquetes", 33, 130, false),
+              "Chucho: Tres direcciones  Reparte 3 paquetes  33%  $130");
+    EXPECT_NE(errandRow("Chucho", "Tres direcciones", "", 100, 130, true).find("cobrado $130"), std::string::npos);
+}
+
+TEST(BoardTextTest, LongSpeechesBreakBetweenWordsAndKeepTheirPrefixRoom) {
+    const auto lines = wrap("Un cuerpo alimentado piensa mejor, así que cómprese algo de comer y siga con su día.", 30, 8);
+    ASSERT_GE(lines.size(), 3u);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        EXPECT_LE(plainText(lines[i]).size(), i == 0 ? 22u : 30u) << lines[i];
+    }
+    std::string joined;
+    for (const auto& line : lines) joined += (joined.empty() ? "" : " ") + line;
+    EXPECT_EQ(joined, "Un cuerpo alimentado piensa mejor, así que cómprese algo de comer y siga con su día.");
+    EXPECT_TRUE(wrap("", 30).empty());
 }

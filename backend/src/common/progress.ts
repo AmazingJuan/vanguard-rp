@@ -18,7 +18,8 @@ export interface Note {
   /// Money that came in (positive) or went out, to show next to the counter.
   money?: number;
   /// A place to mark on the radar, if there is none in use.
-  mark?: { name: string; x: number; y: number; z: number };
+  markName?: string;
+  mark?: { x: number; y: number; z: number };
 }
 
 export interface XpBar {
