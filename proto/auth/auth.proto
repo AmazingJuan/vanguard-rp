@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package rp.auth;
+
+import "common/types.proto";
+
+service AuthService {
+  rpc Ping (PingRequest) returns (PingResponse);
+  rpc Register (RegisterRequest) returns (AuthResponse);
+  rpc Login (LoginRequest) returns (AuthResponse);
+  rpc Logout (LogoutRequest) returns (LogoutResponse);
+}
+
+message PingRequest {
+  string server_id = 1;
+}
+
+message PingResponse {
+  bool ok = 1;
+  string message = 2;
+  int64 server_time_unix = 3;
+}
+
+message RegisterRequest {
+  string username = 1;
+  string password = 2;
+  string ip_address = 3;
+}
+
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+  string ip_address = 3;
+}
+
+message AuthResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  string account_id = 3;
+  string session_token = 4;
+}
+
+message LogoutRequest {
+  string account_id = 1;
+  string session_token = 2;
+}
+
+message LogoutResponse {
+  bool ok = 1;
+}

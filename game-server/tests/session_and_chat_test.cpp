@@ -1,0 +1,54 @@
+#include <gtest/gtest.h>
+
+#include "core/async_dispatcher.hpp"
+#include "core/player_session.hpp"
+#include "domain/systems/chat_system.hpp"
+
+TEST(PlayerSessionTest, EnforcesValidStateTransitions) {
+    rp::core::PlayerSession session(1);
+    EXPECT_EQ(session.state(), rp::core::SessionState::Connecting);
+
+    // Cannot jump straight to InGame
+    EXPECT_FALSE(session.transitionTo(rp::core::SessionState::InGame));
+
+    EXPECT_TRUE(session.transitionTo(rp::core::SessionState::Authenticating));
+    EXPECT_TRUE(session.transitionTo(rp::core::SessionState::CharacterSelect));
+    EXPECT_TRUE(session.transitionTo(rp::core::SessionState::LoadingCharacter));
+    EXPECT_TRUE(session.transitionTo(rp::core::SessionState::InGame));
+    EXPECT_TRUE(session.transitionTo(rp::core::SessionState::Disconnecting));
+    EXPECT_FALSE(session.transitionTo(rp::core::SessionState::InGame));
+}
+
+TEST(ChatSystemTest, FiltersByDistanceWorldAndInterior) {
+    rp::domain::ProximityRecipient sender{1, {100.f, 100.f, 10.f}, 0, 0};
+    std::vector<rp::domain::ProximityRecipient> candidates{
+        {1, {100.f, 100.f, 10.f}, 0, 0},   // self
+        {2, {110.f, 100.f, 10.f}, 0, 0},   // 10m away (in)
+        {3, {150.f, 100.f, 10.f}, 0, 0},   // 50m away (out)
+        {4, {105.f, 100.f, 10.f}, 1, 0},   // different VW (out)
+        {5, {105.f, 100.f, 10.f}, 0, 2},   // different interior (out)
+    };
+
+    auto recipients = rp::domain::ChatSystem::filterRecipientsInRange(sender, candidates);
+    ASSERT_EQ(recipients.size(), 2u);
+    EXPECT_EQ(recipients[0], 1);
+    EXPECT_EQ(recipients[1], 2);
+}
+
+TEST(AsyncDispatcherTest, RunsWorkOffThreadAndCallbacksOnMainThread) {
+    rp::core::AsyncDispatcher dispatcher(2);
+    int callbackValue = 0;
+
+    dispatcher.dispatch(
+        []() { return 42; },
+        [&callbackValue](int val) { callbackValue = val; }
+    );
+
+    // Wait briefly until drained
+    for (int i = 0; i < 50 && callbackValue == 0; ++i) {
+        dispatcher.drain();
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+
+    EXPECT_EQ(callbackValue, 42);
+}

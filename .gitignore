@@ -1,0 +1,19 @@
+# Node / NestJS
+node_modules/
+dist/
+.env
+
+# C++ / CMake / vcpkg
+build/
+out/
+vcpkg_installed/
+*.dll
+*.so
+*.exe
+*.pdb
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,75 @@
+syntax = "proto3";
+
+package rp.character;
+
+import "common/types.proto";
+
+service CharacterService {
+  rpc ListCharacters (ListCharactersRequest) returns (ListCharactersResponse);
+  rpc CreateCharacter (CreateCharacterRequest) returns (CreateCharacterResponse);
+  rpc LoadCharacter (LoadCharacterRequest) returns (LoadCharacterResponse);
+  rpc SaveCharacterState (SaveCharacterStateRequest) returns (SaveCharacterStateResponse);
+}
+
+message CharacterSummary {
+  string id = 1;
+  string name = 2;
+  int32 skin_id = 3;
+  int64 cash = 4;
+  int64 bank_balance = 5;
+}
+
+message CharacterData {
+  string id = 1;
+  string account_id = 2;
+  string name = 3;
+  int32 skin_id = 4;
+  int64 cash = 5;
+  int64 bank_balance = 6;
+  float health = 7;
+  float armor = 8;
+  rp.common.Transform transform = 9;
+}
+
+message ListCharactersRequest {
+  string account_id = 1;
+}
+
+message ListCharactersResponse {
+  rp.common.StatusCode status = 1;
+  repeated CharacterSummary characters = 2;
+}
+
+message CreateCharacterRequest {
+  string account_id = 1;
+  string name = 2;
+  int32 skin_id = 3;
+}
+
+message CreateCharacterResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  CharacterSummary character = 3;
+}
+
+message LoadCharacterRequest {
+  string account_id = 1;
+  string character_id = 2;
+}
+
+message LoadCharacterResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  CharacterData character = 3;
+}
+
+message SaveCharacterStateRequest {
+  string character_id = 1;
+  float health = 2;
+  float armor = 3;
+  rp.common.Transform transform = 4;
+}
+
+message SaveCharacterStateResponse {
+  rp.common.StatusCode status = 1;
+}

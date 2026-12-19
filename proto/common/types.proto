@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package rp.common;
+
+message Vector3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+
+message Transform {
+  Vector3 position = 1;
+  float angle = 2;
+  int32 interior = 3;
+  int32 virtual_world = 4;
+}
+
+enum StatusCode {
+  STATUS_CODE_UNSPECIFIED = 0;
+  STATUS_CODE_OK = 1;
+  STATUS_CODE_INVALID_CREDENTIALS = 2;
+  STATUS_CODE_ALREADY_EXISTS = 3;
+  STATUS_CODE_ALREADY_ONLINE = 4;
+  STATUS_CODE_NOT_FOUND = 5;
+  STATUS_CODE_VALIDATION_ERROR = 6;
+  STATUS_CODE_INTERNAL_ERROR = 7;
+}
