@@ -13,6 +13,8 @@
 #include "features/entry_flow.hpp"
 #include "features/fishing.hpp"
 #include "features/gps.hpp"
+#include "features/guide.hpp"
+#include "features/help.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
 #include "features/inventory.hpp"
@@ -77,6 +79,8 @@ public:
 
         sceneryGateway_ = std::make_unique<rp::infrastructure::SceneryGateway>(*rpc_);
 
+        guideGateway_ = std::make_unique<rp::infrastructure::GuideGateway>(*rpc_);
+
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
         economy_ = std::make_unique<rp::infrastructure::EconomyGateway>(*rpc_);
@@ -89,9 +93,13 @@ public:
         auto interaction = std::make_unique<rp::features::Interaction>(*tasks_, *dialogs);
         auto respawn = std::make_unique<rp::features::Respawn>(*tasks_, classes_);
         auto& wardrobe = *respawn;  // keeps the skin a death brings back
-        features_.push_back(std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, *respawn, *accounts_, *characters_));
+        auto entry = std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, *respawn, *accounts_, *characters_);
+        auto chat = std::make_unique<rp::features::RoleplayChat>(*tasks_);
+        auto& entering = *entry;
+        auto& talking = *chat;
+        features_.push_back(std::move(entry));
         features_.push_back(std::move(respawn));
-        features_.push_back(std::make_unique<rp::features::RoleplayChat>(*tasks_));
+        features_.push_back(std::move(chat));
         features_.push_back(std::make_unique<rp::features::Scenery>(*tasks_, *sceneryGateway_, pickups_));
         features_.push_back(std::make_unique<rp::features::StaffCommands>(*tasks_, *admin_));
 
@@ -104,16 +112,24 @@ public:
         auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, pickups_, labels_,
                                                                    *dialogs, *panels, *interaction, *hud,
                                                                    *doors, wardrobe);
-        features_.push_back(std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, pickups_, labels_,
-                                                                     *interaction, *hud, *gps));
+        auto delivery = std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, pickups_, labels_,
+                                                                 *interaction, *hud, *gps);
+        auto guide = std::make_unique<rp::features::Guide>(*tasks_, *guideGateway_, *delivery, *gps, *hud);
+        entering.onArrived([&g = *guide](rp::core::SessionTicket ticket) { g.arrived(ticket); });
+        talking.onSpoke([&g = *guide](IPlayer& player) { g.spoke(player); });
+        delivery->onChange([&g = *guide](IPlayer& player) { g.worked(player); });
+        features_.push_back(std::move(delivery));
+        features_.push_back(std::move(guide));
         features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps));
         auto cars = std::make_unique<rp::features::Vehicles>(*tasks_, *vehicleGateway_, vehicles_, *hud);
         features_.push_back(std::make_unique<rp::features::VehicleMenu>(*tasks_, *vehicleGateway_, *cars, pickups_,
                                                                         labels_, *dialogs, *interaction, *hud, *gps));
         features_.push_back(std::move(cars));
         features_.push_back(std::make_unique<rp::features::Teleport>(*tasks_, *admin_, *dialogs, *gps));
+        auto help = std::make_unique<rp::features::Help>(*tasks_, *doors, *gps, *interaction);
         features_.push_back(std::move(doors));
         features_.push_back(std::move(inventory));
+        features_.push_back(std::move(help));  // last in the Y menu
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
         features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
         features_.push_back(std::move(gps));  // after the others: it closes the Y menu
@@ -181,6 +197,7 @@ private:
     std::unique_ptr<rp::infrastructure::AccountGateway> accounts_;
     std::unique_ptr<rp::infrastructure::CharacterGateway> characters_;
     std::unique_ptr<rp::infrastructure::SceneryGateway> sceneryGateway_;
+    std::unique_ptr<rp::infrastructure::GuideGateway> guideGateway_;
     std::unique_ptr<rp::infrastructure::AdminGateway> admin_;
     std::unique_ptr<rp::infrastructure::EconomyGateway> economy_;
     std::unique_ptr<rp::infrastructure::WorldGateway> world_;

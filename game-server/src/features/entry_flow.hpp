@@ -4,6 +4,7 @@
 
 #include <Server/Components/Dialogs/dialogs.hpp>
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -29,6 +30,9 @@ public:
               rp::infrastructure::AccountGateway& accounts,
               rp::infrastructure::CharacterGateway& characters)
         : tasks_(tasks), dialogs_(dialogs), respawn_(respawn), accounts_(accounts), characters_(characters) {}
+
+    /// Told when someone has just appeared with their character.
+    void onArrived(std::function<void(rp::core::SessionTicket)> listener) { arrived_ = std::move(listener); }
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerSpawnDispatcher().addEventHandler(this);
@@ -99,9 +103,7 @@ public:
         // Dying sends the player to the hospital, not back to where they logged in.
         respawn_.remember(it->second.ticket, data.skin, data.respawn);
         PlayerTasks::say(player, "VANGUARD RP - Bienvenido, " + data.name + ".", rp::domain::theme::kGold);
-        PlayerTasks::say(player, "Pulsa Y para ver lo que puedes hacer donde estás, y N para tu mochila.");
-        PlayerTasks::say(player, "¿Sin plan? Escribe /gps: hay repartos en la central y pesca en el muelle.",
-                         rp::domain::theme::kMuted);
+        if (arrived_) arrived_(it->second.ticket);
     }
 
 private:
@@ -259,6 +261,7 @@ private:
     rp::infrastructure::AccountGateway& accounts_;
     rp::infrastructure::CharacterGateway& characters_;
     std::unordered_map<int, Entry> entries_;
+    std::function<void(rp::core::SessionTicket)> arrived_;
 };
 
 }  // namespace rp::features

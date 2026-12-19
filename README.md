@@ -33,7 +33,7 @@ Con `SEED_TEST_USER=true` en `infra/.env` existe siempre:
 | Nick en el cliente | Contraseña | Personaje |
 |---|---|---|
 | `Prueba` (staff) | `prueba123` | `Carlos_Prueba` |
-| `Prueba2` | `prueba123` | `Ana_Prueba` |
+| `Prueba2` (llega como nueva) | `prueba123` | `Ana_Prueba` |
 
 Junto al punto de aparición quedan cuatro puertas de ejemplo: **Bar del Aeropuerto**, **Súper del
 Aeropuerto**, **Ropa del Aeropuerto** y **Casa de prueba** (en venta por $1500). `Prueba` lleva bocadillos, un botiquín y
@@ -48,6 +48,16 @@ La posición se guarda al salir y cada 30 segundos.
 
 Los menús, la mochila y la tienda son ventanas propias que se usan con el ratón (**Esc** cierra).
 `/menus` cambia a las ventanas clásicas del juego.
+
+### Primeros pasos
+
+Un personaje nuevo va de la mano una línea a la vez, con la meta siempre en pantalla: saludar en el
+chat, ir a la central (marcada en el radar) y entregar el primer paquete, que va a la dirección más
+cercana. `/guia` repite el paso y `/guia saltar` la quita. Al reiniciar el entorno de desarrollo,
+`Prueba2` vuelve a ser nueva.
+
+`/ayuda` (o **Y** → Ayuda) dice qué se puede hacer donde estás. `/duda texto` pregunta a todo el
+servidor y `/dudas` oculta o muestra ese canal.
 
 Con la tecla **Y** (a pie) se abre lo que se puede hacer donde estás: saludar, identificarte o dar
 dinero a quien tengas al lado, ver tu dinero y usar el GPS. Los comandos quedan como atajo.
@@ -103,7 +113,9 @@ Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
 | `/me`, `/do` | Acciones y descripciones |
 | `/g`, `/s` | Gritar (35 m), susurrar (4 m) |
 | `/b` | Fuera de rol, local |
-| `/ayuda` | Lista de comandos |
+| `/ayuda` | Qué hacer donde estás, teclas y comandos |
+| `/duda texto`, `/dudas` | Preguntar a todos; ocultar o ver las dudas |
+| `/guia`, `/guia saltar` | Repetir o quitar la guía de primeros pasos |
 | `/gps` | Marcar un sitio en el radar |
 | `/motor` | Encender o apagar el motor |
 | `/pescar` | Lanzar el sedal en el muelle |

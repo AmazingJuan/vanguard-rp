@@ -33,6 +33,10 @@ export const MAX_LEVEL = 5;
 
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
+/// The first package goes around the corner, so money comes within minutes.
+export const firstDestination = () =>
+  DESTINATIONS.reduce((best, d) => (distance(DEPOT, d) < distance(DEPOT, best) ? d : best));
+
 /// 5 jobs for level 1, 20 for 2, 45 for 3...
 export const levelFor = (completed: number) => Math.min(MAX_LEVEL, Math.floor(Math.sqrt(completed / 5)));
 

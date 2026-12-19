@@ -2,6 +2,7 @@
 
 #include <sdk.hpp>
 
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -19,6 +20,9 @@ class RoleplayChat final : public Feature, public PlayerTextEventHandler {
 public:
     explicit RoleplayChat(PlayerTasks& tasks)
         : tasks_(tasks) {}
+
+    /// Told when someone says or does something in character.
+    void onSpoke(std::function<void(IPlayer&)> listener) { spoke_ = std::move(listener); }
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
@@ -40,26 +44,14 @@ public:
 
     bool onPlayerCommandText(IPlayer& player, StringView message) override {
         const std::string_view input{message.data(), message.size()};
-        if (input == "/ayuda") {
-            help(player);
-            return true;
-        }
         const auto line = rp::domain::parseChatCommand(input);
         if (!line) return false;
-        if (line->text.empty()) PlayerTasks::fail(player, "Falta el texto. Escribe /ayuda.");
+        if (line->text.empty()) PlayerTasks::fail(player, "Falta el texto. Mira /ayuda.");
         else send(player, *line);
         return true;
     }
 
 private:
-    static void help(IPlayer& player) {
-        namespace theme = rp::domain::theme;
-        PlayerTasks::say(player, "VANGUARD RP - cómo moverte por la ciudad", theme::kGold);
-        PlayerTasks::say(player, "Teclas: Y interactuar, N mochila, F cruzar puertas");
-        PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g (gritar) /s (susurrar)", theme::kMuted);
-        PlayerTasks::say(player, "Útil: /gps, /dinero, /pagar id cantidad, /pescar", theme::kMuted);
-    }
-
     static rp::domain::ProximityRecipient locate(IPlayer& p) {
         const Vector3 at = p.getPosition();
         return {p.getID(), {at.x, at.y, at.z}, p.getVirtualWorld(), static_cast<int>(p.getInterior())};
@@ -77,6 +69,8 @@ private:
             if (tasks_.inWorld(other->getID())) candidates.push_back(locate(*other));
         }
 
+        if (spoke_ && line.type != rp::domain::ChatType::OocLocal) spoke_(sender);
+
         const StringView name = sender.getName();
         const std::string message = rp::domain::ChatSystem::formatMessage(
             line.type, std::string(name.data(), name.size()),
@@ -90,6 +84,7 @@ private:
     }
 
     PlayerTasks& tasks_;
+    std::function<void(IPlayer&)> spoke_;
     std::unordered_map<int, rp::domain::FloodLimiter> limiters_;
 };
 
