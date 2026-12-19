@@ -6,25 +6,19 @@ import { Status } from '../common/status';
 import { lockBalances, reward } from '../economy/ledger';
 import { record } from '../facts/facts';
 import { DatabaseService } from '../infrastructure/database.service';
-import { shopOf } from '../inventory/items';
 import { lockPockets } from '../inventory/pockets';
 import { Point, REACH, distance, levelFor } from '../jobs/job.rules';
-import { stockShop } from './stock';
+import { neediestShop, stockShop } from './stock';
 import {
-  FOOD,
   FREIGHT_MINUTES,
   FREIGHT_REACH,
   HARVEST_COOLDOWN_SECONDS,
   HARVEST_PAY,
-  MIN_LOAD,
-  SHOP_CAPACITY,
-  SHOP_OPENING_STOCK,
   TRUCK_SPEED,
   WAREHOUSE,
   WAREHOUSE_CAPACITY,
   freightPay,
   loadFor,
-  refilled,
 } from './supply.rules';
 
 export interface SupplyRequest extends Caller {
@@ -82,7 +76,8 @@ export class SupplyService {
       const parcel = await client.query('SELECT 1 FROM deliveries WHERE character_id = $1', [me]);
       if (parcel.rows.length) throw new Rejected(Status.VALIDATION_ERROR, 'Primero entrega o devuelve tu paquete');
 
-      const shop = await this.neediestShop(client);
+      const shop = await neediestShop(client);
+      if (!shop) throw new Rejected(Status.NOT_FOUND, 'Las tiendas están llenas: vuelve más tarde');
       const units = loadFor(shop.units);
       const store = await client.query<{ stock: number }>('SELECT stock FROM warehouse WHERE id = 1 FOR UPDATE');
       const packed = Math.min(units, store.rows[0].stock);
@@ -149,40 +144,6 @@ export class SupplyService {
       }
       return { cash: (await lockBalances(client, me)).cash };
     });
-  }
-
-  /// The shop with most room on its shelves, counting what is already on the way.
-  private async neediestShop(client: PoolClient) {
-    const res = await client.query<{
-      id: number; name: string; interior_name: string; out_x: number; out_y: number; out_z: number;
-      units: number | null; elapsed: string | null; coming: string;
-    }>(
-      `SELECT d.id, d.name, d.interior_name, d.out_x, d.out_y, d.out_z, s.units,
-              EXTRACT(EPOCH FROM NOW() - s.updated_at) AS elapsed,
-              (SELECT COALESCE(SUM(f.units), 0) FROM freights f
-                 WHERE f.door_id = d.id AND f.started_at > NOW() - make_interval(mins => $1)) AS coming
-       FROM doors d LEFT JOIN shop_stock s ON s.door_id = d.id ORDER BY d.id`,
-      [FREIGHT_MINUTES],
-    );
-    const shops = res.rows
-      .filter((r) => Object.keys(shopOf(r.interior_name)?.sells ?? {}).some((item) => FOOD.includes(item)))
-      .map((r) => {
-        const shelves =
-          r.units === null
-            ? SHOP_OPENING_STOCK
-            : refilled({ units: r.units, elapsed: Number(r.elapsed) }).units;
-        return {
-          id: r.id,
-          name: r.name,
-          position: { x: r.out_x, y: r.out_y, z: r.out_z },
-          units: Math.min(SHOP_CAPACITY, shelves + Number(r.coming)),
-        };
-      })
-      .sort((a, b) => a.units - b.units);
-    if (!shops[0] || loadFor(shops[0].units) < MIN_LOAD) {
-      throw new Rejected(Status.NOT_FOUND, 'Las tiendas están llenas: vuelve más tarde');
-    }
-    return shops[0];
   }
 
   private async freight(client: PoolClient, characterId: string): Promise<Freight | undefined> {

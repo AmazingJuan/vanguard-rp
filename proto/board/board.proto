@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package rp.board;
+
+import "common/types.proto";
+
+// "What do I do now?": the day's missions and a few places worth going to.
+service BoardService {
+  rpc Get (BoardRequest) returns (BoardResponse);
+}
+
+message BoardRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+}
+
+message Mission {
+  string name = 1;
+  int32 done = 2;    // never above target
+  int32 target = 3;
+  int64 reward = 4;
+  bool paid = 5;
+}
+
+// A suggestion, best first. Choosing one marks `position` on the radar.
+message Proposal {
+  string text = 1;
+  string place = 2;
+  rp.common.Vector3 position = 3;
+}
+
+message BoardResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  int32 level = 3;
+  int32 xp_to_next = 4;  // 0 at the top level
+  repeated Mission missions = 5;
+  int64 bonus = 6;       // for finishing all of them
+  bool bonus_paid = 7;
+  repeated Proposal proposals = 8;
+}

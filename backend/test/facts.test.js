@@ -42,7 +42,6 @@ test('jobs and sales leave a fact each, and a refusal leaves none', { skip }, as
     await sql('UPDATE deliveries SET not_before = NOW() WHERE character_id = $1', [me.characterId]);
     await call(jobs, 'FinishDelivery', { ...me, at: order.position });
 
-    await sql('UPDATE warehouse SET stock = 0');
     await call(supply, 'Harvest', { ...me, at: WAREHOUSE });
 
     await sql("INSERT INTO inventory_items VALUES ($1, 'rod', 1), ($1, 'fish', 1)", [me.characterId]);

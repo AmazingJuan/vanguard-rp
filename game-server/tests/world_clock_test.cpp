@@ -1,0 +1,66 @@
+#include <gtest/gtest.h>
+
+#include <map>
+
+#include "domain/board_text.hpp"
+#include "domain/hud_text.hpp"
+#include "domain/key_hint.hpp"
+#include "domain/world_clock.hpp"
+
+using namespace rp::domain;
+
+TEST(WorldClockTest, ADayLastsTwoRealHours) {
+    EXPECT_EQ(clockText(gameTime(0)), "00:00");
+    EXPECT_EQ(clockText(gameTime(5)), "00:01");
+    EXPECT_EQ(clockText(gameTime(3600)), "12:00");
+    EXPECT_EQ(clockText(gameTime(7199)), "23:59");
+    EXPECT_EQ(clockText(gameTime(7200)), "00:00");
+    // The same instant gives the same hour, restart or not.
+    EXPECT_EQ(clockText(gameTime(1'800'000'000)), clockText(gameTime(1'800'000'000 + 7200)));
+}
+
+TEST(WorldClockTest, WeatherIsWorkedOutNotDrawn) {
+    for (std::int64_t slot = 0; slot < 50; ++slot) EXPECT_EQ(weatherOfSlot(slot), weatherOfSlot(slot));
+    const std::int64_t start = 5 * kWeatherSeconds;
+    EXPECT_EQ(weatherAt(start), weatherAt(start + kWeatherSeconds - 1));
+}
+
+TEST(WorldClockTest, MostlyClearAndNeverASandstorm) {
+    std::map<Weather, int> seen;
+    for (std::int64_t slot = 0; slot < 20000; ++slot) {
+        const Weather w = weatherOfSlot(slot);
+        ++seen[w];
+        const int id = weatherId(w);
+        EXPECT_TRUE(id == 1 || id == 4 || id == 8 || id == 9) << id;
+    }
+    EXPECT_GT(seen[Weather::Clear], 20000 * 55 / 100);
+    EXPECT_GT(seen[Weather::Rain], 0);
+    EXPECT_GT(seen[Weather::Fog], 0);
+    EXPECT_LT(seen[Weather::Rain] + seen[Weather::Fog], 20000 * 25 / 100);
+}
+
+TEST(WorldClockTest, RainAndFogAreAnnouncedShortlyBefore) {
+    // Find a half hour where rain follows something else.
+    std::int64_t slot = 0;
+    while (!(weatherOfSlot(slot + 1) == Weather::Rain && weatherOfSlot(slot) != Weather::Rain)) ++slot;
+    const std::int64_t end = (slot + 1) * kWeatherSeconds;
+    Weather coming = Weather::Clear;
+    EXPECT_FALSE(badWeatherAhead(end - kWeatherWarning - 1, coming));
+    EXPECT_TRUE(badWeatherAhead(end - kWeatherWarning, coming));
+    EXPECT_EQ(coming, Weather::Rain);
+    EXPECT_TRUE(badWeatherAhead(end - 1, coming));
+    EXPECT_NE(std::string(weatherWarning(Weather::Rain)), weatherWarning(Weather::Fog));
+}
+
+TEST(KeyHintTest, SaysTheFirstAndHowManyMore) {
+    EXPECT_EQ(keyHint({}), "");
+    EXPECT_EQ(keyHint({"Pescar"}), "Pescar");
+    EXPECT_EQ(keyHint({"Repartir un paquete", "Puerta: Bar", "Recoger Pescado"}), "Repartir un paquete +2");
+    EXPECT_LE(plainText(keyHint({std::string(80, 'a'), "b"})).size(), 30u);
+}
+
+TEST(BoardTextTest, MissionLinesFitTheBoard) {
+    EXPECT_EQ(missionLine("Pesca 5 peces", 2, 5, 90, false), "Pesca 5 peces  2/5  $90");
+    EXPECT_EQ(missionLine("Pesca 5 peces", 5, 5, 90, true), "Pesca 5 peces  Hecho");
+    EXPECT_LE(plainText(missionLine("Lleva comida a una tienda", 0, 1, 150, false)).size(), 44u);
+}

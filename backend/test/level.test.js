@@ -1,9 +1,8 @@
 // Rules need nothing; the rest needs a running backend and DATABASE_URL.
 const test = require('node:test');
 const assert = require('node:assert');
-const { jobs, supply, call, player, sql } = require('./support');
+const { jobs, call, player, sql } = require('./support');
 const { DEPOT } = require('../dist/jobs/job.rules');
-const { WAREHOUSE } = require('../dist/supply/supply.rules');
 const { MAX_LEVEL, XP_PER_UNIT, levelFor, xpForLevel, xpToNext } = require('../dist/facts/level.rules');
 
 const skip = !process.env.DATABASE_URL;
@@ -36,10 +35,11 @@ const xp = async (who) => (await sql('SELECT xp FROM characters WHERE id = $1', 
 
 test('facts add experience and crossing a level says so', { skip }, async () => {
   const me = await player();
-  await sql('UPDATE warehouse SET stock = 0');
-  const first = await call(supply, 'Harvest', { ...me, at: WAREHOUSE });
-  assert.equal(await xp(me), 2);
-  assert.deepEqual(first.progress.notes, []);
+  const first = await call(jobs, 'StartDelivery', { ...me, at: DEPOT });
+  await sql('UPDATE deliveries SET not_before = NOW() WHERE character_id = $1', [me.characterId]);
+  const one = await call(jobs, 'FinishDelivery', { ...me, at: first.position });
+  assert.equal(await xp(me), 10);
+  assert.deepEqual(one.progress.notes, []);
 
   await sql('UPDATE characters SET xp = 95 WHERE id = $1', [me.characterId]);
   const order = await call(jobs, 'StartDelivery', { ...me, at: DEPOT });

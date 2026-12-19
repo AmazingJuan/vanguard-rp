@@ -8,6 +8,7 @@
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
 #include "features/anticheat.hpp"
+#include "features/board.hpp"
 #include "features/delivery.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
@@ -90,6 +91,7 @@ public:
 
         guideGateway_ = std::make_unique<rp::infrastructure::GuideGateway>(*rpc_);
 
+        boardGateway_ = std::make_unique<rp::infrastructure::BoardGateway>(*rpc_);
 
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
@@ -155,6 +157,7 @@ public:
         features_.push_back(std::move(doors));
         features_.push_back(std::move(inventory));
         features_.push_back(std::move(help));  // last in the Y menu
+        features_.push_back(std::make_unique<rp::features::Board>(*tasks_, *boardGateway_, *panels, *gps, *interaction));
         features_.push_back(std::make_unique<rp::features::KeyHints>(*tasks_, *interaction, *panels));
         features_.push_back(std::make_unique<rp::features::WorldTime>(*tasks_));
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
@@ -226,6 +229,7 @@ private:
     std::unique_ptr<rp::infrastructure::CharacterGateway> characters_;
     std::unique_ptr<rp::infrastructure::SceneryGateway> sceneryGateway_;
     std::unique_ptr<rp::infrastructure::GuideGateway> guideGateway_;
+    std::unique_ptr<rp::infrastructure::BoardGateway> boardGateway_;
     std::unique_ptr<rp::infrastructure::AdminGateway> admin_;
     std::unique_ptr<rp::infrastructure::ModerationGateway> moderationGateway_;
     std::unique_ptr<rp::infrastructure::EconomyGateway> economy_;
