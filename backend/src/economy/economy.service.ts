@@ -4,8 +4,10 @@ import { Caller, CallerService } from '../auth/caller.service';
 import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { DatabaseService } from '../infrastructure/database.service';
+import { charge, lockBalances } from './ledger';
 
 export const MAX_TRANSFER = 1_000_000;
+export const MEDICAL_FEE = 100;
 const GRANT_LEVEL = 3;
 
 export type { Caller };
@@ -34,6 +36,25 @@ export class EconomyService {
       [caller.characterId],
     );
     return { status: Status.OK, cash: Number(res.rows[0].cash), bankBalance: Number(res.rows[0].bank_balance) };
+  }
+
+  /// Nobody is left without a respawn: those who cannot pay give what they have.
+  async chargeDeath(req: Caller & { idempotencyKey: string }) {
+    try {
+      const who = await this.callers.require(req);
+      if (!req.idempotencyKey) throw new Rejected(Status.VALIDATION_ERROR, 'Falta la clave de la operación');
+      return await this.db.withTransaction(async (client) => {
+        let balances = await lockBalances(client, who.id);
+        const done = await client.query('SELECT 1 FROM money_movements WHERE idempotency_key = $1', [
+          req.idempotencyKey,
+        ]);
+        const charged = done.rows.length ? 0 : Math.min(MEDICAL_FEE, balances.cash + balances.bank);
+        if (charged > 0) balances = await charge(client, who.id, charged, 'medical_fee', req.idempotencyKey);
+        return { status: Status.OK, charged, cash: balances.cash };
+      });
+    } catch (err) {
+      return refusal(err);
+    }
   }
 
   pay(req: Transfer) {

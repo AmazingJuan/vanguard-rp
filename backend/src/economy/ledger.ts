@@ -25,19 +25,22 @@ export async function charge(
   characterId: string,
   amount: number,
   reason: string,
+  idempotencyKey: string | null = null,
 ): Promise<Balances> {
   const balances = await lockBalances(client, characterId);
   if (balances.cash + balances.bank < amount) {
     throw new Rejected(Status.INSUFFICIENT_FUNDS, `No te alcanza: cuesta $${amount}`);
   }
   const cash = Math.min(balances.cash, amount);
+  let key = idempotencyKey; // on the first row only: keys are unique
   for (const [wallet, part] of [['cash', cash], ['bank', amount - cash]] as const) {
     if (part === 0) continue;
     await client.query(
-      `INSERT INTO money_movements (from_character_id, from_wallet, amount, reason, actor_character_id)
-       VALUES ($1, $2, $3, $4, $1)`,
-      [characterId, wallet, part, reason],
+      `INSERT INTO money_movements (from_character_id, from_wallet, amount, reason, actor_character_id, idempotency_key)
+       VALUES ($1, $2, $3, $4, $1, $5)`,
+      [characterId, wallet, part, reason, key],
     );
+    key = null;
   }
   await client.query(
     'UPDATE characters SET cash = cash - $2, bank_balance = bank_balance - $3 WHERE id = $1',

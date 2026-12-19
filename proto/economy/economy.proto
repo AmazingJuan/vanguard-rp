@@ -11,6 +11,8 @@ service EconomyService {
   rpc Pay (TransferRequest) returns (TransferResponse);
   // Staff creates money (audited in the ledger).
   rpc Grant (TransferRequest) returns (TransferResponse);
+  // Medical bill after dying. `cash` in the answer is what is left.
+  rpc ChargeDeath (DeathRequest) returns (DeathResponse);
 }
 
 message BalanceRequest {
@@ -40,4 +42,18 @@ message TransferResponse {
   string message = 2;
   int64 cash = 3;
   int64 target_cash = 4;
+}
+
+message DeathRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  // One per death: repeating it never charges twice.
+  string idempotency_key = 4;
+}
+
+message DeathResponse {
+  rp.common.StatusCode status = 1;
+  int64 charged = 2;
+  int64 cash = 3;
 }

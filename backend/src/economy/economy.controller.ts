@@ -18,6 +18,11 @@ export class EconomyController {
     return this.economyService.pay(data);
   }
 
+  @GrpcMethod('EconomyService', 'ChargeDeath')
+  chargeDeath(data: Caller & { idempotencyKey: string }) {
+    return this.economyService.chargeDeath(data);
+  }
+
   @GrpcMethod('EconomyService', 'Grant')
   grant(data: Transfer) {
     return this.economyService.grant(data);
