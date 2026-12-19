@@ -40,11 +40,11 @@ jobs:
           npm test || { cat backend.log; exit 1; }
 
   game:
-    runs-on: ubuntu-latest
+    # Docker's seccomp profile on 26.04 runners breaks DNS in 32-bit containers.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
       # Compiles the 32-bit component and runs the C++ tests.
-      # Host network: the i386 container cannot resolve names on the default one.
-      - run: docker build --network=host -f game-server/docker/Dockerfile .
+      - run: docker build -f game-server/docker/Dockerfile .
