@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { Client } = require('pg');
-const { jobs, supply, inventory, call, player, sql } = require('./support');
+const { jobs, supply, inventory, call, player, sql, fishOnce } = require('./support');
 const { DEPOT, FISHING_SPOT } = require('../dist/jobs/job.rules');
 const { WAREHOUSE } = require('../dist/supply/supply.rules');
 const { record } = require('../dist/facts/facts');
@@ -45,8 +45,9 @@ test('jobs and sales leave a fact each, and a refusal leaves none', { skip }, as
     await call(supply, 'Harvest', { ...me, at: WAREHOUSE });
 
     await sql("INSERT INTO inventory_items VALUES ($1, 'rod', 1), ($1, 'fish', 1)", [me.characterId]);
-    const cast = await call(jobs, 'Fish', { ...me, at: FISHING_SPOT });
+    const cast = await fishOnce(me);
     assert.equal(cast.status, 1);
+    assert.ok(cast.itemName);
 
     const buy = (item) => call(inventory, 'Buy', { ...me, doorId: door, item });
     await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 5) ON CONFLICT (door_id) DO UPDATE SET units = 5', [door]);
@@ -58,7 +59,7 @@ test('jobs and sales leave a fact each, and a refusal leaves none', { skip }, as
 
     const kinds = (await facts(me)).map((f) => f.kind);
     assert.deepEqual(kinds.filter((k) => k !== 'fish'), ['delivery', 'packing', 'food_bought', 'fish_sold']);
-    assert.equal(kinds.filter((k) => k === 'fish').length, cast.itemName ? 1 : 0);
+    assert.equal(kinds.filter((k) => k === 'fish').length, 1);
     const [context] = await sql('SELECT night, weather FROM facts WHERE character_id = $1 LIMIT 1', [me.characterId]);
     assert.equal(typeof context.night, 'boolean', 'it says whether it was night');
     assert.ok(['clear', 'cloudy', 'rain', 'fog'].includes(context.weather));

@@ -135,6 +135,7 @@ private:
                 showCash(p, caught.cash());
                 hud_.notice(p, caught.item_name().empty() ? "El anzuelo salió vacío"
                                                           : "Pescaste: " + caught.item_name());
+                if (!caught.announce().empty()) PlayerTasks::say(p, caught.announce());
                 announce(p, caught.progress());
             });
     }

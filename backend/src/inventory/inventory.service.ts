@@ -6,13 +6,14 @@ import { Status } from '../common/status';
 import { charge, lockBalances, reward } from '../economy/ledger';
 import { record } from '../facts/facts';
 import { DatabaseService } from '../infrastructure/database.service';
+import { isSpeciesItem } from '../jobs/species.rules';
 import { CLOTHES_SHOP, OUTFIT_PREFIX, OUTFITS, outfitOf } from './clothes';
 import { GROUND_TTL_MINUTES, itemType, shopOf } from './items';
 import { add, known, lockPockets, remove } from './pockets';
 import { foodAt, stockShop, takeFood } from '../supply/stock';
 import { FOOD } from '../supply/supply.rules';
 
-const FISH = ['fish', 'big_fish'];
+const isFish = (key: string) => key === 'fish' || key === 'big_fish' || isSpeciesItem(key);
 
 export interface ItemRequest extends Caller {
   item: string;
@@ -151,7 +152,7 @@ export class InventoryService {
       // What the shop buys is food for its shelves: fishing feeds the same chain.
       await stockShop(client, req.doorId, 1);
       await reward(client, me, price, 'shop_sale');
-      const progress = FISH.includes(req.item) ? await record(client, me, 'fish_sold') : undefined;
+      const progress = isFish(req.item) ? await record(client, me, 'fish_sold') : undefined;
       return { itemName: known(req.item).name, progress };
     });
   }

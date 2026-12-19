@@ -105,3 +105,19 @@ async function errands(who, ids = []) {
 
 module.exports.errands = errands;
 module.exports.quiet = (who) => errands(who);
+
+/// Catches one fish for real (Hook, then Land won), skipping the waiting the fight would take.
+async function fishOnce(who, at = require('../dist/jobs/job.rules').FISHING_SPOT) {
+  for (let i = 0; i < 40; i++) {
+    await sql("UPDATE job_progress SET last_at = NOW() - INTERVAL '1 minute' WHERE character_id = $1 AND job = 'fishing'", [who.characterId]);
+    const hook = await call(module.exports.jobs, 'Hook', { ...who, at });
+    if (hook.status !== 1) return hook;
+    if (!hook.bite) continue;
+    await sql("UPDATE fish_hooks SET hooked_at = NOW() - make_interval(secs => (fatigue_ms + 1000) / 1000.0) WHERE character_id = $1", [who.characterId]);
+    const landed = await call(module.exports.jobs, 'Land', { ...who, at, won: true, durationMs: hook.fatigueMs });
+    await sql("UPDATE job_progress SET last_at = NOW() - INTERVAL '1 minute' WHERE character_id = $1 AND job = 'fishing'", [who.characterId]);
+    return landed;
+  }
+  throw new Error('nothing ever bit');
+}
+module.exports.fishOnce = fishOnce;

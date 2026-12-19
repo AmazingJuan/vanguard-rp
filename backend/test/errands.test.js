@@ -1,7 +1,7 @@
 // Rules need nothing; the rest needs a running backend and DATABASE_URL.
 const test = require('node:test');
 const assert = require('node:assert');
-const { inventory, jobs, economy, board, call, errands, player, sql } = require('./support');
+const { inventory, jobs, economy, board, call, errands, fishOnce, player, sql } = require('./support');
 const { cityDay } = require('../dist/common/city-day');
 const { DEPOT } = require('../dist/jobs/job.rules');
 const R = require('../dist/errands/errands.rules');
@@ -122,7 +122,7 @@ test('a finished errand pays once, with the news and the cash already counted', 
   const card = done.progress.notes.find((n) => n.title === 'Encargo cumplido');
   assert.ok(card, 'told');
   assert.equal(Number(card.money), 70);
-  assert.equal(Number(done.cash), 500 + Number(order.pay) + 70);
+  assert.equal(Number(done.cash), 500 + Number(done.paid) + 70);
   assert.equal(await cash(me), Number(done.cash));
   assert.deepEqual((await claims(me)).map((c) => [c.errand, Number(c.paid)]), [['chucho_primero', 70]]);
   assert.deepEqual(await streak(me), { days: 1, last_day: cityDay() });
@@ -152,17 +152,10 @@ test('each finished step says so and offers the next place', { skip }, async () 
     await sql("INSERT INTO inventory_items VALUES ($1, 'fish', 2)", [me.characterId]);
     await sql("INSERT INTO facts (character_id, kind, amount, night, weather) VALUES ($1, 'fish', 1, false, 'clear')", [me.characterId]);
     await sql("INSERT INTO inventory_items VALUES ($1, 'rod', 1)", [me.characterId]);
-    const { FISHING_SPOT } = require('../dist/jobs/job.rules');
-    for (let i = 0; i < 4; i++) {
-      const cast = await call(jobs, 'Fish', { ...me, at: FISHING_SPOT });
-      if (cast.status === 1 && cast.itemName) {
-        const step = cast.progress.notes.find((n) => n.title === 'Lo que se gana');
-        assert.match(step.text, /Hecho\. Ahora: Vende 2 pescados/);
-        assert.equal(step.markName, '', 'selling has no fixed place');
-        return;
-      }
-      await sql("UPDATE job_progress SET last_at = NOW() - INTERVAL '1 minute' WHERE character_id = $1", [me.characterId]);
-    }
+    const cast = await fishOnce(me);
+    const step = cast.progress.notes.find((n) => n.title === 'Lo que se gana');
+    assert.match(step.text, /Hecho\. Ahora: Vende 2 pescados/);
+    assert.equal(step.markName, '', 'selling has no fixed place');
   } finally {
     await sql('DELETE FROM doors WHERE id = $1', [door]);
   }
