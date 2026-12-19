@@ -17,6 +17,7 @@ enum Action {
   ACTION_GOTO = 3;
   ACTION_BRING = 4;
   ACTION_SUICIDE = 5;  // on oneself, to test death and respawn
+  ACTION_TELEPORT = 6;  // oneself, to a place; `reason` names it
 }
 
 message AuthorizeRequest {

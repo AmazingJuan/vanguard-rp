@@ -86,6 +86,7 @@ Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
 | `/dardinero id cantidad` | Staff: crear dinero (ver `docs/economia.md`) |
 | `/kick id motivo`, `/ban id horas motivo` | Staff: expulsar, suspender |
 | `/ir id`, `/traer id` | Staff: ir a alguien, traerlo |
+| `/tp`, `/tp sitio` | Staff: teletransportarse (hospital, muelle, central, súper, casa…) |
 | `/matarme` | Staff: morir, para probar la reaparición |
 
 ## Tests

@@ -14,5 +14,8 @@ test('staff actions depend on rank, reason and duration', () => {
   assert.equal(allowed({ action: Action.GOTO, targetLevel: 3 }), true);
   assert.equal(allowed({ action: Action.BRING, self: true }), false);
   assert.equal(allowed({ action: Action.SUICIDE, self: true }), true);
+  assert.equal(allowed({ action: Action.TELEPORT, self: true }), true);
+  assert.equal(allowed({ action: Action.TELEPORT, self: true, actorLevel: 0 }), false);
+  assert.equal(allowed({ action: Action.TELEPORT, self: false }), false);
   assert.equal(allowed({ action: Action.SUICIDE, self: true, actorLevel: 0 }), false);
 });

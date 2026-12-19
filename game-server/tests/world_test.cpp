@@ -66,3 +66,10 @@ TEST(FishingTest, TheBiteHasAShortWindow) {
     EXPECT_EQ(cast.at(now + 6500ms), rp::domain::Cast::Step::Bite);
     EXPECT_EQ(cast.at(now + 6501ms), rp::domain::Cast::Step::Lost);
 }
+
+TEST(HudTextTest, FindsPlacesByWhatIsTyped) {
+    EXPECT_TRUE(rp::domain::matches("Comisaría", "comisaria"));
+    EXPECT_TRUE(rp::domain::matches("Muelle de pesca", "MUELLE"));
+    EXPECT_FALSE(rp::domain::matches("Hospital", "bar"));
+    EXPECT_FALSE(rp::domain::matches("Hospital", ""));
+}

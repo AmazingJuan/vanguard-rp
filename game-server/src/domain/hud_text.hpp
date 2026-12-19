@@ -39,4 +39,16 @@ inline std::string plainText(std::string_view text) {
     return out;
 }
 
+/// Whether `name` contains what was typed, ignoring accents and capitals.
+inline bool matches(std::string_view name, std::string_view typed) {
+    const auto fold = [](std::string_view text) {
+        std::string out = plainText(text);
+        for (char& c : out) {
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        return out;
+    };
+    return !typed.empty() && fold(name).find(fold(typed)) != std::string::npos;
+}
+
 }  // namespace rp::domain

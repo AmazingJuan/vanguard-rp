@@ -24,6 +24,7 @@
 #include "features/session_keeper.hpp"
 #include "features/social.hpp"
 #include "features/staff_commands.hpp"
+#include "features/teleport.hpp"
 
 namespace {
 
@@ -93,6 +94,7 @@ public:
         features_.push_back(std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, pickups_, labels_,
                                                                      *interaction, *hud, *gps));
         features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps));
+        features_.push_back(std::make_unique<rp::features::Teleport>(*tasks_, *admin_, *dialogs, *gps));
         features_.push_back(std::move(doors));
         features_.push_back(std::move(inventory));
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));

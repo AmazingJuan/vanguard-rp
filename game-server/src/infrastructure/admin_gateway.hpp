@@ -44,6 +44,7 @@ private:
             case rp::domain::StaffAction::Goto: return rp::admin::ACTION_GOTO;
             case rp::domain::StaffAction::Bring: return rp::admin::ACTION_BRING;
             case rp::domain::StaffAction::Suicide: return rp::admin::ACTION_SUICIDE;
+            case rp::domain::StaffAction::Teleport: return rp::admin::ACTION_TELEPORT;
         }
         return rp::admin::ACTION_UNSPECIFIED;
     }

@@ -6,7 +6,7 @@
 
 namespace rp::domain {
 
-enum class StaffAction { Kick, Ban, Goto, Bring, Suicide };
+enum class StaffAction { Kick, Ban, Goto, Bring, Suicide, Teleport };
 
 struct AdminCommand {
     StaffAction action;
