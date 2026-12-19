@@ -96,6 +96,8 @@ public:
         player.setVirtualWorld(s.virtualWorld);
         player.setHealth(s.health);
         player.setArmour(s.armor);
+        tasks_.watch(player.getID()).expectMove(Time::now());
+        tasks_.watch(player.getID()).grant({s.health, s.armor}, Time::now());
         player.resetMoney();
         player.giveMoney(data.cash);
         player.setCameraBehind();

@@ -203,6 +203,7 @@ private:
         VehicleParams params;
         params.engine = 1;  // engines are started by hand on this server
         truck->setParams(params);
+        tasks_.watch(player.getID()).expectMove(Time::now());
         truck->putPlayer(player, 0);
     }
 

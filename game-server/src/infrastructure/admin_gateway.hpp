@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "admin/admin.grpc.pb.h"
 #include "domain/admin_command.hpp"
@@ -34,6 +35,19 @@ public:
         rpc_.call(*stub_, &rp::admin::AdminService::Stub::Authorize, request, response);
         if (response.status() == rp::common::STATUS_CODE_OK) return std::nullopt;
         return response.message();
+    }
+
+    /// Records a catch and returns who on the staff is connected.
+    std::vector<std::string> reportCheat(const std::string& accountId, const std::string& characterId,
+                                         const std::string& kind, const std::string& detail) {
+        rp::admin::CheatRequest request;
+        request.set_account_id(accountId);
+        request.set_character_id(characterId);
+        request.set_kind(kind);
+        request.set_detail(detail);
+        rp::admin::CheatResponse response;
+        rpc_.call(*stub_, &rp::admin::AdminService::Stub::ReportCheat, request, response);
+        return {response.staff_account_ids().begin(), response.staff_account_ids().end()};
     }
 
 private:

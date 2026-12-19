@@ -15,6 +15,13 @@ export interface AuthorizeRequest {
   banHours: number;
 }
 
+export interface CheatRequest {
+  accountId: string;
+  characterId: string;
+  kind: string;
+  detail: string;
+}
+
 @Injectable()
 export class AdminService {
   constructor(
@@ -22,6 +29,25 @@ export class AdminService {
     private readonly sessions: SessionService,
     private readonly callers: CallerService,
   ) {}
+
+  async reportCheat(req: CheatRequest) {
+    const target = await this.callers.find(req.characterId);
+    if (target && target.accountId === req.accountId) {
+      await this.db.query(
+        `INSERT INTO audit_logs (event_type, target_character_id, metadata) VALUES ('ANTICHEAT', $1, $2)`,
+        [req.characterId, JSON.stringify({ kind: req.kind.slice(0, 32), detail: req.detail.slice(0, 200) })],
+      );
+    }
+    return { staffAccountIds: await this.onlineStaff() };
+  }
+
+  private async onlineStaff() {
+    const res = await this.db.query<{ id: string }>(
+      `SELECT a.id FROM accounts a JOIN sessions s ON s.account_id = a.id
+       WHERE a.staff_level > 0 AND s.expires_at > NOW()`,
+    );
+    return res.rows.map((r) => r.id);
+  }
 
   async authorize(req: AuthorizeRequest) {
     if (!(await this.sessions.holds(req.accountId, req.sessionToken))) {

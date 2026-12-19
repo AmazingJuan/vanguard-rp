@@ -78,6 +78,8 @@ public:
     /// first spawn restores the ones the character was saved with.
     void onPlayerSpawn(IPlayer& player) override {
         if (!dead_.erase(player.getID())) return;
+        tasks_.watch(player.getID()).expectMove(Time::now());
+        tasks_.watch(player.getID()).grant({100.0f, 0.0f}, Time::now());
         player.setInterior(0);
         player.setVirtualWorld(0);
     }
