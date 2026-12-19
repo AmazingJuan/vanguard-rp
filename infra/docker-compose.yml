@@ -38,6 +38,7 @@ services:
       DATABASE_URL: postgresql://rp_user:${POSTGRES_PASSWORD}@postgres:5432/rp_db
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       GRPC_BIND_ADDRESS: 0.0.0.0:50051
+      SEED_TEST_USER: ${SEED_TEST_USER:-false}
       GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:?define GRPC_SHARED_SECRET en infra/.env}
     depends_on:
       postgres: { condition: service_healthy }
