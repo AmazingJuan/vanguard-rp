@@ -148,6 +148,7 @@ message VehicleResult {
   Vehicle vehicle = 4;
   // It no longer exists.
   int32 removed_id = 5;
+  rp.common.Progress progress = 6;
 }
 
 message TrunkItem {

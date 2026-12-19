@@ -16,6 +16,8 @@ import { DoorController } from './world/door.controller';
 import { DoorService } from './world/door.service';
 import { SceneryController } from './world/scenery.controller';
 import { SceneryService } from './world/scenery.service';
+import { BoardController } from './board/board.controller';
+import { BoardService } from './board/board.service';
 import { GuideController } from './guide/guide.controller';
 import { GuideService } from './guide/guide.service';
 import { JobController } from './jobs/job.controller';
@@ -33,7 +35,7 @@ import { SessionService } from './auth/session.service';
 import { TestUserSeeder } from './infrastructure/test-user.seeder';
 
 @Module({
-  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController, SceneryController, GuideController, SupplyController, ModerationController, OpsController, StatusController],
-  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService, SceneryService, GuideService, SupplyService, ModerationService, OpsService, { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor }],
+  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController, SceneryController, GuideController, BoardController, SupplyController, ModerationController, OpsController, StatusController],
+  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService, SceneryService, GuideService, BoardService, SupplyService, ModerationService, OpsService, { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor }],
 })
 export class AppModule {}

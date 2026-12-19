@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <string>
 
 namespace rp::domain {
 
@@ -24,5 +25,23 @@ public:
 private:
     Clock::time_point biteAt_{};
 };
+
+/// What the card of a landed fish says.
+struct CatchCard {
+    std::string title;
+    std::string text;
+    bool best = false;
+};
+
+inline CatchCard catchCard(const std::string& species, int weightG, const std::string& size, bool personalBest,
+                           bool cityRecord) {
+    const int tenths = (weightG + 50) / 100;  // kilograms with one decimal
+    const std::string kilos = std::to_string(tenths / 10) + "," + std::to_string(tenths % 10) + " kg";
+    CatchCard card;
+    card.best = personalBest || cityRecord;
+    card.title = cityRecord ? "¡Récord de la ciudad!" : personalBest ? "¡Récord personal!" : "Pesca";
+    card.text = species + ": " + kilos + (size.empty() ? "" : ", " + size);
+    return card;
+}
 
 }  // namespace rp::domain

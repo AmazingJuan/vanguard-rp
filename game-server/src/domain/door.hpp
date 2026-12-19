@@ -63,7 +63,7 @@ inline std::string doorSign(const Door& door) {
     std::string sign = std::string(theme::kTagGold) + door.name;
     if (door.price > 0) sign += "\n{5CC98A}En venta: $" + std::to_string(door.price);
     if (door.shop) sign += "\n" + std::string(theme::kTagText) + "Tienda abierta";
-    return sign + "\n" + std::string(theme::kTagMuted) + "[F] Entrar   [Y] Opciones";
+    return sign + "\n" + std::string(theme::kTagMuted) + "[Y] o [F] Entrar   mantén Y: opciones";
 }
 
 struct DoorHit {

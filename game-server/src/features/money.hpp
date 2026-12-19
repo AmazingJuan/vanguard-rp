@@ -24,16 +24,14 @@ public:
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
-        interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
-            for (const auto& other : neighbours(tasks_, player)) {
-                options.push_back({"Dar dinero a " + other.name,
-                                   [this, other](IPlayer& p, rp::core::SessionTicket) {
-                                       askAmount(p, other);
-                                   }});
-            }
+        interaction_.addPerson([this](IPlayer&, const Neighbour& other, std::vector<Option>& options) {
+            options.push_back({"Dar dinero a " + other.name,
+                               [this, other](IPlayer& p, rp::core::SessionTicket) { askAmount(p, other); }});
+        });
+        interaction_.add([this](IPlayer&, rp::core::SessionTicket, std::vector<Option>& options) {
             options.push_back({"Ver mi dinero", [this](IPlayer&, rp::core::SessionTicket t) {
                                    showBalance(t);
-                               }});
+                               }, rp::domain::Role::General});
         });
     }
 

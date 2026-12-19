@@ -65,6 +65,7 @@ message ItemResult {
   bool ground_changed = 6;
   string item_name = 7;
   int32 skin = 8;  // an outfit to put on
+  rp.common.Progress progress = 9;
 }
 
 message GroundItem {

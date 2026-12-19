@@ -1,5 +1,8 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { cityDay } from '../common/city-day';
+import type { FactKind } from '../facts/facts';
+import { goalState } from '../goals/goals';
 import { INTERIORS } from '../world/interiors';
 import { DatabaseService } from './database.service';
 
@@ -90,6 +93,49 @@ export class TestUserSeeder implements OnApplicationBootstrap {
        ON CONFLICT (door_id) DO UPDATE SET units = 6, updated_at = NOW()`,
       [TEST_DOORS[2].name],
     );
+
+    await this.errandInProgress();
+    await this.goalProgress();
+  }
+
+  /// The first one comes in with an errand on its second step (the fish are caught,
+  /// they are still to be sold) and a streak of two days. Once a day, never over what is done.
+  private async errandInProgress() {
+    const day = cityDay();
+    const [first] = (await this.db.query<{ id: string }>('SELECT id FROM characters WHERE name = $1', [TEST_USERS[0].character])).rows;
+    const made = await this.db.query(
+      `INSERT INTO errand_days (character_id, day, errands) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+      [first.id, day, ['ivan_ahorro', 'chucho_primero', 'aurelio_mercado']],
+    );
+    if (made.rowCount !== 1) return;
+    await this.db.query(
+      `INSERT INTO facts (character_id, kind, amount, night, weather) VALUES ($1, 'fish', 2, false, 'clear')`,
+      [first.id],
+    );
+    await this.db.query(
+      `INSERT INTO inventory_items (character_id, item, quantity) VALUES ($1, 'fish', 2)
+       ON CONFLICT (character_id, item) DO UPDATE SET quantity = GREATEST(inventory_items.quantity, 2)`,
+      [first.id],
+    );
+    await this.db.query(
+      `INSERT INTO errand_streaks (character_id, days, last_day) VALUES ($1, 2, ($2::date - 1))
+       ON CONFLICT (character_id) DO UPDATE SET days = 2, last_day = ($2::date - 1)
+       WHERE errand_streaks.last_day < $2::date`,
+      [first.id, day],
+    );
+  }
+
+  /// Some of the week's city goal already done by the first one, so the board shows a bar that moves.
+  private async goalProgress() {
+    const [first] = (await this.db.query<{ id: string }>('SELECT id FROM characters WHERE name = $1', [TEST_USERS[0].character])).rows;
+    const state = await goalState(this.db, first.id, cityDay());
+    if (state.mine > 0) return;
+    const [kind, weight] = Object.entries(state.goal.weights)[0] as [FactKind, number];
+    await this.db.query("INSERT INTO facts (character_id, kind, amount, night, weather) VALUES ($1, $2, $3, false, 'clear')", [
+      first.id,
+      kind,
+      Math.max(1, Math.ceil(state.goal.minimum / 2 / weight)),
+    ]);
   }
 
   private async disableTestUsers() {

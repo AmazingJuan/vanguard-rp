@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../infrastructure/database.service';
 import { Status } from '../common/status';
+import { credit } from '../payday/payday';
+import { activeCredit } from '../payday/payday.rules';
 import { HOSPITAL, MAX_CHARACTERS, STARTING_SKIN } from './character.rules';
 
 const RP_NAME_REGEX = /^(?=.{3,24}$)[A-Z][a-z]+_[A-Z][a-z]+$/;
@@ -164,32 +166,52 @@ export class CharacterService {
     const health = dead ? 100 : Math.min(data.health, 100);
     const armor = dead ? 0 : Math.min(Math.max(data.armor, 0), 100);
     const pos = transform?.position;
-    const res = await this.db.query(
-      `UPDATE characters
-       SET health = $1,
-           armor = $2,
-           pos_x = COALESCE($3, pos_x),
-           pos_y = COALESCE($4, pos_y),
-           pos_z = COALESCE($5, pos_z),
-           angle = COALESCE($6, angle),
-           interior = COALESCE($7, interior),
-           virtual_world = COALESCE($8, virtual_world),
-           updated_at = NOW()
-       WHERE id = $9 AND account_id = $10`,
-      [
-        health,
-        armor,
-        pos?.x ?? null,
-        pos?.y ?? null,
-        pos?.z ?? null,
-        transform?.angle ?? null,
-        transform?.interior ?? null,
-        transform?.virtualWorld ?? null,
-        data.characterId,
-        accountId,
-      ],
-    );
+    return this.db.withTransaction(async (client) => {
+      // Locked: the pay for time played is added to what the last save left.
+      const before = await client.query<{
+        pos_x: number; pos_y: number; pos_z: number; interior: number; elapsed: string; worked: boolean;
+      }>(
+        `SELECT pos_x, pos_y, pos_z, interior, EXTRACT(EPOCH FROM NOW() - updated_at) AS elapsed,
+                EXISTS (SELECT 1 FROM facts f WHERE f.character_id = characters.id AND f.created_at > characters.updated_at) AS worked
+         FROM characters WHERE id = $1 AND account_id = $2 FOR NO KEY UPDATE`,
+        [data.characterId, accountId],
+      );
+      if (!before.rows[0]) return { status: Status.NOT_FOUND };
+      await client.query(
+        `UPDATE characters
+         SET health = $1,
+             armor = $2,
+             pos_x = COALESCE($3, pos_x),
+             pos_y = COALESCE($4, pos_y),
+             pos_z = COALESCE($5, pos_z),
+             angle = COALESCE($6, angle),
+             interior = COALESCE($7, interior),
+             virtual_world = COALESCE($8, virtual_world),
+             updated_at = NOW()
+         WHERE id = $9`,
+        [
+          health,
+          armor,
+          pos?.x ?? null,
+          pos?.y ?? null,
+          pos?.z ?? null,
+          transform?.angle ?? null,
+          transform?.interior ?? null,
+          transform?.virtualWorld ?? null,
+          data.characterId,
+        ],
+      );
 
-    return { status: res.rowCount ? Status.OK : Status.NOT_FOUND };
+      if (dead || !pos) return { status: Status.OK };
+      const was = before.rows[0];
+      const seconds = activeCredit(
+        Number(was.elapsed),
+        { x: was.pos_x, y: was.pos_y, z: was.pos_z, interior: was.interior },
+        { ...pos, interior: transform?.interior ?? was.interior },
+        was.worked,
+      );
+      const pay = await credit(client, data.characterId, seconds);
+      return { status: Status.OK, cash: pay.cash ?? 0, progress: { notes: pay.notes } };
+    });
   }
 }

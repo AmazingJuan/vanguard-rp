@@ -8,7 +8,7 @@ const { Client } = require('pg');
 
 const root = process.env.PROTO_DIR ?? join(__dirname, '..', '..', 'proto');
 const pkg = grpc.loadPackageDefinition(
-  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto', 'admin/admin.proto', 'economy/economy.proto', 'world/world.proto', 'inventory/inventory.proto', 'jobs/jobs.proto', 'vehicles/vehicles.proto', 'scenery/scenery.proto', 'guide/guide.proto', 'supply/supply.proto', 'moderation/moderation.proto', 'ops/ops.proto'], {
+  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto', 'admin/admin.proto', 'economy/economy.proto', 'world/world.proto', 'inventory/inventory.proto', 'jobs/jobs.proto', 'vehicles/vehicles.proto', 'scenery/scenery.proto', 'guide/guide.proto', 'board/board.proto', 'supply/supply.proto', 'moderation/moderation.proto', 'ops/ops.proto'], {
     includeDirs: [root],
     defaults: true,
   }),
@@ -25,6 +25,7 @@ const jobs = new pkg.jobs.JobService(address, creds);
 const vehicles = new pkg.vehicles.VehicleService(address, creds);
 const scenery = new pkg.scenery.SceneryService(address, creds);
 const guide = new pkg.guide.GuideService(address, creds);
+const board = new pkg.board.BoardService(address, creds);
 const supply = new pkg.supply.SupplyService(address, creds);
 const moderation = new pkg.moderation.ModerationService(address, creds);
 const ops = new pkg.ops.OpsService(address, creds);
@@ -58,12 +59,15 @@ async function newCharacter(session) {
   return res.character.id;
 }
 
-module.exports = { grpc, auth, admin, economy, world, inventory, jobs, vehicles, scenery, characters, guide, supply, moderation, ops, call, letters, newAccount, newCharacter };
+module.exports = { grpc, auth, admin, economy, world, inventory, jobs, vehicles, scenery, characters, guide, board, supply, moderation, ops, call, letters, newAccount, newCharacter };
 
 /// A logged-in person with a character, ready to use as a request's caller fields.
+/// Without errands for the day, which would pay at unexpected moments: see `errands`.
 async function player() {
   const { session } = await newAccount();
-  return { ...session, characterId: await newCharacter(session) };
+  const who = { ...session, characterId: await newCharacter(session) };
+  if (process.env.DATABASE_URL) await module.exports.quiet(who);
+  return who;
 }
 
 /// Runs a query against the database, when the tests can reach it.
@@ -86,3 +90,34 @@ async function staffPlayer(level) {
 module.exports.player = player;
 module.exports.staffPlayer = staffPlayer;
 module.exports.sql = sql;
+
+/// Gives the person these errands today (none by default), so that tests counting
+/// money are not surprised by one being completed on the way.
+async function errands(who, ids = []) {
+  const { cityDay } = require('../dist/common/city-day');
+  await sql(
+    `INSERT INTO errand_days (character_id, day, errands) VALUES ($1, $2, $3)
+     ON CONFLICT (character_id, day) DO UPDATE SET errands = EXCLUDED.errands`,
+    [who.characterId, cityDay(), ids],
+  );
+  return who;
+}
+
+module.exports.errands = errands;
+module.exports.quiet = (who) => errands(who);
+
+/// Catches one fish for real (Hook, then Land won), skipping the waiting the fight would take.
+async function fishOnce(who, at = require('../dist/jobs/job.rules').FISHING_SPOT) {
+  for (let i = 0; i < 40; i++) {
+    await sql("UPDATE job_progress SET last_at = NOW() - INTERVAL '1 minute' WHERE character_id = $1 AND job = 'fishing'", [who.characterId]);
+    const hook = await call(module.exports.jobs, 'Hook', { ...who, at });
+    if (hook.status !== 1) return hook;
+    if (!hook.bite) continue;
+    await sql("UPDATE fish_hooks SET hooked_at = NOW() - make_interval(secs => (fatigue_ms + 1000) / 1000.0) WHERE character_id = $1", [who.characterId]);
+    const landed = await call(module.exports.jobs, 'Land', { ...who, at, won: true, durationMs: hook.fatigueMs });
+    await sql("UPDATE job_progress SET last_at = NOW() - INTERVAL '1 minute' WHERE character_id = $1 AND job = 'fishing'", [who.characterId]);
+    return landed;
+  }
+  throw new Error('nothing ever bit');
+}
+module.exports.fishOnce = fishOnce;

@@ -51,10 +51,10 @@ public:
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
             options.push_back({"GPS: ir a un sitio",
-                               [this](IPlayer& p, rp::core::SessionTicket) { choose(p); }});
+                               [this](IPlayer& p, rp::core::SessionTicket) { choose(p); }, rp::domain::Role::General});
             if (marks_.count(player.getID())) {
                 options.push_back({"GPS: quitar la marca",
-                                   [this](IPlayer& p, rp::core::SessionTicket) { clear(p); }});
+                                   [this](IPlayer& p, rp::core::SessionTicket) { clear(p); }, rp::domain::Role::General});
             }
         });
     }
@@ -80,6 +80,9 @@ public:
         marks_.insert_or_assign(player.getID(), Mark{place, std::move(onArrive)});
         refresh(player, place);
     }
+
+    /// Whether something is being guided to right now.
+    bool marked(IPlayer& player) const { return marks_.count(player.getID()) > 0; }
 
     void clear(IPlayer& player) {
         if (!marks_.erase(player.getID())) return;

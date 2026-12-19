@@ -19,6 +19,7 @@ struct ItemResult {
     bool groundChanged;
     std::string itemName;
     int skin = 0;  // to put on, when not zero
+    rp::common::Progress progress;  // levels gained, errands done
 };
 
 struct Shop {
@@ -134,7 +135,8 @@ private:
         rp::inventory::ItemResult r;
         rpc_.call(*stub_, method, request, r);
         return {r.status() == rp::common::STATUS_CODE_OK, r.message(), r.heal(), r.armor(), r.cash(),
-                r.ground_changed(), r.item_name(), r.skin()};
+                r.ground_changed(), r.item_name(), r.skin(),
+                r.progress()};
     }
 
     template <typename List>

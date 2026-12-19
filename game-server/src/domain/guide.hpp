@@ -20,10 +20,10 @@ inline GuideText guideText(GuideStep step, bool carrying) {
                     "Pulsa T y saluda: te oye quien esté cerca. Con /me cuentas lo que haces."};
         case GuideStep::Depot:
             return {"Meta: ve a la central de reparto",
-                    "Gana tu primer dinero: sigue la marca roja hasta la central de reparto."};
+                    "Gana tu primer dinero: sigue la marca roja hasta la central de reparto y párate en su icono."};
         case GuideStep::Deliver:
             if (carrying) return {"Meta: entrega el paquete", "Sigue la marca del radar y entrega el paquete."};
-            return {"Meta: recoge tu paquete", "Tienes un paquete pendiente: recógelo en la central de reparto."};
+            return {"Meta: recoge tu paquete", "Tienes un paquete pendiente: pisa el icono de la central de reparto y recógelo."};
         case GuideStep::Done:
             break;
     }

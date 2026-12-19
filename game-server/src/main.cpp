@@ -8,6 +8,9 @@
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
 #include "features/anticheat.hpp"
+#include "features/board.hpp"
+#include "features/feed.hpp"
+#include "features/townsfolk.hpp"
 #include "features/delivery.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
@@ -20,22 +23,26 @@
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
 #include "features/inventory.hpp"
+#include "features/key_hints.hpp"
 #include "features/landmarks.hpp"
 #include "features/moderation.hpp"
 #include "features/medical.hpp"
 #include "features/money.hpp"
 #include "features/panels.hpp"
+#include "features/skill_bar.hpp"
 #include "features/persistence.hpp"
 #include "features/roleplay_chat.hpp"
 #include "features/scenery.hpp"
 #include "features/session_keeper.hpp"
 #include "features/social.hpp"
+#include "features/spots.hpp"
 #include "features/spectator.hpp"
 #include "features/staff_commands.hpp"
 #include "features/telemetry.hpp"
 #include "features/teleport.hpp"
 #include "features/vehicle_menu.hpp"
 #include "features/vehicles.hpp"
+#include "features/world_time.hpp"
 
 namespace {
 
@@ -62,6 +69,7 @@ public:
         checkpoints_ = components->queryComponent<ICheckpointsComponent>();
         pickups_ = components->queryComponent<IPickupsComponent>();
         labels_ = components->queryComponent<ITextLabelsComponent>();
+        actors_ = components->queryComponent<IActorsComponent>();
         vehicles_ = components->queryComponent<IVehiclesComponent>();
         textDraws_ = components->queryComponent<ITextDrawsComponent>();
         io_ = std::make_unique<rp::core::AsyncDispatcher>(4);
@@ -87,6 +95,8 @@ public:
         sceneryGateway_ = std::make_unique<rp::infrastructure::SceneryGateway>(*rpc_);
 
         guideGateway_ = std::make_unique<rp::infrastructure::GuideGateway>(*rpc_);
+
+        boardGateway_ = std::make_unique<rp::infrastructure::BoardGateway>(*rpc_);
 
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
@@ -120,17 +130,19 @@ public:
         features_.push_back(std::move(spectator));
         features_.push_back(std::move(staff));
 
-        features_.push_back(std::make_unique<rp::features::Social>(*tasks_, *interaction));
+        features_.push_back(std::make_unique<rp::features::Social>(*tasks_, *interaction, talking));
+        auto spots = std::make_unique<rp::features::Spots>(*tasks_, pickups_, labels_, *dialogs, *interaction);
+        auto& placing = *spots;
+        features_.push_back(std::move(spots));
         auto hud = std::make_unique<rp::features::Hud>(*tasks_);
         auto gps = std::make_unique<rp::features::Gps>(*tasks_, checkpoints_, *dialogs, *hud, *interaction);
         rp::features::addLandmarks(*gps);
-        auto doors = std::make_unique<rp::features::Doors>(*tasks_, *world_, pickups_, labels_, *dialogs,
-                                                           *interaction, *hud, *gps);
-        auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, pickups_, labels_,
-                                                                   *dialogs, *panels, *interaction, *hud,
-                                                                   *doors, wardrobe);
-        auto delivery = std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, pickups_, labels_,
-                                                                 *interaction, *hud, *gps);
+        auto doors = std::make_unique<rp::features::Doors>(*tasks_, *world_, placing, *dialogs, *interaction, *hud,
+                                                           *gps);
+        auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, placing, *dialogs, *panels,
+                                                                   *interaction, *hud, *doors, wardrobe, talking);
+        auto delivery = std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, placing, *interaction,
+                                                                 *hud, *gps, *panels, talking);
         auto guide = std::make_unique<rp::features::Guide>(*tasks_, *guideGateway_, *delivery, *gps, *hud);
         entering.onArrived([&g = *guide, &moderating](rp::core::SessionTicket ticket) {
             g.arrived(ticket);
@@ -140,18 +152,31 @@ public:
         delivery->onChange([&g = *guide](IPlayer& player) { g.worked(player); });
         features_.push_back(std::move(delivery));
         features_.push_back(std::move(guide));
-        features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps));
-        features_.push_back(std::make_unique<rp::features::Freight>(*tasks_, *supply_, vehicles_, pickups_, labels_,
+        auto skillBar = std::make_unique<rp::features::SkillBar>(*tasks_);
+        auto fishing = std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps, *skillBar,
+                                                               *panels, talking);
+        // Nothing starts under someone who is fishing or in a skill test.
+        placing.blockWhen([&f = *fishing](IPlayer& p) { return f.busy(p); });
+        placing.blockWhen([&b = *skillBar](IPlayer& p) { return b.active(p); });
+        features_.push_back(std::move(fishing));
+        features_.push_back(std::move(skillBar));
+        features_.push_back(std::make_unique<rp::features::Freight>(*tasks_, *supply_, vehicles_, placing, *dialogs,
                                                                     *interaction, *hud, *gps));
         auto cars = std::make_unique<rp::features::Vehicles>(*tasks_, *vehicleGateway_, vehicles_, *hud);
-        features_.push_back(std::make_unique<rp::features::VehicleMenu>(*tasks_, *vehicleGateway_, *cars, pickups_,
-                                                                        labels_, *dialogs, *interaction, *hud, *gps));
+        features_.push_back(std::make_unique<rp::features::VehicleMenu>(*tasks_, *vehicleGateway_, *cars, placing,
+                                                                        *dialogs, *interaction, *hud, *gps, talking));
         features_.push_back(std::move(cars));
         features_.push_back(std::make_unique<rp::features::Teleport>(*tasks_, *admin_, *dialogs, *gps));
         auto help = std::make_unique<rp::features::Help>(*tasks_, *doors, *gps, *interaction);
         features_.push_back(std::move(doors));
         features_.push_back(std::move(inventory));
         features_.push_back(std::move(help));  // last in the Y menu
+        features_.push_back(std::make_unique<rp::features::Board>(*tasks_, *boardGateway_, *panels, *gps, *interaction));
+        features_.push_back(std::make_unique<rp::features::Feed>(*tasks_, *gps));
+        features_.push_back(std::make_unique<rp::features::Townsfolk>(*tasks_, *boardGateway_, actors_, labels_,
+                                                                      *interaction, *gps, *panels));
+        features_.push_back(std::make_unique<rp::features::KeyHints>(*tasks_, *interaction, *dialogs));
+        features_.push_back(std::make_unique<rp::features::WorldTime>(*tasks_));
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
         features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
         features_.push_back(std::move(moderation));
@@ -173,6 +198,7 @@ public:
         if (component == checkpoints_) checkpoints_ = nullptr;
         if (component == pickups_) pickups_ = nullptr;
         if (component == labels_) labels_ = nullptr;
+        if (component == actors_) actors_ = nullptr;
         if (component == vehicles_) vehicles_ = nullptr;
         if (component == textDraws_) textDraws_ = nullptr;
     }
@@ -213,6 +239,7 @@ private:
     ICheckpointsComponent* checkpoints_ = nullptr;
     IPickupsComponent* pickups_ = nullptr;
     ITextLabelsComponent* labels_ = nullptr;
+    IActorsComponent* actors_ = nullptr;
     IVehiclesComponent* vehicles_ = nullptr;
     ITextDrawsComponent* textDraws_ = nullptr;
     rp::core::SessionRegistry sessions_;
@@ -221,6 +248,7 @@ private:
     std::unique_ptr<rp::infrastructure::CharacterGateway> characters_;
     std::unique_ptr<rp::infrastructure::SceneryGateway> sceneryGateway_;
     std::unique_ptr<rp::infrastructure::GuideGateway> guideGateway_;
+    std::unique_ptr<rp::infrastructure::BoardGateway> boardGateway_;
     std::unique_ptr<rp::infrastructure::AdminGateway> admin_;
     std::unique_ptr<rp::infrastructure::ModerationGateway> moderationGateway_;
     std::unique_ptr<rp::infrastructure::EconomyGateway> economy_;

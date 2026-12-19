@@ -26,7 +26,7 @@ public:
     void attach() override {
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
         interaction_.add([this](IPlayer&, rp::core::SessionTicket, std::vector<Option>& options) {
-            options.push_back({"Ayuda", [this](IPlayer& p, rp::core::SessionTicket) { help(p); }});
+            options.push_back({"Ayuda", [this](IPlayer& p, rp::core::SessionTicket) { help(p); }, rp::domain::Role::General});
         });
     }
 
@@ -57,7 +57,8 @@ private:
     void help(IPlayer& player) {
         namespace theme = rp::domain::theme;
         PlayerTasks::say(player, std::string(rp::domain::tipFor(around(player))), theme::kGold);
-        PlayerTasks::say(player, "Teclas: Y interactuar, N mochila, F puertas. /gps, /dinero, /guia, /reglas, /bug");
+        PlayerTasks::say(player, "Teclas: Y (toque) puertas, hablar y recoger; apunta a alguien y Y: acciones con esa persona; Y (mantener) más opciones; N mochila; F puertas.");
+        PlayerTasks::say(player, "Los trabajos y las tiendas se abren al pisar su icono. /tablon, /gps, /guia, /reglas, /bug");
         PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g /s. Preguntar a todos: /duda texto",
                          theme::kMuted);
     }

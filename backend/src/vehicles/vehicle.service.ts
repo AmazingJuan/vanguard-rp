@@ -6,6 +6,7 @@ import { Status } from '../common/status';
 import { charge, lockBalances, reward } from '../economy/ledger';
 import { DatabaseService } from '../infrastructure/database.service';
 import { itemType } from '../inventory/items';
+import { record } from '../facts/facts';
 import { add, known, lockPockets, remove } from '../inventory/pockets';
 import {
   FUEL_PRICE,
@@ -196,7 +197,8 @@ export class VehicleService {
       }
       const message = await this.apply(client, action, row, who, req.targetCharacterId, price);
       if (action === VehicleAction.SELL) return { message, removedId: row.id };
-      return { message, vehicle: view((await this.find(client, row.id))!) };
+      const progress = !paying ? undefined : await record(client, who.id, action === VehicleAction.REFUEL ? 'refuel' : 'repair');
+      return { message, vehicle: view((await this.find(client, row.id))!), progress };
     });
   }
 

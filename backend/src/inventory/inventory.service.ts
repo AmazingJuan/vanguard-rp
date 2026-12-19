@@ -4,12 +4,16 @@ import { Caller, CallerService } from '../auth/caller.service';
 import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { charge, lockBalances, reward } from '../economy/ledger';
+import { record } from '../facts/facts';
 import { DatabaseService } from '../infrastructure/database.service';
+import { isSpeciesItem } from '../jobs/species.rules';
 import { CLOTHES_SHOP, OUTFIT_PREFIX, OUTFITS, outfitOf } from './clothes';
 import { GROUND_TTL_MINUTES, itemType, shopOf } from './items';
 import { add, known, lockPockets, remove } from './pockets';
 import { foodAt, stockShop, takeFood } from '../supply/stock';
 import { FOOD } from '../supply/supply.rules';
+
+const isFish = (key: string) => key === 'fish' || key === 'big_fish' || isSpeciesItem(key);
 
 export interface ItemRequest extends Caller {
   item: string;
@@ -134,8 +138,9 @@ export class InventoryService {
       if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no venden eso');
       if (FOOD.includes(req.item)) await takeFood(client, req.doorId);
       await add(client, me, req.item);
-      const balances = await charge(client, me, price, 'shop_purchase');
-      return { cash: balances.cash, itemName: known(req.item).name };
+      await charge(client, me, price, 'shop_purchase');
+      const progress = FOOD.includes(req.item) ? await record(client, me, 'food_bought') : undefined;
+      return { itemName: known(req.item).name, progress };
     });
   }
 
@@ -146,8 +151,9 @@ export class InventoryService {
       await remove(client, me, req.item);
       // What the shop buys is food for its shelves: fishing feeds the same chain.
       await stockShop(client, req.doorId, 1);
-      const balances = await reward(client, me, price, 'shop_sale');
-      return { cash: balances.cash, itemName: known(req.item).name };
+      await reward(client, me, price, 'shop_sale');
+      const progress = isFish(req.item) ? await record(client, me, 'fish_sold') : undefined;
+      return { itemName: known(req.item).name, progress };
     });
   }
 
@@ -179,10 +185,14 @@ export class InventoryService {
       'INSERT INTO wardrobe (character_id, skin_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
       [characterId, outfit.skin],
     );
-    if (owned.rowCount === 1) await charge(client, characterId, outfit.price, 'clothes');
+    let progress;
+    if (owned.rowCount === 1) {
+      await charge(client, characterId, outfit.price, 'clothes');
+      progress = await record(client, characterId, 'clothes');
+    }
     await client.query('UPDATE characters SET skin_id = $2 WHERE id = $1', [characterId, outfit.skin]);
     const { cash } = await lockBalances(client, characterId);
-    return { cash, itemName: outfit.name, skin: outfit.skin };
+    return { cash, itemName: outfit.name, skin: outfit.skin, progress };
   }
 
   /// Price 0 marks what is already in the wardrobe.

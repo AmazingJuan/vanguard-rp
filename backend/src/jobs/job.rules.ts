@@ -47,9 +47,10 @@ export function deliveryPay(metres: number, level: number): number {
 
 export type Catch = 'fish' | 'big_fish' | null;
 
-/// `roll` is uniform in [0, 1). Experience makes big ones likelier.
-export function catchFor(roll: number, level: number): Catch {
+/// `roll` is uniform in [0, 1). Experience makes big ones likelier, and rain
+/// makes fewer casts come back empty (one in ten instead of one in five).
+export function catchFor(roll: number, level: number, raining = false): Catch {
   const big = 0.1 + level * 0.02;
   if (roll < big) return 'big_fish';
-  return roll < 0.8 ? 'fish' : null;
+  return roll < (raining ? 0.9 : 0.8) ? 'fish' : null;
 }

@@ -1,3 +1,5 @@
+import { itemTypes } from '../jobs/species.rules';
+
 /// The catalogue: what exists, how much fits in a pocket and what it does.
 export interface ItemType {
   name: string;
@@ -6,6 +8,8 @@ export interface ItemType {
   heal?: number;
   armor?: number;
 }
+
+const fishItems = itemTypes();
 
 export const ITEMS: Record<string, ItemType> = {
   sandwich: { name: 'Bocadillo', max: 10, model: 2663, heal: 25 },
@@ -16,6 +20,8 @@ export const ITEMS: Record<string, ItemType> = {
   rod: { name: 'Caña de pescar', max: 1, model: 18632 },
   fish: { name: 'Pescado', max: 20, model: 19630 },
   big_fish: { name: 'Pez grande', max: 10, model: 1604 },
+  // One item per species and size (see jobs/species.rules.ts): they stack by what they are worth.
+  ...fishItems.items,
 };
 
 export const itemType = (key: string): ItemType | undefined =>
@@ -30,7 +36,8 @@ interface Shop {
 export const SHOPS: Record<string, Shop> = {
   'Tienda 24/7': {
     sells: { sandwich: 8, soda: 4, medkit: 60, rod: 120 },
-    buys: { fish: 8, big_fish: 35 },
+    // The old ones keep their value; the species are paid by size.
+    buys: { fish: 8, big_fish: 35, ...fishItems.buys },
   },
   'Pizzería': { sells: { pizza: 18, soda: 4 }, buys: {} },
   Hamburguesería: { sells: { sandwich: 8, soda: 4 }, buys: {} },

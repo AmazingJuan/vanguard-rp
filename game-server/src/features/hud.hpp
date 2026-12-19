@@ -10,15 +10,19 @@
 #include <vector>
 
 #include "domain/theme.hpp"
+#include "domain/world_clock.hpp"
 #include "domain/zones.hpp"
 #include "features/draw.hpp"
 #include "features/feature.hpp"
 #include "features/player_tasks.hpp"
+#include "features/world_time.hpp"
 
 namespace rp::features {
 
-/// What is always on screen (brand and where you are) and short notices that
-/// fade away. The money counter is the game's own.
+using rp::domain::Rect;
+
+/// What is always on screen (brand, where you are and the city's hour) and short
+/// notices that fade away. The money counter is the game's own.
 class Hud final : public Feature {
 public:
     explicit Hud(PlayerTasks& tasks) : tasks_(tasks) {}
@@ -40,9 +44,10 @@ public:
         Screen& screen = screens_[player.getID()];
         screen.noticeUntil = Time::now() + kNoticeTime;
         clear(*draws, screen.notice);
-        screen.notice = {draw::box(*draws, {200.0f, 366.0f, 240.0f, 20.0f}, theme::kPanel),
-                         draw::box(*draws, {200.0f, 386.0f, 240.0f, 2.0f}, theme::kGold),
-                         draw::text(*draws, {320.0f, 370.5f}, theme::fit(text, 44), 1.15f, theme::kText,
+        const Rect at = rp::domain::screen::kNotice;
+        screen.notice = {draw::box(*draws, {at.x, at.y, at.w, at.h - 2.0f}, theme::kPanel),
+                         draw::box(*draws, {at.x, at.y + at.h - 2.0f, at.w, 2.0f}, theme::kGold),
+                         draw::text(*draws, {at.x + at.w / 2.0f, at.y + 4.5f}, theme::fit(text, 40), 1.15f, theme::kText,
                                     TextDrawAlignment_Center)};
     }
 
@@ -55,6 +60,7 @@ public:
         }
         if (now - lastRefresh_ < kRefresh) return;
         lastRefresh_ = now;
+        clock_ = rp::domain::clockText(rp::domain::gameTime(unixNow()));
         for (IPlayer* player : tasks_.core.getPlayers().players()) {
             if (tasks_.inWorld(player->getID())) refresh(*player);
         }
@@ -71,6 +77,9 @@ private:
     struct Screen {
         std::vector<int> place;
         std::vector<int> notice;
+        int clock = -1;
+        float top = 0.0f;  // of the column, where the clock hangs
+        std::string clockShown;
         std::string shown;
         std::string guide;
         std::string status;
@@ -95,7 +104,10 @@ private:
         const Vector3 at = player.getPosition();
         const std::string zone(player.getInterior() ? "Interior" : rp::domain::zoneName(at.x, at.y));
         const std::string says = zone + "\n" + screen.objective + "\n" + screen.guide + "\n" + screen.status;
-        if (says == screen.shown && !screen.place.empty()) return;
+        if (says == screen.shown && !screen.place.empty()) {
+            if (clock_ != screen.clockShown) paintClock(*draws, screen);
+            return;
+        }
         screen.shown = says;
         clear(*draws, screen.place);
         std::vector<const std::string*> extra;
@@ -103,7 +115,7 @@ private:
             if (!line->empty()) extra.push_back(line);
         }
         const float height = 24.0f + 12.0f * static_cast<float>(extra.size());
-        const float top = 442.0f - height;
+        const float top = rp::domain::screen::kZone.y + rp::domain::screen::kZone.h - height;
         screen.place = {
             draw::box(*draws, {230.0f, top, 180.0f, height}, theme::kPanel),
             draw::box(*draws, {230.0f, top, 180.0f, 2.0f}, theme::kGold),
@@ -116,10 +128,22 @@ private:
                                               TextDrawAlignment_Center));
             y += 12.0f;
         }
+        screen.top = top;
+        paintClock(*draws, screen);
+    }
+
+    /// The hour of the city, in the corner of the column; it changes every few seconds
+    /// and only this draw is made again.
+    void paintClock(IPlayerTextDrawData& draws, Screen& screen) {
+        if (screen.clock >= 0) draws.release(screen.clock);
+        screen.clockShown = clock_;
+        screen.clock = draw::text(draws, {404.0f, screen.top + 3.0f}, clock_, 0.8f, rp::domain::theme::kMuted,
+                                  TextDrawAlignment_Right);
     }
 
     PlayerTasks& tasks_;
     std::unordered_map<int, Screen> screens_;
+    std::string clock_ = "00:00";
     TimePoint lastRefresh_{};
 };
 

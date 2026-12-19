@@ -109,3 +109,14 @@ TEST(VehicleTest, PricesShowOnlyWhereMoneyMoves) {
     EXPECT_EQ(rp::domain::vehicleActionLabel({VehicleAction::Refuel, 45}), "Repostar ($45)");
     EXPECT_EQ(rp::domain::vehicleActionLabel({VehicleAction::Lock, 0}), "Cerrar con llave");
 }
+
+TEST(Fishing, TheCardSaysSpeciesWeightAndSizeAndHighlightsRecords) {
+    const auto plain = rp::domain::catchCard("Lubina", 1450, "mediano", false, false);
+    EXPECT_FALSE(plain.best);
+    EXPECT_EQ(plain.title, "Pesca");
+    EXPECT_EQ(plain.text, "Lubina: 1,5 kg, mediano");
+    const auto mine = rp::domain::catchCard("Atún", 30000, "grande", true, false);
+    EXPECT_TRUE(mine.best);
+    EXPECT_EQ(mine.title, "¡Récord personal!");
+    EXPECT_EQ(rp::domain::catchCard("Atún", 30000, "grande", true, true).title, "¡Récord de la ciudad!");
+}

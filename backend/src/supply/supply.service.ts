@@ -4,30 +4,28 @@ import { Caller, CallerService } from '../auth/caller.service';
 import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { lockBalances, reward } from '../economy/ledger';
+import { record } from '../facts/facts';
 import { DatabaseService } from '../infrastructure/database.service';
-import { shopOf } from '../inventory/items';
 import { lockPockets } from '../inventory/pockets';
 import { Point, REACH, distance, levelFor } from '../jobs/job.rules';
-import { stockShop } from './stock';
+import { neediestShop, stockShop } from './stock';
 import {
-  FOOD,
   FREIGHT_MINUTES,
   FREIGHT_REACH,
-  HARVEST_COOLDOWN_SECONDS,
+  freightFactor,
+  harvestCooldown,
   HARVEST_PAY,
-  MIN_LOAD,
-  SHOP_CAPACITY,
-  SHOP_OPENING_STOCK,
   TRUCK_SPEED,
   WAREHOUSE,
   WAREHOUSE_CAPACITY,
   freightPay,
   loadFor,
-  refilled,
 } from './supply.rules';
 
 export interface SupplyRequest extends Caller {
   at?: Point;
+  score?: number;
+  condition?: number;
 }
 
 interface Freight {
@@ -41,6 +39,7 @@ interface Freight {
   out_z: number;
   early: boolean;
   expired: boolean;
+  condition: number;
 }
 
 @Injectable()
@@ -50,13 +49,13 @@ export class SupplyService {
     private readonly callers: CallerService,
   ) {}
 
-  harvest(req: SupplyRequest) {
+  harvest(req: SupplyRequest & { score?: number }) {
     return this.locked(req, async (client, me) => {
       this.requireAt(req, WAREHOUSE, REACH, 'Tienes que estar en el almacén de alimentos');
       const rest = await client.query(
         `SELECT 1 FROM job_progress WHERE character_id = $1 AND job = 'packing'
          AND last_at > NOW() - make_interval(secs => $2)`,
-        [me, HARVEST_COOLDOWN_SECONDS],
+        [me, harvestCooldown(Number(req.score ?? 0))],
       );
       if (rest.rows.length) throw new Rejected(Status.TOO_MANY_ATTEMPTS, 'Aún estás cerrando la caja anterior');
       const packed = await client.query<{ stock: number }>(
@@ -67,8 +66,9 @@ export class SupplyService {
         throw new Rejected(Status.VALIDATION_ERROR, 'El almacén está lleno: hace falta llevar cajas a las tiendas');
       }
       await this.advance(client, me, 'packing');
+      const progress = await record(client, me, 'packing', { at: req.at });
       const { cash } = await reward(client, me, HARVEST_PAY, 'job_packing');
-      return { paid: HARVEST_PAY, cash, stock: packed.rows[0].stock };
+      return { paid: HARVEST_PAY, cash, stock: packed.rows[0].stock, progress };
     });
   }
 
@@ -80,7 +80,8 @@ export class SupplyService {
       const parcel = await client.query('SELECT 1 FROM deliveries WHERE character_id = $1', [me]);
       if (parcel.rows.length) throw new Rejected(Status.VALIDATION_ERROR, 'Primero entrega o devuelve tu paquete');
 
-      const shop = await this.neediestShop(client);
+      const shop = await neediestShop(client);
+      if (!shop) throw new Rejected(Status.NOT_FOUND, 'Las tiendas están llenas: vuelve más tarde');
       const units = loadFor(shop.units);
       const store = await client.query<{ stock: number }>('SELECT stock FROM warehouse WHERE id = 1 FOR UPDATE');
       const packed = Math.min(units, store.rows[0].stock);
@@ -108,6 +109,7 @@ export class SupplyService {
         position: { x: f.out_x, y: f.out_y, z: f.out_z },
         pay: Number(f.pay),
         units: f.units,
+        condition: f.condition,
       };
     });
   }
@@ -126,9 +128,12 @@ export class SupplyService {
       await client.query('DELETE FROM freights WHERE character_id = $1', [me]);
       await stockShop(client, f.door_id, f.units);
       const completed = await this.advance(client, me, 'freight');
-      const paid = Number(f.pay);
+      const progress = await record(client, me, 'freight', { at: req.at });
+      // The cargo can only be worse than it was; the game says how it is.
+      const condition = Math.min(f.condition, Math.max(0, Math.min(100, Math.floor(Number(req.condition ?? 0)))));
+      const paid = Math.round(Number(f.pay) * freightFactor(condition));
       const { cash } = await reward(client, me, paid, 'job_freight');
-      return { paid, cash, level: levelFor(completed) };
+      return { paid, cash, level: levelFor(completed), progress, condition };
     });
   }
 
@@ -148,43 +153,9 @@ export class SupplyService {
     });
   }
 
-  /// The shop with most room on its shelves, counting what is already on the way.
-  private async neediestShop(client: PoolClient) {
-    const res = await client.query<{
-      id: number; name: string; interior_name: string; out_x: number; out_y: number; out_z: number;
-      units: number | null; elapsed: string | null; coming: string;
-    }>(
-      `SELECT d.id, d.name, d.interior_name, d.out_x, d.out_y, d.out_z, s.units,
-              EXTRACT(EPOCH FROM NOW() - s.updated_at) AS elapsed,
-              (SELECT COALESCE(SUM(f.units), 0) FROM freights f
-                 WHERE f.door_id = d.id AND f.started_at > NOW() - make_interval(mins => $1)) AS coming
-       FROM doors d LEFT JOIN shop_stock s ON s.door_id = d.id ORDER BY d.id`,
-      [FREIGHT_MINUTES],
-    );
-    const shops = res.rows
-      .filter((r) => Object.keys(shopOf(r.interior_name)?.sells ?? {}).some((item) => FOOD.includes(item)))
-      .map((r) => {
-        const shelves =
-          r.units === null
-            ? SHOP_OPENING_STOCK
-            : refilled({ units: r.units, elapsed: Number(r.elapsed) }).units;
-        return {
-          id: r.id,
-          name: r.name,
-          position: { x: r.out_x, y: r.out_y, z: r.out_z },
-          units: Math.min(SHOP_CAPACITY, shelves + Number(r.coming)),
-        };
-      })
-      .sort((a, b) => a.units - b.units);
-    if (!shops[0] || loadFor(shops[0].units) < MIN_LOAD) {
-      throw new Rejected(Status.NOT_FOUND, 'Las tiendas están llenas: vuelve más tarde');
-    }
-    return shops[0];
-  }
-
   private async freight(client: PoolClient, characterId: string): Promise<Freight | undefined> {
     const res = await client.query<Freight>(
-      `SELECT f.door_id, f.units, f.packed, f.pay, d.name, d.out_x, d.out_y, d.out_z,
+      `SELECT f.door_id, f.units, f.packed, f.pay, f.condition, d.name, d.out_x, d.out_y, d.out_z,
               NOW() < f.not_before AS early,
               NOW() > f.started_at + make_interval(mins => $2) AS expired
        FROM freights f JOIN doors d ON d.id = f.door_id WHERE f.character_id = $1`,

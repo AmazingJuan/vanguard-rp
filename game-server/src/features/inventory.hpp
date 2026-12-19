@@ -2,9 +2,6 @@
 
 #include <sdk.hpp>
 
-#include <Server/Components/Pickups/pickups.hpp>
-#include <Server/Components/TextLabels/textlabels.hpp>
-
 #include <algorithm>
 #include <chrono>
 #include <string>
@@ -12,7 +9,8 @@
 
 #include "domain/item.hpp"
 #include "domain/layout.hpp"
-#include "domain/text_encoding.hpp"
+#include "domain/shop_counter.hpp"
+#include "domain/spot.hpp"
 #include "domain/theme.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
@@ -21,21 +19,22 @@
 #include "features/interaction.hpp"
 #include "features/item_grid.hpp"
 #include "features/panels.hpp"
+#include "features/progress.hpp"
 #include "features/proximity.hpp"
 #include "features/respawn.hpp"
+#include "features/roleplay_chat.hpp"
+#include "features/spots.hpp"
 #include "infrastructure/inventory_gateway.hpp"
 
 namespace rp::features {
 
-/// Pockets (N key), things lying around and the shops behind some doors.
+/// Pockets (N key), things lying around and the shops behind some doors (their counters are spots).
 class Inventory final : public Feature, public PlayerChangeEventHandler, public PlayerTextEventHandler {
 public:
-    Inventory(PlayerTasks& tasks, rp::infrastructure::InventoryGateway& inventory, IPickupsComponent*& pickups,
-              ITextLabelsComponent*& labels, Dialogs& dialogs, Panels& panels, Interaction& interaction, Hud& hud,
-              Doors& doors, Respawn& respawn)
-        : tasks_(tasks), inventory_(inventory), pickups_(pickups), labels_(labels), dialogs_(dialogs),
-          panels_(panels), interaction_(interaction), hud_(hud), doors_(doors),
-          respawn_(respawn) {}
+    Inventory(PlayerTasks& tasks, rp::infrastructure::InventoryGateway& inventory, Spots& spots, Dialogs& dialogs,
+              Panels& panels, Interaction& interaction, Hud& hud, Doors& doors, Respawn& respawn, RoleplayChat& chat)
+        : tasks_(tasks), inventory_(inventory), spots_(spots), dialogs_(dialogs), panels_(panels),
+          interaction_(interaction), hud_(hud), doors_(doors), respawn_(respawn), chat_(chat) {}
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerChangeDispatcher().addEventHandler(this);
@@ -43,14 +42,18 @@ public:
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
             if (const auto* item = rp::domain::itemAt(ground_, Doors::spotOf(player))) {
                 options.push_back({"Recoger " + item->name,
-                                   [this, id = item->id](IPlayer& p, rp::core::SessionTicket t) { pickUp(p, t, id); }});
+                                   [this, id = item->id](IPlayer& p, rp::core::SessionTicket t) { pickUp(p, t, id); },
+                                   rp::domain::Role::Primary, rp::domain::priority::kGround});
             }
             if (const auto* door = doors_.shopAround(player)) {
+                // A shop with a counter opens by walking up to it; without one, a tap is the way.
+                const bool counter = rp::domain::counterOf(door->inside.interior) != nullptr;
                 options.push_back({"Tienda: " + door->name, [this, id = door->id](IPlayer&, rp::core::SessionTicket t) {
                                        openShop(t, id);
-                                   }});
+                                   }, counter ? rp::domain::Role::Secondary : rp::domain::Role::Primary,
+                                   rp::domain::priority::kShop});
             }
-            options.push_back({"Mochila", [this](IPlayer&, rp::core::SessionTicket t) { open(t); }});
+            options.push_back({"Mochila", [this](IPlayer&, rp::core::SessionTicket t) { open(t); }, rp::domain::Role::General});
         });
     }
 
@@ -61,6 +64,7 @@ public:
 
     /// Loads at startup; later refreshes drop what expired.
     void onTick(TimePoint now) override {
+        if (shopsSeen_ != doors_.version()) putUpCounters();
         if (now < nextRefresh_) return;
         nextRefresh_ = now + std::chrono::seconds(60);
         refreshGround();
@@ -204,6 +208,7 @@ private:
             [this](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::ItemResult result) {
                 if (refused(p, result)) return;
                 refreshBag(p, t);
+                chat_.act(p, "deja algo en el suelo");
                 hud_.notice(p, "Tiraste: " + result.itemName);
                 refreshGround();
             });
@@ -220,7 +225,10 @@ private:
                 return inventory_.pickUp(who, character, groundId);
             },
             [this](IPlayer& p, rp::core::SessionTicket, rp::infrastructure::ItemResult result) {
-                if (!refused(p, result)) hud_.notice(p, "Recogiste: " + result.itemName);
+                if (!refused(p, result)) {
+                    chat_.act(p, "recoge algo del suelo");
+                    hud_.notice(p, "Recogiste: " + result.itemName);
+                }
                 refreshGround();
             });
     }
@@ -316,10 +324,10 @@ private:
             [this, buying, doorId, chosen](IPlayer& p, rp::core::SessionTicket t,
                                            rp::infrastructure::ItemResult result) {
                 if (refused(p, result)) return;
-                p.resetMoney();
-                p.giveMoney(static_cast<int>(result.cash));
+                showCash(p, result.cash);
                 if (result.skin) respawn_.dress(p, result.skin);
                 hud_.notice(p, (result.skin ? "Te pusiste: " : buying ? "Compraste: " : "Vendiste: ") + result.itemName);
+                announce(p, result.progress);
                 if (panels_.isOpen(p)) openShop(t, doorId, !buying, chosen);  // keep shopping
             });
     }
@@ -338,45 +346,52 @@ private:
     }
 
     void draw() {
-        for (int id : pickupIds_) {
-            if (pickups_) pickups_->release(id);
-        }
-        for (int id : labelIds_) {
-            if (labels_) labels_->release(id);
-        }
-        pickupIds_.clear();
-        labelIds_.clear();
+        std::vector<Spots::Def> defs;
         for (const auto& item : ground_) {
-            const Vector3 at{item.at.x, item.at.y, item.at.z};
-            if (pickups_) {
-                if (IPickup* p = pickups_->create(item.model, 1, at, item.at.virtualWorld, false)) {
-                    pickupIds_.push_back(p->getID());
-                }
-            }
-            if (labels_) {
-                const auto text = rp::domain::utf8ToClient(std::string(rp::domain::theme::kTagGold) + item.name + "\n" +
-                                                           std::string(rp::domain::theme::kTagMuted) + "[Y] Recoger");
-                if (ITextLabel* l = labels_->create(StringView(text.data(), text.size()), Colour::White(), at, 6.0f,
-                                                    item.at.virtualWorld, true)) {
-                    labelIds_.push_back(l->getID());
-                }
-            }
+            Spots::Def def;
+            def.label = rp::domain::spotText(item.name, "[Y] Recoger");
+            def.position = {item.at.x, item.at.y, item.at.z};
+            def.world = item.at.virtualWorld;
+            def.model = item.model;
+            def.labelRange = 6.0f;
+            defs.push_back(std::move(def));
         }
+        spots_.set("ground", std::move(defs));
+    }
+
+    /// One counter for every door to a shop interior, each in its own virtual world.
+    void putUpCounters() {
+        shopsSeen_ = doors_.version();
+        std::vector<Spots::Def> defs;
+        for (const auto& door : doors_.all()) {
+            const auto* counter = door.shop ? rp::domain::counterOf(door.inside.interior) : nullptr;
+            if (!counter) continue;
+            Spots::Def def;
+            def.label = rp::domain::spotText(counter->title, "Párate aquí: comprar o vender");
+            def.position = {counter->x, counter->y, counter->z};
+            def.interior = door.inside.interior;
+            def.world = door.inside.virtualWorld;
+            def.labelRange = 8.0f;
+            def.radius = 1.8f;
+            def.exitRadius = 2.6f;
+            def.onEnter = [this, id = door.id](IPlayer&, rp::core::SessionTicket t) { openShop(t, id); };
+            defs.push_back(std::move(def));
+        }
+        spots_.set("shops", std::move(defs));
     }
 
     PlayerTasks& tasks_;
     rp::infrastructure::InventoryGateway& inventory_;
-    IPickupsComponent*& pickups_;
-    ITextLabelsComponent*& labels_;
+    Spots& spots_;
     Dialogs& dialogs_;
     Panels& panels_;
     Interaction& interaction_;
     Hud& hud_;
     Doors& doors_;
     Respawn& respawn_;
+    RoleplayChat& chat_;
     std::vector<rp::domain::GroundItem> ground_;
-    std::vector<int> pickupIds_;
-    std::vector<int> labelIds_;
+    unsigned shopsSeen_ = 0;
     TimePoint nextRefresh_{};
 };
 

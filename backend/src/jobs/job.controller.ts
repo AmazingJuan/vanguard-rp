@@ -28,8 +28,23 @@ export class JobController {
     return this.jobs.cancelDelivery(data);
   }
 
-  @GrpcMethod('JobService', 'Fish')
-  fish(data: JobRequest) {
-    return this.jobs.fish(data);
+  @GrpcMethod('JobService', 'ReportCondition')
+  report(data: JobRequest) {
+    return this.jobs.reportCondition(data);
+  }
+
+  @GrpcMethod('JobService', 'Offers')
+  offers(data: JobRequest) {
+    return this.jobs.offers(data);
+  }
+
+  @GrpcMethod('JobService', 'Hook')
+  hook(data: JobRequest) {
+    return this.jobs.hook(data);
+  }
+
+  @GrpcMethod('JobService', 'Land')
+  land(data: JobRequest) {
+    return this.jobs.land(data);
   }
 }

@@ -21,7 +21,10 @@ test('a delivery is paid once, only at its destination and not impossibly soon',
   await sql('UPDATE deliveries SET not_before = NOW() WHERE character_id = $1', [me.characterId]);
   const done = await Promise.all([at(me, 'FinishDelivery', order.position), at(me, 'FinishDelivery', order.position)]);
   assert.deepEqual(done.map((r) => r.status).sort(), [1, 5]);
-  assert.equal(await cash(me), 500 + Number(order.pay));
+  const paid = done.find((r) => r.status === 1);
+  assert.equal(await cash(me), 500 + Number(paid.paid));
+  assert.equal(Number(paid.paid), Number(order.pay) + Number(paid.tip) + Number(paid.rush), 'pay, rush and tip add up');
+  assert.equal(Number(paid.rush), 0, 'a normal parcel has no rush');
 });
 
 test('a late or abandoned delivery pays nothing', { skip }, async () => {
@@ -37,12 +40,10 @@ test('a late or abandoned delivery pays nothing', { skip }, async () => {
 
 test('fishing needs a rod, the pier and patience', { skip }, async () => {
   const me = await player();
-  assert.equal((await at(me, 'Fish', DEPOT)).status, 6);
-  assert.equal((await at(me, 'Fish', FISHING_SPOT)).status, 5, 'no rod');
+  assert.equal((await at(me, 'Hook', DEPOT)).status, 6);
+  assert.equal((await at(me, 'Hook', FISHING_SPOT)).status, 5, 'no rod');
   await sql("INSERT INTO inventory_items VALUES ($1, 'rod', 1)", [me.characterId]);
-  const casts = await Promise.all([at(me, 'Fish', FISHING_SPOT), at(me, 'Fish', FISHING_SPOT)]);
-  assert.deepEqual(casts.map((r) => r.status).sort(), [1, 10], 'one catch per wait');
-  const { items } = await call(inventory, 'GetInventory', me);
-  const caught = casts.find((r) => r.status === 1).itemName;
-  assert.equal(items.some((i) => i.name === caught), caught !== '');
+  const casts = await Promise.all([at(me, 'Hook', FISHING_SPOT), at(me, 'Hook', FISHING_SPOT)]);
+  assert.equal(casts.filter((r) => r.status === 1).length, 1, 'one cast per wait');
+  assert.ok(casts.some((r) => r.status === 10 || r.status === 3));
 });

@@ -8,20 +8,20 @@
 #include "features/feature.hpp"
 #include "features/interaction.hpp"
 #include "features/proximity.hpp"
+#include "features/roleplay_chat.hpp"
 
 namespace rp::features {
 
 /// What people can do with each other that needs no backend.
 class Social final : public Feature {
 public:
-    Social(PlayerTasks& tasks, Interaction& interaction) : tasks_(tasks), interaction_(interaction) {}
+    Social(PlayerTasks& tasks, Interaction& interaction, RoleplayChat& chat)
+        : tasks_(tasks), interaction_(interaction), chat_(chat) {}
 
     void attach() override {
-        interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
-            for (const auto& other : neighbours(tasks_, player)) {
-                options.push_back({"Saludar a " + other.name, greet(other)});
-                options.push_back({"Enseñar tu identificación a " + other.name, identify(other)});
-            }
+        interaction_.addPerson([this](IPlayer&, const Neighbour& other, std::vector<Option>& options) {
+            options.push_back({"Saludar a " + other.name, greet(other)});
+            options.push_back({"Enseñar tu identificación a " + other.name, identify(other)});
         });
     }
 
@@ -50,7 +50,8 @@ private:
     }
 
     std::function<void(IPlayer&, rp::core::SessionTicket)> identify(const Neighbour& other) {
-        return with(other, [](IPlayer& p, IPlayer& them) {
+        return with(other, [this](IPlayer& p, IPlayer& them) {
+            chat_.act(p, "muestra una identificación");
             PlayerTasks::say(p, "Enseñas tu identificación a " + nameOf(them) + ".");
             PlayerTasks::say(them, "Identificación: " + nameOf(p) + ".");
         });
@@ -63,6 +64,7 @@ private:
 
     PlayerTasks& tasks_;
     Interaction& interaction_;
+    RoleplayChat& chat_;
 };
 
 }  // namespace rp::features

@@ -1,0 +1,127 @@
+syntax = "proto3";
+
+package rp.board;
+
+import "common/types.proto";
+
+// "What do I do now?": today's errands, how the city is going and what to do.
+// Also the neighbours who ask for the errands, and the weekly goal of the city.
+service BoardService {
+  rpc Get (BoardRequest) returns (BoardResponse);
+  rpc Neighbours (BoardRequest) returns (NeighboursResponse);
+  rpc Talk (TalkRequest) returns (TalkResponse);
+  rpc ClaimGoal (BoardRequest) returns (ClaimGoalResponse);
+}
+
+message BoardRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  rp.common.Vector3 at = 4;  // where they stand, for distances; optional
+}
+
+// A suggestion, best first. Choosing one marks `position` on the radar.
+message Proposal {
+  string text = 1;
+  string place = 2;
+  rp.common.Vector3 position = 3;
+  // Why now ("quedan 4 raciones"), may be empty.
+  string reason = 4;
+  int32 metres = 5;   // from where they stand, 0 if unknown
+  int64 pay = 6;      // about what one go pays
+}
+
+// One of the day's three errands.
+message ErrandCard {
+  string id = 1;
+  string neighbour = 2;   // their name
+  int32 skin = 3;         // for the portrait
+  string title = 4;
+  string step = 5;        // what to do now; empty once paid
+  int32 step_index = 6;   // from 0
+  int32 steps = 7;
+  int32 percent = 8;      // of the whole errand
+  int64 pay = 9;          // with the streak
+  bool paid = 10;
+  string place = 11;      // where, if it is a fixed place
+  rp.common.Vector3 position = 12;
+  string hint = 13;       // weather or hour the step needs, may be empty
+}
+
+message GoalView {
+  string title = 1;
+  int32 city = 2;
+  int32 target = 3;
+  int32 mine = 4;
+  int32 minimum = 5;      // what each one must bring to be paid
+  bool can_claim = 6;
+  bool claimed = 7;
+  int64 pay = 8;
+  int32 days_left = 9;
+}
+
+message BoardResponse {
+  reserved 5, 6, 7;  // missions and their bonus, before the errands
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  int32 level = 3;
+  int32 xp_to_next = 4;  // 0 at the top level
+  repeated Proposal proposals = 8;
+  int32 xp_percent = 9;
+  string title = 10;     // from level 10, may be empty
+  int32 streak_days = 11;
+  int32 streak_percent = 12;
+  string clock = 13;     // game time, HH:MM
+  string weather = 14;   // now, for people ("Lluvia")
+  string weather_next = 15;  // what comes after, empty if it does not change soon
+  string weather_hint = 16;
+  repeated ErrandCard errands = 17;
+  GoalView goal = 18;
+}
+
+message NeighbourView {
+  string id = 1;
+  string name = 2;
+  int32 skin = 3;
+  rp.common.Vector3 position = 4;
+  float angle = 5;
+  string anim_library = 6;
+  string anim_name = 7;
+  string place = 8;
+}
+
+message NeighboursResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  repeated NeighbourView neighbours = 3;
+  float reach = 4;   // how close to talk
+}
+
+message TalkRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  string neighbour = 4;
+  rp.common.Vector3 at = 5;   // where they stand
+}
+
+message TalkResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  string name = 3;
+  repeated string lines = 4;   // the greeting, in order
+  // Where the errand they speak of goes next, if it is a fixed place.
+  string mark_name = 5;
+  rp.common.Vector3 mark = 6;
+  int32 skin = 7;
+  string place = 8;            // where they are
+  repeated string errand_lines = 9;  // what they ask or say of the errand, after the greeting
+  ErrandCard errand = 10;      // today's errand of theirs, absent when there is none
+}
+
+message ClaimGoalResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  int64 cash = 3;
+  rp.common.Progress progress = 4;
+}

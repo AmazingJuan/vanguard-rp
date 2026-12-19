@@ -98,12 +98,16 @@ public:
             text({at.x + 7.0f, at.y + 3.5f}, label, 1.0f, theme::kText);
         }
 
-    private:
+        /// Whether the window is painted (and not a list of rows).
+        bool graphic() const { return draws_ != nullptr; }
+
+        /// A row of the plain version only.
         void row(const std::string& label, Click click) {
             plain_.labels.push_back(label);
             plain_.clicks.push_back(std::move(click));
         }
 
+    private:
         void keep(int id, Click click) {
             if (id < 0) return;
             ids_.push_back(id);
