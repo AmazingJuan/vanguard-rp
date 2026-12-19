@@ -19,22 +19,20 @@ if(BUILD_COMPONENT)
     find_program(PROTOC protoc REQUIRED)
     find_program(GRPC_CPP_PLUGIN grpc_cpp_plugin REQUIRED)
 
-    set(PROTO_SOURCES
-        ${PROTO_OUT}/auth/auth.pb.cc
-        ${PROTO_OUT}/auth/auth.grpc.pb.cc
-        ${PROTO_OUT}/character/character.pb.cc
-        ${PROTO_OUT}/character/character.grpc.pb.cc
-        ${PROTO_OUT}/admin/admin.pb.cc
-        ${PROTO_OUT}/admin/admin.grpc.pb.cc
-        ${PROTO_OUT}/common/types.pb.cc)
-    add_custom_command(
-        OUTPUT ${PROTO_SOURCES}
-        COMMAND ${PROTOC} -I${PROTO_DIR} --cpp_out=${PROTO_OUT} --grpc_out=${PROTO_OUT}
-                --plugin=protoc-gen-grpc=${GRPC_CPP_PLUGIN}
-                auth/auth.proto character/character.proto admin/admin.proto
-                common/types.proto
-        DEPENDS ${PROTO_DIR}/admin/admin.proto ${PROTO_DIR}/auth/auth.proto ${PROTO_DIR}/character/character.proto
-                ${PROTO_DIR}/common/types.proto)
+    # Every .proto is picked up on its own: adding a service needs no changes here.
+    file(GLOB_RECURSE PROTO_FILES CONFIGURE_DEPENDS ${PROTO_DIR}/*.proto)
+    set(PROTO_SOURCES)
+    foreach(proto ${PROTO_FILES})
+        file(RELATIVE_PATH name ${PROTO_DIR} ${proto})
+        string(REGEX REPLACE "\\.proto$" "" base ${name})
+        set(outputs ${PROTO_OUT}/${base}.pb.cc ${PROTO_OUT}/${base}.grpc.pb.cc)
+        add_custom_command(
+            OUTPUT ${outputs}
+            COMMAND ${PROTOC} -I${PROTO_DIR} --cpp_out=${PROTO_OUT} --grpc_out=${PROTO_OUT}
+                    --plugin=protoc-gen-grpc=${GRPC_CPP_PLUGIN} ${name}
+            DEPENDS ${PROTO_FILES})
+        list(APPEND PROTO_SOURCES ${outputs})
+    endforeach()
 
     add_subdirectory(sdk)
     add_library(omp_rp_component SHARED src/main.cpp ${PROTO_SOURCES})

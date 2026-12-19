@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package rp.economy;
+
+import "common/types.proto";
+
+// The backend is the only authority on money; the game server just displays it.
+service EconomyService {
+  rpc GetBalance (BalanceRequest) returns (BalanceResponse);
+  // Cash from one character to another.
+  rpc Pay (TransferRequest) returns (TransferResponse);
+  // Staff creates money (audited in the ledger).
+  rpc Grant (TransferRequest) returns (TransferResponse);
+}
+
+message BalanceRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+}
+
+message BalanceResponse {
+  rp.common.StatusCode status = 1;
+  int64 cash = 2;
+  int64 bank_balance = 3;
+}
+
+message TransferRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  string target_character_id = 4;
+  int64 amount = 5;
+  // Repeating a request with the same key never moves money twice.
+  string idempotency_key = 6;
+}
+
+message TransferResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  int64 cash = 3;
+  int64 target_cash = 4;
+}

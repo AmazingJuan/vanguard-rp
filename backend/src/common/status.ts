@@ -12,4 +12,5 @@ export enum Status {
   TOO_MANY_ATTEMPTS = 10,
   FORBIDDEN = 11,
   BANNED = 12,
+  INSUFFICIENT_FUNDS = 13,
 }

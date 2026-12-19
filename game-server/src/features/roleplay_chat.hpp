@@ -18,14 +18,14 @@ namespace rp::features {
 class RoleplayChat final : public Feature, public PlayerTextEventHandler {
 public:
     explicit RoleplayChat(PlayerTasks& tasks)
-        : core_(tasks.core), sessions_(tasks.sessions) {}
+        : tasks_(tasks) {}
 
     void attach() override {
-        core_.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
+        tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
     }
 
     void detach() override {
-        core_.getPlayers().getPlayerTextDispatcher().removeEventHandler(this);
+        tasks_.core.getPlayers().getPlayerTextDispatcher().removeEventHandler(this);
     }
 
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
@@ -42,6 +42,7 @@ public:
         const std::string_view input{message.data(), message.size()};
         if (input == "/ayuda") {
             PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g (gritar) /s (susurrar)");
+            PlayerTasks::say(player, "Dinero: /dinero, /pagar id cantidad");
             return true;
         }
         const auto line = rp::domain::parseChatCommand(input);
@@ -57,21 +58,16 @@ private:
         return {p.getID(), {at.x, at.y, at.z}, p.getVirtualWorld(), static_cast<int>(p.getInterior())};
     }
 
-    bool inWorld(int playerId) const {
-        const auto* session = sessions_.current(playerId);
-        return session && session->state() == rp::core::SessionState::InGame;
-    }
-
     void send(IPlayer& sender, const rp::domain::ChatLine& line) {
-        if (!inWorld(sender.getID())) return;
+        if (!tasks_.inWorld(sender.getID())) return;
         if (!limiters_[sender.getID()].allow(rp::domain::FloodLimiter::Clock::now())) {
             PlayerTasks::say(sender, "Vas muy rápido, espera un momento.");
             return;
         }
 
         std::vector<rp::domain::ProximityRecipient> candidates;
-        for (IPlayer* other : core_.getPlayers().players()) {
-            if (inWorld(other->getID())) candidates.push_back(locate(*other));
+        for (IPlayer* other : tasks_.core.getPlayers().players()) {
+            if (tasks_.inWorld(other->getID())) candidates.push_back(locate(*other));
         }
 
         const StringView name = sender.getName();
@@ -80,12 +76,11 @@ private:
             rp::domain::clientToUtf8(line.text));
         for (int id : rp::domain::ChatSystem::filterRecipientsInRange(locate(sender), candidates,
                                                                       line.radius)) {
-            if (IPlayer* recipient = core_.getPlayers().get(id)) PlayerTasks::say(*recipient, message);
+            if (IPlayer* recipient = tasks_.core.getPlayers().get(id)) PlayerTasks::say(*recipient, message);
         }
     }
 
-    ICore& core_;
-    rp::core::SessionRegistry& sessions_;
+    PlayerTasks& tasks_;
     std::unordered_map<int, rp::domain::FloodLimiter> limiters_;
 };
 

@@ -31,6 +31,17 @@ public:
         player.sendClientMessage(Colour::White(), StringView(text.data(), text.size()));
     }
 
+    /// The connection of a player whose character is standing in the world.
+    std::optional<rp::core::SessionTicket> inWorld(int playerId) {
+        std::optional<rp::core::SessionTicket> found;
+        sessions.forEach([&](rp::core::SessionTicket ticket, rp::core::PlayerSession& s) {
+            if (ticket.playerId == playerId && s.state() == rp::core::SessionState::InGame) {
+                found = ticket;
+            }
+        });
+        return found;
+    }
+
     /// Kicks a moment later, so the player can read why.
     void kickSoon(rp::core::SessionTicket ticket) {
         kicks_.push_back({ticket, Time::now() + std::chrono::milliseconds(500)});

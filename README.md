@@ -49,6 +49,9 @@ La posición se guarda al salir y cada 30 segundos.
 | `/g`, `/s` | Gritar (35 m), susurrar (4 m) |
 | `/b` | Fuera de rol, local |
 | `/ayuda` | Lista de comandos |
+| `/dinero` | Efectivo y banco |
+| `/pagar id cantidad` | Entregar efectivo a alguien a tu lado |
+| `/dardinero id cantidad` | Staff: crear dinero (ver `docs/economia.md`) |
 | `/kick id motivo`, `/ban id horas motivo` | Staff: expulsar, suspender |
 | `/ir id`, `/traer id` | Staff: ir a alguien, traerlo |
 | `/matarme` | Staff: morir, para probar la reaparición |
