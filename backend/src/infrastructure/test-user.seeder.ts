@@ -63,6 +63,14 @@ export class TestUserSeeder implements OnApplicationBootstrap {
       [TEST_USERS[0].character],
     );
 
+    // The second one is always someone new, to try the first steps.
+    for (const table of ['guide_progress', 'deliveries', 'job_progress']) {
+      await this.db.query(
+        `DELETE FROM ${table} WHERE character_id = (SELECT id FROM characters WHERE name = $1)`,
+        [TEST_USERS[1].character],
+      );
+    }
+
     for (const door of TEST_DOORS) {
       const inside = INTERIORS[door.interior];
       await this.db.query(
