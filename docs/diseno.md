@@ -203,3 +203,106 @@ de navegación.
 - [x] `docs/economia.md`, `README.md` y la lista de `docs/beta.md` al día.
 - [x] `Prueba` entra con una misión a medias para ver el progreso.
 - [x] El entorno local arranca con la versión nueva.
+
+## Ola 1 · Pasada de calidad
+La primera versión cumple las reglas pero se siente mínima. Esta pasada la convierte en algo que
+apetece jugar. Sigue valiendo todo lo de arriba; aquí se dice **cómo se ve, cómo suena y qué cambia
+de una vez a otra**.
+
+Criterio para cada pieza: se entiende sin leer el chat, responde al instante (imagen y sonido), y la
+quinta vez no es igual que la primera.
+
+### Etapa A · Lo que se ve y lo que te piden
+
+**A0. Arreglos**
+- La paga por jugar no cuenta a quien trabaja quieto (pescar, preparar cajas). Un guardado también
+  es activo si hubo algún hecho desde el anterior.
+- La hora se envía solo cuando cambia el minuto del juego o alguien entra o sale de un interior.
+
+**A1. Avisos**
+- Columna a la derecha, bajo el dinero: hasta tres tarjetas, la nueva empuja a las demás y el resto
+  espera en cola. Cada una: franja de color, título corto y una línea. Entra deslizándose en pocos
+  pasos y dura 5 s.
+- Tipos: dinero (verde), misión (dorado), nivel (dorado, más grande), aviso (gris), problema (rojo).
+  Cada tipo, su sonido del juego.
+- El dinero que entra o sale aparece junto al contador (`+$80`) y se desvanece.
+- `rp.common.Progress` deja de llevar frases sueltas: cada nota lleva tipo, título y texto.
+- El chat queda para hablar: los resultados del trabajo pasan a avisos.
+- Referencia: gta-open `ui_gamefeed.inc`.
+
+**A2. Experiencia y lo que abre**
+- Al ganar experiencia aparece arriba una barra fina que se llena desde donde estaba, con «Nivel 3» y
+  «+10», y se va a los 4 s. Al subir, se completa, suena y sale el aviso grande con lo que se abre.
+- Cada nivel bajo abre algo que se juega, nunca poder en combate:
+
+| Nivel | Abre |
+|---|---|
+| 2 | Paquetes urgentes |
+| 3 | Paquetes frágiles |
+| 4 | Rutas de tres paradas |
+| 5 | Encargos difíciles de los vecinos |
+| 7 | Pesca nocturna de especies raras |
+| 10 | Título «Conocido en la ciudad» en el tablón |
+
+**A3. Vecinos con encargos** (sustituyen a «haz X veces»)
+- Cinco personas fijas en la ciudad, como actores con nombre flotante y postura propia. Con **Y** se
+  habla con ellas: saludan distinto según la hora, el clima y si ya les ayudaste.
+  **Doña Marta** (Súper del Aeropuerto), **Chucho** (central de reparto), **Don Aurelio** (muelle),
+  **Yesenia** (almacén), **Profe Iván** (junto al punto de llegada).
+- Al menos 15 encargos con título, dos o tres frases y de uno a tres **pasos en orden**. Ejemplo,
+  *La nevera vacía*, de Doña Marta: pesca 3 → véndelos en un 24/7 → llévale comida a una tienda.
+- Algunos tienen condición: de noche, con lluvia, sin dejar caducar ningún paquete.
+- Tres por personaje y día como hasta ahora: uno corto, uno medio y uno largo, de vecinos distintos.
+  Todos se pueden terminar a solas. Pagan según el esfuerzo, entre $60 y $260.
+- El avance sigue saliendo de los hechos, recorridos en orden con una función pura. Cada paso
+  terminado da un aviso y marca solo el siguiente si no hay otra marca en uso.
+- **Racha:** días seguidos con al menos un encargo, +10 % por día hasta +50 %. Faltar un día la baja a
+  la mitad, no la borra.
+- **Meta de la ciudad:** cada semana una común («Llenar las despensas: 200 raciones»), ajustada a
+  cuánta gente jugó la semana anterior. Quien aportó un mínimo cobra desde el tablón, una vez.
+
+**A4. Clima y hora que importan**
+- El backend calcula la misma hora y el mismo clima que el juego, con una prueba a cada lado sobre los
+  mismos valores. Los hechos guardan si era de noche y qué clima hacía.
+- Con lluvia: mejor pesca y mejores propinas. De noche: otras especies y otros encargos. Con niebla:
+  más plazo en los urgentes. El tablón lo dice: «Llueve: buen momento para pescar».
+
+**A5. Tablón de verdad**
+- Cabecera: nivel, barra de experiencia, racha, y la hora con el clima que viene.
+- Tres tarjetas de encargo con el retrato del vecino (vista previa del modelo), título, paso actual,
+  barra de avance y paga. Pulsar una marca el sitio del paso actual.
+- Columna «Ahora mismo»: propuestas con distancia, paga aproximada y el motivo («quedan 3 raciones»).
+- Pie: la meta de la ciudad con su barra y el botón de cobrar.
+- También completo en menús clásicos (`/menus`).
+
+### Etapa B · Trabajos que no son ir de A a B
+
+**B1. Reparto**
+- En la central se elige entre tres pedidos: destino, distancia, tipo y paga. Cambian cada pocos
+  minutos y no se pueden volver a tirar pidiendo otra vez.
+- Tipos: normal; **urgente** (extra que baja con el tiempo, con cuenta atrás); **frágil** (cada golpe
+  del vehículo le quita estado, visible en pantalla); **ruta** de tres paradas.
+- Al llegar te bajas: llevas la caja en brazos hasta la puerta, donde espera alguien. Con **Y** se
+  entrega, con animación y una frase según cómo llegó el paquete.
+- **Propina** calculada en el backend: rapidez, estado y clima. Se ve separada de la paga.
+- La moto se carga a la vista con una caja detrás.
+
+**B2. Pesca**
+- Caña en la mano, postura y sonidos. Al picar, pelea corta: mantener y soltar **espacio** para dejar
+  la marca dentro de la zona hasta cansar al pez. Los grandes se mueven más y cansan más.
+- Es la primera pieza del motor de **destreza**: componente propio, que la ola 2 reutiliza.
+- Al menos ocho especies con peso, según hora, clima y nivel, incluidas dos raras. El precio depende
+  de la especie y del peso.
+- Marca personal por especie y récord de la ciudad, anunciado a todos cuando cae.
+
+**B3. Cajas y transporte**
+- Preparar una caja usa la destreza en lugar de repetir una tecla; hacerlo bien da más ritmo, no más
+  dinero por caja.
+- El transporte muestra el estado de la carga igual que los frágiles.
+
+### Límites
+- Los pagos por minuto no suben más de un 25 % sobre los de ahora; se deja la cuenta en
+  `docs/economia.md`.
+- El juego informa de golpes y resultado de la destreza; el backend limita lo que acepta como creíble.
+- Nada de esto puede dejar a alguien sin poder moverse, con algo en las manos o con una ventana fija
+  tras morir, desconectarse, subir a un vehículo o fallar la red.
