@@ -109,3 +109,9 @@ test('a restarting game server releases only its own sessions', async () => {
   assert.equal((await call(characters, 'ListCharacters', theirs.session)).status, 8);
   assert.equal((await call(characters, 'ListCharacters', mine.session)).status, 1);
 });
+
+test('AccountExists ignores letter case', async () => {
+  const { username } = await newAccount();
+  assert.equal((await call(auth, 'AccountExists', { username: username.toUpperCase() })).exists, true);
+  assert.equal((await call(auth, 'AccountExists', { username: `u_${letters()}` })).exists, false);
+});

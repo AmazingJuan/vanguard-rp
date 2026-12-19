@@ -24,6 +24,14 @@ export class AuthService {
     private readonly redis: RedisService,
   ) {}
 
+  async accountExists(username: string) {
+    const res = await this.db.query(
+      'SELECT 1 FROM accounts WHERE lower(username) = lower($1)',
+      [username],
+    );
+    return { exists: res.rows.length > 0 };
+  }
+
   async register({ username, password, ipAddress, serverId }: Credentials) {
     const existing = await this.db.query(
       'SELECT id FROM accounts WHERE username = $1',

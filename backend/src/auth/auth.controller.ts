@@ -17,6 +17,11 @@ export class AuthController {
     };
   }
 
+  @GrpcMethod('AuthService', 'AccountExists')
+  accountExists(data: { username: string }) {
+    return this.authService.accountExists(data.username);
+  }
+
   @GrpcMethod('AuthService', 'Register')
   register(data: Credentials) {
     return this.authService.register(data);
