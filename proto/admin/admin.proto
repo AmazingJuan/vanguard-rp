@@ -8,6 +8,19 @@ service AdminService {
   // Decides whether a staff action is allowed and records it.
   // The game server only carries it out when the answer is OK.
   rpc Authorize (AuthorizeRequest) returns (AuthorizeResponse);
+  // The game server caught a client cheating. Recorded, and the staff online returned.
+  rpc ReportCheat (CheatRequest) returns (CheatResponse);
+}
+
+message CheatRequest {
+  string account_id = 1;
+  string character_id = 2;
+  string kind = 3;
+  string detail = 4;
+}
+
+message CheatResponse {
+  repeated string staff_account_ids = 1;
 }
 
 enum Action {
