@@ -67,6 +67,19 @@ tienda: se compra y vende desde dentro con **Y**. Morir cuesta $100 de hospital.
 En las **tiendas de ropa** cada conjunto se ve en 3D; lo comprado queda en tu armario y ponértelo de
 nuevo es gratis.
 
+### Vehículos
+
+Se compran en el **concesionario** (hasta 2, uno de cada modelo). Todos los sitios salen en `/gps`.
+Junto a tu vehículo, **Y** → cerrar o abrir, maletero, repostar (en una gasolinera), reparar (en el
+taller), dar o anular copias de la llave y venderlo en el concesionario (devuelve la mitad).
+
+El motor arranca solo al ponerte al volante si tienes llave; `/motor` lo apaga o enciende. La
+gasolina se gasta al conducir y los daños se conservan. Un vehículo destrozado, o que dejaste lejos,
+se recupera en el **depósito municipal** pagando la grúa ($150). Con el maletero abierto cualquiera
+puede llevarse lo que hay dentro.
+
+`Prueba` tiene un Premier con 20 L junto al punto de aparición (nace cerrado con llave).
+
 ### Trabajos
 
 Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
@@ -84,6 +97,7 @@ Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
 | `/b` | Fuera de rol, local |
 | `/ayuda` | Lista de comandos |
 | `/gps` | Marcar un sitio en el radar |
+| `/motor` | Encender o apagar el motor |
 | `/pescar` | Lanzar el sedal en el muelle |
 | `/inv` | Abrir la mochila |
 | `/puerta` | Staff: crear una puerta donde estás |
