@@ -7,6 +7,7 @@
 #include "domain/layout.hpp"
 #include "domain/theme.hpp"
 #include "domain/money_command.hpp"
+#include "domain/vehicle.hpp"
 #include "domain/zones.hpp"
 
 TEST(HudTextTest, DropsAccentsAndColourCodes) {
@@ -91,4 +92,20 @@ TEST(ThemeTest, CutsLongTextsByCharactersNotBytes) {
     EXPECT_EQ(rp::domain::theme::fit("Pizzería", 8), "Pizzería");
     EXPECT_EQ(rp::domain::theme::fit("Comisaría central", 8), "Comisa..");
     EXPECT_EQ(rp::domain::theme::fit("ñññññ", 4), "ññ..");
+}
+
+TEST(VehicleTest, CountsDrivingButNotJumps) {
+    EXPECT_FLOAT_EQ(rp::domain::drivenMetres(3, 4, 0), 5.0f);
+    EXPECT_FLOAT_EQ(rp::domain::drivenMetres(500, 0, 0), 0.0f);
+}
+
+TEST(VehicleTest, TellsTheDriverWhatIsLeft) {
+    EXPECT_EQ(rp::domain::fuelText(31.2f, 55), "Gasolina 32/55 L");
+    EXPECT_EQ(rp::domain::fuelText(0, 55), "Sin gasolina");
+}
+
+TEST(VehicleTest, PricesShowOnlyWhereMoneyMoves) {
+    using rp::domain::VehicleAction;
+    EXPECT_EQ(rp::domain::vehicleActionLabel({VehicleAction::Refuel, 45}), "Repostar ($45)");
+    EXPECT_EQ(rp::domain::vehicleActionLabel({VehicleAction::Lock, 0}), "Cerrar con llave");
 }
