@@ -3,12 +3,14 @@
 #include <chrono>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
+#include "domain/save_rules.hpp"
 #include "features/entry_flow.hpp"
 #include "infrastructure/backend_client.hpp"
 
@@ -70,6 +72,7 @@ public:
         if (now - lastHeartbeat_ >= kHeartbeatEvery) {
             lastHeartbeat_ = now;
             heartbeat();
+            saveAll();
         }
         io_->drain();
     }
@@ -83,10 +86,12 @@ public:
         const auto session = sessions_.disconnect(player.getID());
         if (!session || session->accountId().empty()) return;
 
-        // Saving the character goes here, before the logout (issue #12).
+        // One job, so the save happens while the session is still valid.
         io_->dispatch(
-            [this, account = session->accountId(), token = session->sessionToken()] {
-                backend_->logout(account, token);
+            [this, who = rp::domain::Credentials{session->accountId(), session->sessionToken()},
+             character = session->characterId(), state = snapshot(player, *session)] {
+                if (state) backend_->saveCharacter(who, character, *state);
+                backend_->logout(who.accountId, who.token);
             },
             [] {});
     }
@@ -106,6 +111,40 @@ public:
 
 private:
     static constexpr std::chrono::seconds kHeartbeatEvery{30};
+
+    /// Nothing to save until the character is actually standing in the world.
+    static std::optional<rp::domain::CharacterState> snapshot(
+        IPlayer& player, const rp::core::PlayerSession& session) {
+        if (session.characterId().empty()) return std::nullopt;
+        const PlayerState mode = player.getState();
+        const bool dead = mode == PlayerState_Wasted;
+        if (!dead && mode != PlayerState_OnFoot && mode != PlayerState_Driver &&
+            mode != PlayerState_Passenger && mode != PlayerState_Spawned) {
+            return std::nullopt;
+        }
+        const Vector3 position = player.getPosition();
+        return rp::domain::stateToSave(
+            {player.getHealth(), player.getArmour(), position.x, position.y, position.z,
+             player.getRotation().ToEuler().z, static_cast<int>(player.getInterior()),
+             player.getVirtualWorld()},
+            dead);
+    }
+
+    /// Periodic save: a crash loses at most this interval.
+    void saveAll() {
+        sessions_.forEach([this](rp::core::SessionTicket ticket, rp::core::PlayerSession& session) {
+            IPlayer* player = core_->getPlayers().get(ticket.playerId);
+            if (!player) return;
+            const auto state = snapshot(*player, session);
+            if (!state) return;
+            io_->dispatch(
+                [this, who = rp::domain::Credentials{session.accountId(), session.sessionToken()},
+                 character = session.characterId(), state = *state] {
+                    backend_->saveCharacter(who, character, state);
+                },
+                [] {});
+        });
+    }
 
     void heartbeat() {
         std::vector<std::pair<std::string, std::string>> active;
