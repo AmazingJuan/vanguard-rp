@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { migrate } from './migrator';
 
@@ -12,7 +12,11 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         process.env.DATABASE_URL ??
         'postgresql://rp_user:rp_password@localhost:5432/rp_db',
       max: 20,
+      // Fail instead of hanging while the database is away.
+      connectionTimeoutMillis: 5000,
     });
+    // An idle connection that dies (the database restarting) must not take the process with it.
+    this.pool.on('error', (err) => new Logger(DatabaseService.name).warn(`Conexión perdida: ${err.message}`));
   }
 
   async onModuleInit() {
