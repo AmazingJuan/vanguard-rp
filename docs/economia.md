@@ -34,7 +34,10 @@ y el saldo de un personaje es siempre la suma de sus movimientos (hay una prueba
 ## Cadena de comida (#22)
 Almacén → camión → estantería de la tienda → cliente. Cada bocadillo, refresco o pizza vendido
 gasta una ración; la tienda admite 30. Sin transportistas se repone sola hasta 5, a una cada dos
-minutos, así que con poca gente nunca queda cerrada del todo. El pescado vendido a un 24/7 también
+minutos, así que con poca gente nunca queda cerrada del todo. Al revés, los clientes de la ciudad
+compran una ración cada 3 minutos hasta dejarla en 12: una tienda llena se vacía sola en menos de una
+hora y siempre queda sitio para un camión (si no, el trabajo y los encargos de transporte se
+quedarían parados con poca gente). Entre 5 y 12 no se mueve. El pescado vendido a un 24/7 también
 suma una ración.
 
 ## Encargos, racha, meta y paga
