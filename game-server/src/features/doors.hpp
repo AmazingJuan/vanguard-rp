@@ -156,6 +156,7 @@ private:
     }
 
     void teleport(IPlayer& player, const rp::domain::Spot& to) {
+        tasks_.watch(player.getID()).expectMove(Time::now());
         player.setInterior(to.interior);
         player.setVirtualWorld(to.virtualWorld);
         player.setPosition({to.x, to.y, to.z});

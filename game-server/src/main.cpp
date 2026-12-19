@@ -7,6 +7,7 @@
 
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
+#include "features/anticheat.hpp"
 #include "features/delivery.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
@@ -91,6 +92,7 @@ public:
         // Order matters on leave: persistence reads the player before others forget them.
         features_.push_back(std::make_unique<rp::features::SessionKeeper>(*tasks_, *accounts_));
         features_.push_back(std::make_unique<rp::features::Persistence>(*tasks_, *accounts_, *characters_));
+        features_.push_back(std::make_unique<rp::features::Anticheat>(*tasks_, *admin_));
         auto panels = std::make_unique<rp::features::Panels>(*tasks_, textDraws_, dialogs_);
         auto dialogs = std::make_unique<rp::features::Dialogs>(*tasks_, dialogs_, *panels);
         auto interaction = std::make_unique<rp::features::Interaction>(*tasks_, *dialogs);

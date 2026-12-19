@@ -66,11 +66,12 @@ private:
              character = session->characterId(), name = place.name] {
                 return admin_.authorize(who, character, rp::domain::StaffAction::Teleport, character, name, 0);
             },
-            [place](IPlayer& p, rp::core::SessionTicket, std::optional<std::string> denial) {
+            [this, place](IPlayer& p, rp::core::SessionTicket, std::optional<std::string> denial) {
                 if (denial) {
                     PlayerTasks::fail(p, *denial + ".");
                     return;
                 }
+                tasks_.watch(p.getID()).expectMove(Time::now());
                 p.setInterior(0);
                 p.setVirtualWorld(0);
                 p.setPosition(place.position);

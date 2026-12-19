@@ -57,7 +57,8 @@ public:
     }
 
 private:
-    static void moveNextTo(IPlayer& who, IPlayer& where) {
+    void moveNextTo(IPlayer& who, IPlayer& where) {
+        tasks_.watch(who.getID()).expectMove(Time::now());
         const Vector3 at = where.getPosition();
         who.setInterior(where.getInterior());
         who.setVirtualWorld(where.getVirtualWorld());

@@ -182,6 +182,7 @@ private:
         VehicleParams params;
         params.engine = 1;  // engines are started by hand on this server
         moped->setParams(params);
+        tasks_.watch(player.getID()).expectMove(Time::now());
         moped->putPlayer(player, 0);
     }
 

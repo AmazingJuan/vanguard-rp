@@ -6,11 +6,13 @@
 #include <optional>
 #include <string>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
+#include "domain/anticheat.hpp"
 #include "domain/text_encoding.hpp"
 #include "domain/theme.hpp"
 
@@ -35,6 +37,24 @@ public:
 
     /// Something that could not be done, and why.
     static void fail(IPlayer& player, const std::string& utf8) { say(player, utf8, rp::domain::theme::kDanger); }
+
+    /// What the server has given this connection; features tell it before they move or heal.
+    rp::domain::Watch& watch(int playerId) { return watched_[playerId]; }
+    void forget(int playerId) {
+        watched_.erase(playerId);
+        calls_.erase(playerId);
+    }
+
+    /// Says something to whoever is connected with one of these accounts.
+    void tell(const std::vector<std::string>& accountIds, const std::string& utf8,
+              std::uint32_t colour = rp::domain::theme::kGold) {
+        sessions.forEach([&](rp::core::SessionTicket ticket, rp::core::PlayerSession& s) {
+            for (const auto& id : accountIds) {
+                if (s.accountId() != id) continue;
+                if (IPlayer* p = core.getPlayers().get(ticket.playerId)) say(*p, utf8, colour);
+            }
+        });
+    }
 
     /// The connection of a player whose character is standing in the world.
     std::optional<rp::core::SessionTicket> inWorld(int playerId) {
@@ -70,6 +90,11 @@ public:
     template <typename Work, typename Done, typename Orphan = std::nullptr_t>
     void run(rp::core::SessionTicket ticket, Work work, Done done, Orphan orphan = nullptr) {
         using Result = std::invoke_result_t<Work>;
+        // Nobody playing asks this often; a script does.
+        if (calls_.try_emplace(ticket.playerId, std::chrono::seconds(10)).first->second.add(Time::now()) > 40) {
+            if (IPlayer* p = core.getPlayers().get(ticket.playerId)) fail(*p, "Vas muy rápido, espera un momento.");
+            return;
+        }
         io.dispatch(
             [work = std::move(work)]() mutable {
                 std::pair<std::optional<Result>, std::string> out;
@@ -103,6 +128,8 @@ private:
     static constexpr std::size_t kClientLineLimit = 144;
 
     std::vector<std::pair<rp::core::SessionTicket, TimePoint>> kicks_;
+    std::unordered_map<int, rp::domain::Watch> watched_;
+    std::unordered_map<int, rp::domain::Window> calls_;
 };
 
 }  // namespace rp::features

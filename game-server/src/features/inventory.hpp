@@ -162,8 +162,13 @@ private:
             [this](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::ItemResult result) {
                 if (refused(p, result)) return;
                 refreshBag(p, t);
-                if (result.heal > 0) p.setHealth(std::min(100.0f, p.getHealth() + result.heal));
-                if (result.armor > 0) p.setArmour(std::min(100.0f, result.armor));
+                if (result.heal > 0 || result.armor > 0) {
+                    const float health = std::min(100.0f, p.getHealth() + result.heal);
+                    const float armour = result.armor > 0 ? std::min(100.0f, result.armor) : p.getArmour();
+                    tasks_.watch(p.getID()).grant({health, armour}, Time::now());
+                    p.setHealth(health);
+                    p.setArmour(armour);
+                }
                 hud_.notice(p, "Usaste: " + result.itemName);
             });
     }
