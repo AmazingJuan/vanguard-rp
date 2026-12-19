@@ -55,6 +55,14 @@ export class TestUserSeeder implements OnApplicationBootstrap {
       [TEST_USERS[0].character],
     );
 
+    // A car of their own next to the arrival point, to try keys, trunk and fuel.
+    await this.db.query(
+      `INSERT INTO vehicles (model_key, owner_character_id, x, y, z, angle, fuel)
+       SELECT 'premier', c.id, 1642.0, -2328.0, 13.4, 90, 20 FROM characters c
+       WHERE c.name = $1 AND NOT EXISTS (SELECT 1 FROM vehicles WHERE owner_character_id = c.id)`,
+      [TEST_USERS[0].character],
+    );
+
     for (const door of TEST_DOORS) {
       const inside = INTERIORS[door.interior];
       await this.db.query(
