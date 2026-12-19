@@ -23,6 +23,9 @@ class Hud final : public Feature {
 public:
     explicit Hud(PlayerTasks& tasks) : tasks_(tasks) {}
 
+    /// What someone is meant to do next, under the zone. Empty to remove it.
+    void objective(IPlayer& player, const std::string& text) { screens_[player.getID()].objective = text; }
+
     /// A second line by the zone, for whoever is guiding the player. Empty to remove it.
     void guide(IPlayer& player, const std::string& text) { screens_[player.getID()].guide = text; }
 
@@ -71,6 +74,7 @@ private:
         std::string shown;
         std::string guide;
         std::string status;
+        std::string objective;
         TimePoint noticeUntil{};
     };
 
@@ -90,12 +94,12 @@ private:
         Screen& screen = screens_[player.getID()];
         const Vector3 at = player.getPosition();
         const std::string zone(player.getInterior() ? "Interior" : rp::domain::zoneName(at.x, at.y));
-        const std::string says = zone + "\n" + screen.guide + "\n" + screen.status;
+        const std::string says = zone + "\n" + screen.objective + "\n" + screen.guide + "\n" + screen.status;
         if (says == screen.shown && !screen.place.empty()) return;
         screen.shown = says;
         clear(*draws, screen.place);
         std::vector<const std::string*> extra;
-        for (const std::string* line : {&screen.guide, &screen.status}) {
+        for (const std::string* line : {&screen.objective, &screen.guide, &screen.status}) {
             if (!line->empty()) extra.push_back(line);
         }
         const float height = 24.0f + 12.0f * static_cast<float>(extra.size());
