@@ -160,7 +160,11 @@ private:
         at.x += 2.0f;
         IVehicle* moped = vehicles_->create(false, kMoped, at, player.getRotation().ToEuler().z, 3, 3);
         mopeds_[player.getID()] = moped ? moped->getID() : -1;
-        if (moped) moped->putPlayer(player, 0);
+        if (!moped) return;
+        VehicleParams params;
+        params.engine = 1;  // engines are started by hand on this server
+        moped->setParams(params);
+        moped->putPlayer(player, 0);
     }
 
     void park(int playerId) {
