@@ -1,4 +1,5 @@
 import { PoolClient } from 'pg';
+import { skyAt } from '../world/clock.rules';
 import { settle } from '../missions/missions';
 import { levelFor, XP_PER_UNIT } from './level.rules';
 
@@ -25,13 +26,11 @@ export async function record(
   kind: FactKind,
   { amount = 1, at }: FactDetails = {},
 ): Promise<Progress> {
-  await client.query('INSERT INTO facts (character_id, kind, amount, x, y) VALUES ($1, $2, $3, $4, $5)', [
-    characterId,
-    kind,
-    amount,
-    at?.x ?? null,
-    at?.y ?? null,
-  ]);
+  const sky = skyAt();
+  await client.query(
+    'INSERT INTO facts (character_id, kind, amount, x, y, night, weather) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+    [characterId, kind, amount, at?.x ?? null, at?.y ?? null, sky.night, sky.weather],
+  );
   const progress: Progress = { notes: [] };
   const gained = XP_PER_UNIT[kind] * amount;
   if (gained > 0) {

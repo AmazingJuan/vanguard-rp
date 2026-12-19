@@ -59,6 +59,9 @@ test('jobs and sales leave a fact each, and a refusal leaves none', { skip }, as
     const kinds = (await facts(me)).map((f) => f.kind);
     assert.deepEqual(kinds.filter((k) => k !== 'fish'), ['delivery', 'packing', 'food_bought', 'fish_sold']);
     assert.equal(kinds.filter((k) => k === 'fish').length, cast.itemName ? 1 : 0);
+    const [context] = await sql('SELECT night, weather FROM facts WHERE character_id = $1 LIMIT 1', [me.characterId]);
+    assert.equal(typeof context.night, 'boolean', 'it says whether it was night');
+    assert.ok(['clear', 'cloudy', 'rain', 'fog'].includes(context.weather));
     const [first] = await facts(me);
     assert.equal(first.amount, 1);
     assert.ok(Math.abs(first.x - order.position.x) < 1, 'where it happened');
