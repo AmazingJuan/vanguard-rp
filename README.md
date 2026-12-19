@@ -37,7 +37,8 @@ Con `SEED_TEST_USER=true` en `infra/.env` existe siempre:
 
 Junto al punto de aparición quedan cuatro puertas de ejemplo: **Bar del Aeropuerto**, **Súper del
 Aeropuerto**, **Ropa del Aeropuerto** y **Casa de prueba** (en venta por $1500). `Prueba` lleva bocadillos, un botiquín y
-una caña. `Prueba` entra además con una misión del día a medias, para ver el tablón con progreso.
+una caña. `Prueba` entra además con un encargo en su segundo paso (los peces ya pescados, faltan vender), una
+racha de dos días y algo hecho de la meta de la semana, para ver el tablón con progreso.
 
 No activarlo en producción: la contraseña es pública.
 
@@ -65,24 +66,42 @@ Cuando hay algo propio del lugar (repartir en la central, pescar en el muelle, u
 sobre la zona una línea «Y  Repartir un paquete» (con «+2» si hay más); no se ve al volante ni con
 una ventana abierta.
 
-### Misiones, tablón y paga
+### Encargos, vecinos, tablón y paga
 
-Todo lo que haces (repartos, cajas, cargamentos, pesca, comprar comida, vender pescado) queda
-anotado. De ahí salen el nivel, las misiones del día y el tablón.
+Todo lo que haces (repartos, cajas, cargamentos, pesca, comprar comida, vender pescado, repostar,
+reparar, estrenar ropa, dejar caducar un paquete) queda anotado. De ahí salen el nivel, los encargos
+y el tablón. El backend decide todo; el juego pinta.
 
 - **Nivel:** la experiencia sale de trabajar (reparto 10, transporte 20, caja 2, pez 3). Sube de 1 a
-  50 con `50·n·(n−1)`; no da ventaja en combate. Al subir, un aviso.
-- **Misiones del día:** tres por personaje, las mismas todo el día y que cambian a medianoche
-  (`CITY_TIMEZONE`, por defecto `America/Bogota`). El progreso se cuenta con lo hecho ese día; al
-  cumplirse se pagan solas ($60 a $150 cada una, $150 más si haces las tres) y sale un aviso.
-- **Paga por jugar:** cada hora de juego **activo** (moverse más de 3 m entre guardados; quedarse
-  quieto no cuenta) pagan $100 + $10 por nivel, hasta $250, y tres veces al día como máximo.
-- **Tablón** (`/tablon` o **Y** → primera opción): tu nivel, las misiones con su progreso y hasta
-  cinco propuestas (la tienda que más comida necesita, reparto, pesca, cajas; primero lo que pide una
-  misión). Al elegir una se marca en el radar.
+  50 con `50·n·(n−1)`; no da ventaja en combate. Al subir sale una tarjeta con lo que se abre (solo
+  lo que ya se puede jugar); desde el nivel 10, el título «Conocido en la ciudad».
+- **Vecinos:** cinco personas fijas (Doña Marta, Chucho, Don Aurelio, Yesenia y el Profe Iván) con
+  nombre sobre la cabeza. Con **Y** → «Hablar con …» saludan según la hora, el clima y cuánto les
+  has ayudado, y cuentan su encargo; si el paso tiene un sitio fijo, lo marcan en el radar.
+- **Encargos del día:** tres por personaje (uno largo, uno medio y uno corto, de tres vecinos
+  distintos), los mismos todo el día; cambian a medianoche (`CITY_TIMEZONE`, por defecto
+  `America/Bogota`). Cada uno tiene uno a tres pasos que se cumplen **en orden**, solo con lo hecho
+  después de recibirlos; un hecho no cuenta para dos pasos. Algunos piden hacerlo de noche o con
+  lluvia, otros se reinician si caduca un paquete. Se pagan solos al terminar ($60 a $260) y salen
+  una tarjeta y, si no hay otra marca en el radar, el sitio del paso siguiente. Los de nivel 3 y 5
+  son más exigentes.
+- **Racha:** por cada día seguido con un encargo cobrado, +10 % en los encargos (hasta +50 %). Si
+  faltas, baja a la mitad, no a cero.
+- **Meta de la semana:** el trabajo de todos suma a una meta que rota (despensas, paquetes,
+  pescado). Su objetivo se fija al empezar la semana según cuánta gente trabajó la anterior. Quien
+  aportó lo mínimo cobra $200 una vez, desde el tablón, cuando se cumple.
+- **Paga por jugar:** cada hora de juego **activo** (moverse más de 3 m entre guardados o trabajar
+  aunque sea quieto) pagan $100 + $10 por nivel, hasta $250, y tres veces al día como máximo.
+- **Tablón** (`/tablon` o **Y** → primera opción): nivel y barra de experiencia, racha, hora y clima,
+  las tres tarjetas de encargos con su vecino (pulsar la cara marca el sitio), hasta tres propuestas
+  con su motivo (la tienda que más comida necesita, reparto, pesca con lluvia, cajas) y la meta
+  semanal con su botón de cobro. Con `/menus` sale una lista con lo mismo.
+- **Avisos en pantalla:** tarjetas a la derecha (hasta tres, 5 s, entran deslizándose), la barra de
+  experiencia con «Nivel N  +X» bajo el reloj del juego y el cambio de dinero junto a su contador.
 - **Hora y clima:** un día del juego dura 2 horas reales, igual para todos; el clima cambia cada media
-  hora (casi siempre despejado) y la lluvia o la niebla se avisan dos minutos antes. Dentro de un
-  interior la hora es fija. La hora se ve junto a la zona.
+  hora (casi siempre despejado) y la lluvia o la niebla se avisan dos minutos antes. El backend usa
+  la misma cuenta (los encargos de noche o de lluvia dependen de ella) y con lluvia pican más peces.
+  Dentro de un interior la hora es fija. La hora se ve junto a la zona.
 
 ### Puertas y propiedades
 
@@ -144,7 +163,7 @@ raciones le quedan. El Súper del Aeropuerto arranca casi vacío para probarlo.
 | `/ayuda` | Qué hacer donde estás, teclas y comandos |
 | `/duda texto`, `/dudas` | Preguntar a todos; ocultar o ver las dudas |
 | `/guia`, `/guia saltar` | Repetir o quitar la guía de primeros pasos |
-| `/tablon` | Nivel, misiones del día y qué hacer ahora |
+| `/tablon` | Nivel, encargos del día, meta de la semana y qué hacer ahora |
 | `/gps` | Marcar un sitio en el radar |
 | `/motor` | Encender o apagar el motor |
 | `/pescar` | Lanzar el sedal en el muelle |
