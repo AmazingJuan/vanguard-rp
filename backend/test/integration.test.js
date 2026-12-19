@@ -109,3 +109,16 @@ test('a restarting game server releases only its own sessions', async () => {
   assert.equal((await call(characters, 'ListCharacters', theirs.session)).status, 8);
   assert.equal((await call(characters, 'ListCharacters', mine.session)).status, 1);
 });
+
+test('AccountExists ignores letter case', async () => {
+  const { username } = await newAccount();
+  assert.equal((await call(auth, 'AccountExists', { username: username.toUpperCase() })).exists, true);
+  assert.equal((await call(auth, 'AccountExists', { username: `u_${letters()}` })).exists, false);
+});
+
+test('register rejects short passwords and invalid usernames', async () => {
+  const register = (username, password) =>
+    call(auth, 'Register', { username, password, serverId: 'test-1' });
+  assert.equal((await register(`u_${letters()}`, '123')).status, 6);
+  assert.equal((await register('no spaces', 'secreta123')).status, 6);
+});

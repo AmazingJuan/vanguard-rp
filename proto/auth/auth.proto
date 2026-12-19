@@ -7,6 +7,7 @@ import "common/types.proto";
 // Todas las llamadas exigen la cabecera `x-server-secret`.
 service AuthService {
   rpc Ping (PingRequest) returns (PingResponse);
+  rpc AccountExists (AccountExistsRequest) returns (AccountExistsResponse);
   rpc Register (RegisterRequest) returns (AuthResponse);
   rpc Login (LoginRequest) returns (AuthResponse);
   rpc Logout (LogoutRequest) returns (LogoutResponse);
@@ -24,6 +25,14 @@ message PingResponse {
   bool ok = 1;
   string message = 2;
   int64 server_time_unix = 3;
+}
+
+message AccountExistsRequest {
+  string username = 1;
+}
+
+message AccountExistsResponse {
+  bool exists = 1;
 }
 
 message RegisterRequest {

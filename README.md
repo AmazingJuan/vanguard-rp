@@ -24,6 +24,16 @@ En los logs (`docker compose logs game`) debe aparecer `[rp] pong from NestJS ba
 Las tablas de `backend/migrations/001_init.sql` se crean al iniciar Postgres por primera vez.
 Si ya tenías el volumen de una versión anterior, sus credenciales no cambian al editar `.env`.
 
+## Usuario de prueba
+
+Con `SEED_TEST_USER=true` en `infra/.env` existe siempre:
+
+| Nick en el cliente | Contraseña | Personaje |
+|---|---|---|
+| `Prueba` | `prueba123` | `Carlos_Prueba` |
+
+No activarlo en producción: la contraseña es pública.
+
 ## Tests
 
 Los tests C++ se ejecutan al construir la imagen `game`.

@@ -9,6 +9,12 @@ const STATUS_OK = 1;
 const STATUS_INVALID_CREDENTIALS = 2;
 const STATUS_ALREADY_EXISTS = 3;
 const STATUS_ALREADY_ONLINE = 4;
+const STATUS_VALIDATION_ERROR = 6;
+
+// Characters SA-MP accepts in a nickname.
+const USERNAME_REGEX = /^[A-Za-z0-9_\[\]().$@=]{3,24}$/;
+const MIN_PASSWORD_LENGTH = 6;
+const MAX_PASSWORD_LENGTH = 64;
 
 export interface Credentials {
   username: string;
@@ -24,12 +30,29 @@ export class AuthService {
     private readonly redis: RedisService,
   ) {}
 
-  async register({ username, password, ipAddress, serverId }: Credentials) {
-    const existing = await this.db.query(
-      'SELECT id FROM accounts WHERE username = $1',
+  async accountExists(username: string) {
+    const res = await this.db.query(
+      'SELECT 1 FROM accounts WHERE lower(username) = lower($1)',
       [username],
     );
-    if (existing.rowCount && existing.rowCount > 0) {
+    return { exists: res.rows.length > 0 };
+  }
+
+  async register({ username, password, ipAddress, serverId }: Credentials) {
+    if (
+      !USERNAME_REGEX.test(username) ||
+      password.length < MIN_PASSWORD_LENGTH ||
+      password.length > MAX_PASSWORD_LENGTH
+    ) {
+      return {
+        status: STATUS_VALIDATION_ERROR,
+        message: 'Invalid username or password length',
+        accountId: '',
+        sessionToken: '',
+      };
+    }
+
+    if ((await this.accountExists(username)).exists) {
       return {
         status: STATUS_ALREADY_EXISTS,
         message: 'Username already taken',
@@ -67,7 +90,7 @@ export class AuthService {
 
   async login({ username, password, ipAddress, serverId }: Credentials) {
     const res = await this.db.query<{ id: string; password_hash: string }>(
-      'SELECT id, password_hash FROM accounts WHERE username = $1',
+      'SELECT id, password_hash FROM accounts WHERE lower(username) = lower($1)',
       [username],
     );
 

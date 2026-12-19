@@ -9,6 +9,7 @@
 #include "core/player_session.hpp"
 #include "core/session_registry.hpp"
 #include "domain/systems/chat_system.hpp"
+#include "domain/text_encoding.hpp"
 
 TEST(PlayerSessionTest, EnforcesValidStateTransitions) {
     rp::core::PlayerSession session(1);
@@ -89,4 +90,12 @@ TEST(SessionRegistryTest, RejectsRepliesForAPlayerWhoLeft) {
     const auto second = sessions.connect(7);  // the server reuses the playerid
     EXPECT_EQ(sessions.find(first), nullptr);
     EXPECT_NE(sessions.find(second), nullptr);
+}
+
+TEST(TextEncodingTest, ConvertsSpanishTextBothWays) {
+    const std::string utf8 = "¿Qué tal, señor?";
+    const std::string client = "\xBFQu\xE9 tal, se\xF1or?";
+    EXPECT_EQ(rp::domain::utf8ToClient(utf8), client);
+    EXPECT_EQ(rp::domain::clientToUtf8(client), utf8);
+    EXPECT_EQ(rp::domain::utf8ToClient("a €"), "a ?");
 }

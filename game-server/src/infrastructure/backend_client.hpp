@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "auth/auth.grpc.pb.h"
+#include "character/character.grpc.pb.h"
+#include "domain/character.hpp"
 
 namespace rp::infrastructure {
 
@@ -18,8 +20,9 @@ namespace rp::infrastructure {
 class BackendClient {
 public:
     BackendClient(const std::string& address, std::string secret, std::string serverId)
-        : stub_(rp::auth::AuthService::NewStub(
-              grpc::CreateChannel(address, grpc::InsecureChannelCredentials()))),
+        : channel_(grpc::CreateChannel(address, grpc::InsecureChannelCredentials())),
+          stub_(rp::auth::AuthService::NewStub(channel_)),
+          characters_(rp::character::CharacterService::NewStub(channel_)),
           secret_(std::move(secret)),
           serverId_(std::move(serverId)) {}
 
@@ -28,7 +31,7 @@ public:
         rp::auth::PingRequest request;
         request.set_server_id(serverId_);
         rp::auth::PingResponse response;
-        call(&rp::auth::AuthService::Stub::Ping, request, response, kStartupDeadline);
+        call(*stub_, &rp::auth::AuthService::Stub::Ping, request, response, kStartupDeadline);
         return response.message();
     }
 
@@ -36,8 +39,75 @@ public:
         rp::auth::ResetSessionsRequest request;
         request.set_server_id(serverId_);
         rp::auth::ResetSessionsResponse response;
-        call(&rp::auth::AuthService::Stub::ResetSessions, request, response);
+        call(*stub_, &rp::auth::AuthService::Stub::ResetSessions, request, response);
         return response.released();
+    }
+
+    bool accountExists(const std::string& username) {
+        rp::auth::AccountExistsRequest request;
+        request.set_username(username);
+        rp::auth::AccountExistsResponse response;
+        call(*stub_, &rp::auth::AuthService::Stub::AccountExists, request, response);
+        return response.exists();
+    }
+
+    rp::domain::AuthResult login(const std::string& username, const std::string& password,
+                                 const std::string& ip) {
+        return authenticate<rp::auth::LoginRequest>(
+            &rp::auth::AuthService::Stub::Login, username, password, ip);
+    }
+
+    rp::domain::AuthResult registerAccount(const std::string& username,
+                                           const std::string& password, const std::string& ip) {
+        return authenticate<rp::auth::RegisterRequest>(
+            &rp::auth::AuthService::Stub::Register, username, password, ip);
+    }
+
+    std::vector<rp::domain::CharacterSummary> listCharacters(const rp::domain::Credentials& who) {
+        rp::character::ListCharactersRequest request;
+        request.set_account_id(who.accountId);
+        request.set_session_token(who.token);
+        rp::character::ListCharactersResponse response;
+        call(*characters_, &rp::character::CharacterService::Stub::ListCharacters, request, response);
+        requireOk(response.status());
+        std::vector<rp::domain::CharacterSummary> out;
+        for (const auto& c : response.characters()) out.push_back({c.id(), c.name()});
+        return out;
+    }
+
+    rp::domain::CreateResult createCharacter(const rp::domain::Credentials& who,
+                                             const std::string& name, int skin) {
+        rp::character::CreateCharacterRequest request;
+        request.set_account_id(who.accountId);
+        request.set_session_token(who.token);
+        request.set_name(name);
+        request.set_skin_id(skin);
+        rp::character::CreateCharacterResponse response;
+        call(*characters_, &rp::character::CharacterService::Stub::CreateCharacter, request, response);
+        if (response.status() == rp::common::STATUS_CODE_ALREADY_EXISTS) {
+            return {rp::domain::CreateStatus::NameTaken, {}};
+        }
+        if (response.status() == rp::common::STATUS_CODE_VALIDATION_ERROR) {
+            return {rp::domain::CreateStatus::InvalidName, {}};
+        }
+        requireOk(response.status());
+        return {rp::domain::CreateStatus::Ok, response.character().id()};
+    }
+
+    rp::domain::CharacterData loadCharacter(const rp::domain::Credentials& who,
+                                            const std::string& characterId) {
+        rp::character::LoadCharacterRequest request;
+        request.set_account_id(who.accountId);
+        request.set_session_token(who.token);
+        request.set_character_id(characterId);
+        rp::character::LoadCharacterResponse response;
+        call(*characters_, &rp::character::CharacterService::Stub::LoadCharacter, request, response);
+        requireOk(response.status());
+        const auto& c = response.character();
+        const auto& t = c.transform();
+        return {c.id(), c.name(), c.skin_id(), static_cast<int>(c.cash()),
+                {c.health(), c.armor(), t.position().x(), t.position().y(), t.position().z(),
+                 t.angle(), t.interior(), t.virtual_world()}};
     }
 
     void logout(const std::string& accountId, const std::string& token) {
@@ -45,7 +115,7 @@ public:
         request.set_account_id(accountId);
         request.set_session_token(token);
         rp::auth::LogoutResponse response;
-        call(&rp::auth::AuthService::Stub::Logout, request, response);
+        call(*stub_, &rp::auth::AuthService::Stub::Logout, request, response);
     }
 
     /// Takes (accountId, token) pairs and returns the accounts whose session was lost.
@@ -58,7 +128,7 @@ public:
             ref->set_session_token(token);
         }
         rp::auth::HeartbeatResponse response;
-        call(&rp::auth::AuthService::Stub::Heartbeat, request, response);
+        call(*stub_, &rp::auth::AuthService::Stub::Heartbeat, request, response);
         return {response.lost_account_ids().begin(), response.lost_account_ids().end()};
     }
 
@@ -66,20 +136,51 @@ private:
     static constexpr std::chrono::seconds kDeadline{5};
     static constexpr std::chrono::seconds kStartupDeadline{30};
 
-    template <typename Method, typename Request, typename Response>
-    void call(Method method, const Request& request, Response& response,
+    static void requireOk(rp::common::StatusCode status) {
+        if (status != rp::common::STATUS_CODE_OK) {
+            throw std::runtime_error("backend: status " + std::to_string(status));
+        }
+    }
+
+    template <typename Request, typename Method>
+    rp::domain::AuthResult authenticate(Method method, const std::string& username,
+                                        const std::string& password, const std::string& ip) {
+        Request request;
+        request.set_username(username);
+        request.set_password(password);
+        request.set_ip_address(ip);
+        request.set_server_id(serverId_);
+        rp::auth::AuthResponse response;
+        call(*stub_, method, request, response);
+        using rp::domain::AuthStatus;
+        switch (response.status()) {
+            case rp::common::STATUS_CODE_OK:
+                return {AuthStatus::Ok, {response.account_id(), response.session_token()}};
+            case rp::common::STATUS_CODE_INVALID_CREDENTIALS:
+                return {AuthStatus::WrongPassword, {}};
+            case rp::common::STATUS_CODE_ALREADY_ONLINE:
+                return {AuthStatus::AlreadyOnline, {}};
+            default:
+                return {AuthStatus::Rejected, {}};
+        }
+    }
+
+    template <typename Stub, typename Method, typename Request, typename Response>
+    void call(Stub& stub, Method method, const Request& request, Response& response,
               std::chrono::seconds deadline = kDeadline) {
         grpc::ClientContext context;
         context.AddMetadata("x-server-secret", secret_);
         context.set_deadline(std::chrono::system_clock::now() + deadline);
         context.set_wait_for_ready(deadline == kStartupDeadline);
-        const grpc::Status status = (stub_.get()->*method)(&context, request, &response);
+        const grpc::Status status = (stub.*method)(&context, request, &response);
         if (!status.ok()) {
             throw std::runtime_error("backend: " + status.error_message());
         }
     }
 
+    std::shared_ptr<grpc::Channel> channel_;
     std::unique_ptr<rp::auth::AuthService::Stub> stub_;
+    std::unique_ptr<rp::character::CharacterService::Stub> characters_;
     std::string secret_;
     std::string serverId_;
 };

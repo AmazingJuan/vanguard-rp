@@ -5,9 +5,10 @@ import { CharacterController } from './character/character.controller';
 import { CharacterService } from './character/character.service';
 import { DatabaseService } from './infrastructure/database.service';
 import { RedisService } from './infrastructure/redis.service';
+import { TestUserSeeder } from './infrastructure/test-user.seeder';
 
 @Module({
   controllers: [AuthController, CharacterController],
-  providers: [DatabaseService, RedisService, AuthService, CharacterService],
+  providers: [DatabaseService, RedisService, AuthService, CharacterService, TestUserSeeder],
 })
 export class AppModule {}
