@@ -1,5 +1,14 @@
 #include <sdk.hpp>
 
+#include <Server/Components/Actors/actors.hpp>
+#include <Server/Components/Checkpoints/checkpoints.hpp>
+#include <Server/Components/Classes/classes.hpp>
+#include <Server/Components/Dialogs/dialogs.hpp>
+#include <Server/Components/Pickups/pickups.hpp>
+#include <Server/Components/TextDraws/textdraws.hpp>
+#include <Server/Components/TextLabels/textlabels.hpp>
+#include <Server/Components/Vehicles/vehicles.hpp>
+
 #include <cstdlib>
 #include <memory>
 #include <string>
@@ -9,12 +18,11 @@
 #include "core/session_registry.hpp"
 #include "features/anticheat.hpp"
 #include "features/board.hpp"
-#include "features/feed.hpp"
-#include "features/townsfolk.hpp"
 #include "features/delivery.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
 #include "features/entry_flow.hpp"
+#include "features/feed.hpp"
 #include "features/fishing.hpp"
 #include "features/freight.hpp"
 #include "features/gps.hpp"
@@ -25,25 +33,42 @@
 #include "features/inventory.hpp"
 #include "features/key_hints.hpp"
 #include "features/landmarks.hpp"
-#include "features/moderation.hpp"
 #include "features/medical.hpp"
+#include "features/moderation.hpp"
 #include "features/money.hpp"
 #include "features/panels.hpp"
-#include "features/personal_window.hpp"
-#include "features/skill_bar.hpp"
 #include "features/persistence.hpp"
+#include "features/personal_window.hpp"
+#include "features/player_tasks.hpp"
+#include "features/respawn.hpp"
 #include "features/roleplay_chat.hpp"
 #include "features/scenery.hpp"
 #include "features/session_keeper.hpp"
+#include "features/skill_bar.hpp"
 #include "features/social.hpp"
-#include "features/spots.hpp"
 #include "features/spectator.hpp"
+#include "features/spots.hpp"
 #include "features/staff_commands.hpp"
 #include "features/telemetry.hpp"
 #include "features/teleport.hpp"
+#include "features/townsfolk.hpp"
 #include "features/vehicle_menu.hpp"
 #include "features/vehicles.hpp"
 #include "features/world_time.hpp"
+#include "infrastructure/account_gateway.hpp"
+#include "infrastructure/admin_gateway.hpp"
+#include "infrastructure/board_gateway.hpp"
+#include "infrastructure/character_gateway.hpp"
+#include "infrastructure/economy_gateway.hpp"
+#include "infrastructure/guide_gateway.hpp"
+#include "infrastructure/inventory_gateway.hpp"
+#include "infrastructure/job_gateway.hpp"
+#include "infrastructure/moderation_gateway.hpp"
+#include "infrastructure/rpc.hpp"
+#include "infrastructure/scenery_gateway.hpp"
+#include "infrastructure/supply_gateway.hpp"
+#include "infrastructure/vehicle_gateway.hpp"
+#include "infrastructure/world_gateway.hpp"
 
 namespace {
 

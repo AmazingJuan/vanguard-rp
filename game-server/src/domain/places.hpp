@@ -9,7 +9,7 @@ struct Point {
     float x, y, z;
 };
 
-/// Development only (AIRPORT_TEST=true, the same variable the backend reads): every place of the
+/// Test mode (AIRPORT_TEST=true, the same variable the backend reads): every place of the
 /// city stands in front of the airport. See backend/src/common/test-airport.ts.
 inline bool airportTest() {
     static const bool on = [] {

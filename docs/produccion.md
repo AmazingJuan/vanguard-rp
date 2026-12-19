@@ -19,12 +19,22 @@ docker compose -p vanguard exec postgres psql -U rp_user -d rp_db \
 A partir de ahí los rangos se dan con `/rango`. Para abrir el servidor en la lista pública, pon
 `"announce": true` en `infra/prod/config.json`.
 
-El usuario de prueba no se crea en producción y, si la base venía de desarrollo, queda suspendido
-al arrancar: su contraseña es pública.
+Durante la beta también existen `Prueba` (staff) y `Prueba2`, con la contraseña `prueba123`: quien la adivine tiene
+rango de staff. Pon otra en `TEST_USER_PASSWORD` de `infra/.env` y repite `./deploy.sh`. Antes de abrir el servidor,
+pon `SEED_TEST_USER: "false"` en `docker-compose.prod.yml`: quedan suspendidos al arrancar. No cambies la contraseña
+en ese mismo paso, porque solo se suspenden si conservan la configurada. Si alguien ya usaba esos nombres, no se crean.
 
 ## Actualizar
 `git pull && ./deploy.sh`: copia la base, reconstruye y comprueba que el backend quede sano. Las
 personas conectadas se desconectan; su posición se guarda cada 30 s.
+
+Cada cambio que llega a `main` se despliega solo (trabajo `deploy` de `.github/workflows/ci.yml`), salvo si solo
+toca documentación.
+
+## Modo aeropuerto
+`AIRPORT_TEST: "true"` en `docker-compose.prod.yml` junta todos los sitios frente al aeropuerto y crea allí sus
+doce puertas. Para volver a la ciudad real, pon `"false"` en `backend` y en `game`. Las
+doce puertas se quedan en la base (alguien puede haberlas comprado): hay que borrarlas a mano.
 
 ## Copias de seguridad
 Cada `BACKUP_HOURS` (6) en `infra/backups/`, las últimas `BACKUP_KEEP` (28).

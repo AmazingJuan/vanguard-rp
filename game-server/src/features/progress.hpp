@@ -4,7 +4,6 @@
 
 #include "common/types.pb.h"
 #include "features/feed.hpp"
-#include "features/player_tasks.hpp"
 
 namespace rp::features {
 
@@ -12,9 +11,6 @@ namespace rp::features {
 inline void announce(IPlayer& player, const rp::common::Progress& progress) { Feed::announce(player, progress); }
 
 /// The money the game shows is only a reflection of the backend's balance.
-inline void showCash(IPlayer& player, long long cash) {
-    player.resetMoney();
-    player.giveMoney(static_cast<int>(cash));
-}
+void showCash(IPlayer& player, long long cash);
 
 }  // namespace rp::features

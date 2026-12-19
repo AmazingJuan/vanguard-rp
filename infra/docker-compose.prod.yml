@@ -14,8 +14,11 @@ services:
     <<: *logging
     environment:
       RP_ENV: production
-      SEED_TEST_USER: "false"
-      AIRPORT_TEST: "false"
+      # Closed beta: Prueba (staff) and Prueba2, with TEST_USER_PASSWORD of .env. "false" shuts them.
+      SEED_TEST_USER: "true"
+      TEST_USER_PASSWORD: ${TEST_USER_PASSWORD:-}
+      # Closed beta: everything together at the airport. "false" here and in game: the real city.
+      AIRPORT_TEST: "true"
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       BACKUP_DIR: /backups
     volumes:
@@ -28,7 +31,7 @@ services:
   game:
     <<: *logging
     environment:
-      AIRPORT_TEST: "false"
+      AIRPORT_TEST: "true"
     volumes:
       - ./prod/config.local.json:/opt/Server/config.json:ro,z
 

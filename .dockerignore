@@ -1,6 +1,11 @@
 .git
+**/.git
 **/node_modules
 **/dist
 **/build
 **/.env
 infra/backups
+backend/test
+docs
+.ccache
+out

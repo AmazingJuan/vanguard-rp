@@ -11,13 +11,19 @@
 #include <utility>
 #include <vector>
 
+#include "core/session_registry.hpp"
 #include "domain/interaction_rank.hpp"
-#include "features/dialogs.hpp"
 #include "features/feature.hpp"
-#include "features/player_tasks.hpp"
 #include "features/proximity.hpp"
 
+namespace rp::core {
+class PlayerSession;
+}
+
 namespace rp::features {
+
+class Dialogs;
+class PlayerTasks;
 
 /// One thing that can be done right now. It must check again that it still can
 /// when chosen: a window may have been open for a while.
@@ -60,59 +66,19 @@ public:
     void onAction(std::function<void(IPlayer&)> listener) { acted_ = std::move(listener); }
 
     /// What the providers offer right now, in their order, and then the person beside you.
-    std::vector<Option> optionsFor(IPlayer& player, rp::core::SessionTicket ticket) const {
-        std::vector<Option> options;
-        for (const auto& provider : providers_) provider(player, ticket, options);
-        if (const auto person = nearestPerson(player)) options.push_back(personOption(*person));
-        return options;
-    }
+    std::vector<Option> optionsFor(IPlayer& player, rp::core::SessionTicket ticket) const;
 
     /// Only the options of one role: the buttons of the N window, or its "Aquí" section.
-    std::vector<Option> ofRole(IPlayer& player, rp::core::SessionTicket ticket, rp::domain::Role role) const {
-        std::vector<Option> options;
-        for (const auto& provider : providers_) provider(player, ticket, options);
-        std::erase_if(options, [role](const Option& o) { return o.role != role; });
-        return options;
-    }
+    std::vector<Option> ofRole(IPlayer& player, rp::core::SessionTicket ticket, rp::domain::Role role) const;
 
     /// What F does here, if anything. The line on screen and the key both ask this.
-    std::optional<Option> actionFor(IPlayer& player, rp::core::SessionTicket ticket) const {
-        auto options = optionsFor(player, ticket);
-        const auto candidates = candidatesOf(options);
-        const bool any = rp::domain::primaryOf(candidates).has_value();
-        const float vehicle = any && vehicle_ ? vehicle_(player) : -1.0f;
-        const auto chosen = rp::domain::actionFor(candidates, vehicle);
-        if (!chosen) return std::nullopt;
-        return std::move(options[*chosen]);
-    }
-
-    void attach() override {
-        tasks_.core.getPlayers().getPlayerChangeDispatcher().addEventHandler(this);
-    }
-
-    void detach() override {
-        tasks_.core.getPlayers().getPlayerChangeDispatcher().removeEventHandler(this);
-    }
+    std::optional<Option> actionFor(IPlayer& player, rp::core::SessionTicket ticket) const;
+    void attach() override;
+    void detach() override;
 
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override { lastPress_.erase(player.getID()); }
 
-    void onPlayerKeyStateChange(IPlayer& player, uint32_t newKeys, uint32_t oldKeys) override {
-        if (!(newKeys & Key::SECONDARY_ATTACK) || (oldKeys & Key::SECONDARY_ATTACK)) return;
-        if (player.getState() != PlayerState_OnFoot || dialogs_.isOpen(player)) return;
-        const int id = player.getID();
-        const auto now = Clock::now();
-        if (const auto last = lastPress_.find(id);
-            last != lastPress_.end() && rp::domain::tapIsRepeat(millis(now - last->second))) {
-            return;
-        }
-        const auto ticket = tasks_.inWorld(id);
-        if (!ticket) return;
-        const auto action = actionFor(player, *ticket);
-        if (!action) return;
-        lastPress_.insert_or_assign(id, now);
-        action->run(player, *ticket);
-        if (acted_) acted_(player);
-    }
+    void onPlayerKeyStateChange(IPlayer& player, uint32_t newKeys, uint32_t oldKeys) override;
 
 private:
     using Clock = TimePoint::clock;
@@ -122,57 +88,13 @@ private:
         float distance;
     };
 
-    static std::int64_t millis(Clock::duration d) {
-        return std::chrono::duration_cast<std::chrono::milliseconds>(d).count();
-    }
-
-    static std::vector<rp::domain::Candidate> candidatesOf(const std::vector<Option>& options) {
-        std::vector<rp::domain::Candidate> candidates;
-        candidates.reserve(options.size());
-        for (const auto& o : options) candidates.push_back({o.role, o.priority, o.distance});
-        return candidates;
-    }
-
-    std::optional<Person> nearestPerson(IPlayer& player) const {
-        if (people_.empty()) return std::nullopt;
-        std::optional<Person> best;
-        for (const auto& other : neighbours(tasks_, player)) {
-            IPlayer* them = tasks_.core.getPlayers().get(other.ticket.playerId);
-            if (!them) continue;
-            const Vector3 d = them->getPosition() - player.getPosition();
-            const float distance = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-            if (!best || distance < best->distance) best = Person{other, distance};
-        }
-        return best;
-    }
+    static std::int64_t millis(Clock::duration d);
+    static std::vector<rp::domain::Candidate> candidatesOf(const std::vector<Option>& options);
+    std::optional<Person> nearestPerson(IPlayer& player) const;
 
     /// F beside someone: a small menu with what can be done with them.
-    Option personOption(const Person& person) const {
-        const Neighbour other = person.who;
-        return {"Interactuar con " + other.name,
-                [this, other](IPlayer& p, rp::core::SessionTicket) { openPerson(p, other); },
-                rp::domain::Role::Primary, rp::domain::priority::kPerson, person.distance};
-    }
-
-    void openPerson(IPlayer& player, const Neighbour& other) const {
-        IPlayer* them = tasks_.sessions.find(other.ticket) ? tasks_.core.getPlayers().get(other.ticket.playerId)
-                                                           : nullptr;
-        if (!them || !nextTo(player, *them)) {
-            PlayerTasks::say(player, other.name + " ya no está a tu lado.");
-            return;
-        }
-        std::vector<Option> options;
-        for (const auto& provider : people_) provider(player, other, options);
-        if (options.empty()) return;
-        std::vector<std::string> rows;
-        for (const auto& o : options) rows.push_back(o.label);
-        dialogs_.list(player, other.name, rows,
-                      [options = std::move(options)](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
-                          if (reply.item >= 0 && static_cast<std::size_t>(reply.item) < options.size()) {
-                              options[reply.item].run(p, t);
-                          }
-                      });
-    }
+    Option personOption(const Person& person) const;
+    void openPerson(IPlayer& player, const Neighbour& other) const;
 
     PlayerTasks& tasks_;
     Dialogs& dialogs_;

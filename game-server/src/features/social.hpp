@@ -5,25 +5,21 @@
 #include <string>
 #include <vector>
 
+#include "core/session_registry.hpp"
 #include "features/feature.hpp"
-#include "features/interaction.hpp"
+#include "features/player_tasks.hpp"
 #include "features/proximity.hpp"
-#include "features/roleplay_chat.hpp"
 
 namespace rp::features {
+
+class Interaction;
+class RoleplayChat;
 
 /// What people can do with each other that needs no backend.
 class Social final : public Feature {
 public:
-    Social(PlayerTasks& tasks, Interaction& interaction, RoleplayChat& chat)
-        : tasks_(tasks), interaction_(interaction), chat_(chat) {}
-
-    void attach() override {
-        interaction_.addPerson([this](IPlayer&, const Neighbour& other, std::vector<Option>& options) {
-            options.push_back({"Saludar a " + other.name, greet(other)});
-            options.push_back({"Enseñar tu identificación a " + other.name, identify(other)});
-        });
-    }
+    Social(PlayerTasks& tasks, Interaction& interaction, RoleplayChat& chat);
+    void attach() override;
 
 private:
     /// Runs `act` only if the other person is still there and next to you.
@@ -39,28 +35,9 @@ private:
         };
     }
 
-    std::function<void(IPlayer&, rp::core::SessionTicket)> greet(const Neighbour& other) {
-        return with(other, [](IPlayer& p, IPlayer& them) {
-            const std::string mine = nameOf(p);
-            p.applyAnimation(AnimationData(4.1f, false, false, false, false, 0, "GANGS", "hndshkaa"),
-                             PlayerAnimationSyncType_Sync);
-            PlayerTasks::say(p, "Saludas a " + nameOf(them) + ".");
-            PlayerTasks::say(them, mine + " te saluda.");
-        });
-    }
-
-    std::function<void(IPlayer&, rp::core::SessionTicket)> identify(const Neighbour& other) {
-        return with(other, [this](IPlayer& p, IPlayer& them) {
-            chat_.act(p, "muestra una identificación");
-            PlayerTasks::say(p, "Enseñas tu identificación a " + nameOf(them) + ".");
-            PlayerTasks::say(them, "Identificación: " + nameOf(p) + ".");
-        });
-    }
-
-    static std::string nameOf(IPlayer& player) {
-        const StringView name = player.getName();
-        return std::string(name.data(), name.size());
-    }
+    std::function<void(IPlayer&, rp::core::SessionTicket)> greet(const Neighbour& other);
+    std::function<void(IPlayer&, rp::core::SessionTicket)> identify(const Neighbour& other);
+    static std::string nameOf(IPlayer& player);
 
     PlayerTasks& tasks_;
     Interaction& interaction_;

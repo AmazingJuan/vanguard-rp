@@ -31,14 +31,15 @@ const city = read({});
 const airport = read({ AIRPORT_TEST: 'true' });
 const DOOR_REACH = 1.8;
 
-test('with the test on, every place is at the airport; off or in production, the city is as always', () => {
+test('with the test on, every place is at the airport, in production too; off, the city is as always', () => {
   const all = [airport.depot, airport.pier, airport.warehouse, airport.hospital, ...airport.stops,
     ...airport.places.map((p) => p.position), ...airport.neighbours, ...airport.doors];
   for (const p of all) {
     assert.ok(p.x > 1585 && p.x < 1758 && p.y > -2336 && p.y < -2239 && p.z > 13 && p.z < 14, JSON.stringify(p));
   }
   assert.ok(apart(city.warehouse, airport.warehouse) > 500);
-  assert.deepEqual(read({ AIRPORT_TEST: 'true', RP_ENV: 'production' }), city);
+  assert.deepEqual(read({ AIRPORT_TEST: 'true', RP_ENV: 'production' }), airport);
+  assert.deepEqual(read({ RP_ENV: 'production' }), city);
 });
 
 test('there is a door to every interior', () => assert.deepEqual(airport.inside, airport.interiors));

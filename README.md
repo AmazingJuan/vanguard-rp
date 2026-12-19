@@ -44,13 +44,14 @@ con progreso.
 
 ### Todo en el aeropuerto
 
-Con `AIRPORT_TEST=true` en `infra/.env` (solo desarrollo), el resto de la ciudad también se junta en la acera sur
+Con `AIRPORT_TEST=true` en `infra/.env`, el resto de la ciudad también se junta en la acera sur
 del aeropuerto, de oeste a este: pesca, almacén, central de reparto, casas, punto de llegada (y de reaparición),
 tiendas e interiores, concesionario, gasolinera, taller y depósito. Los cinco vecinos están ahí y los repartos van
 a la acera norte y al patio de la terminal. Unos carteles dicen qué probar. Con `false` cada cosa vuelve a su
 sitio. Tras cambiarlo: `docker compose up -d` en `infra/`. Las pagas por distancia salen bajas porque todo queda cerca.
 
-No activarlo en producción: la contraseña es pública.
+En producción también está activado mientras dure la beta: ver `docs/produccion.md`. Los usuarios de prueba,
+también.
 
 ## En el juego
 

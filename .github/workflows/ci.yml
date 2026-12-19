@@ -2,8 +2,18 @@ name: CI
 on:
   push:
     branches: [main]
+    # Documentation alone does not restart the server under whoever is playing.
+    paths-ignore: ['docs/**', '**.md']
   pull_request:
   workflow_dispatch:
+
+# A new push to a pull request makes the previous run pointless. On main every run ends.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   backend:
@@ -17,8 +27,9 @@ jobs:
           POSTGRES_DB: rp_db
         ports: ['5432:5432']
         options: >-
+          --tmpfs /var/lib/postgresql/data
           --health-cmd "pg_isready -h 127.0.0.1 -U rp_user -d rp_db"
-          --health-interval 3s --health-retries 20
+          --health-interval 1s --health-retries 60
     env:
       DATABASE_URL: postgresql://rp_user:ci@localhost:5432/rp_db
       GRPC_SHARED_SECRET: ci-only-secret-0123456789
@@ -32,29 +43,91 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: backend/package-lock.json
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - run: npm run build
       - name: Tests against a running backend
         run: |
           node dist/main > backend.log 2>&1 &
-          for i in $(seq 30); do (exec 3<>/dev/tcp/127.0.0.1/50051) 2>/dev/null && break; sleep 1; done
+          for i in $(seq 150); do (exec 3<>/dev/tcp/127.0.0.1/50051) 2>/dev/null && break; sleep 0.2; done
           npm test || { cat backend.log; exit 1; }
 
-  game:
-    # Docker's seccomp profile on 26.04 runners breaks DNS in 32-bit containers.
-    runs-on: ubuntu-24.04
+  backend-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      # Compiles the 32-bit component and runs the C++ tests.
-      - run: docker build -f game-server/docker/Dockerfile .
+      - name: Build, and push from main
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/backend:${GITHUB_SHA}"
+          docker build -f backend/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" -t "$image" .
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+            docker push --quiet "$image"
+          fi
 
-  deploy:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
-    needs: [backend, game]
-    # Uses ubuntu-24.04 so the 32-bit game-server image builds cleanly.
+  # Compiles the 32-bit component, runs the C++ tests and puts the result in the image that gets deployed.
+  game:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Which SDK
+        id: sdk
+        run: echo "rev=$(git rev-parse HEAD:game-server/sdk)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: sdk-cache
+        with:
+          path: game-server/sdk
+          key: sdk-${{ steps.sdk.outputs.rev }}
+      - name: Download the SDK
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        run: git submodule update --init --recursive --depth 1 --jobs 4
+
+      # What did not change is not compiled again. Each run saves its own, the newest one is restored.
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ hashFiles('game-server/docker/Dockerfile') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-${{ hashFiles('game-server/docker/Dockerfile') }}-
+
+      - name: Toolchain
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/toolchain:${{ hashFiles('game-server/docker/Dockerfile') }}"
+          if ! docker pull --quiet "$image"; then
+            docker build --target toolchain -f game-server/docker/Dockerfile \
+              --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" -t "$image" .
+            # A pull request from a fork cannot push: it builds its own.
+            docker push --quiet "$image" || echo "toolchain not published"
+          fi
+          docker tag "$image" toolchain
+
+      - name: Compile and test
+        run: |
+          mkdir -p .ccache out/build
+          docker run --rm -u "$(id -u):$(id -g)" \
+            -v "$PWD/proto:/src/proto:ro" -v "$PWD/game-server:/src/game-server:ro" \
+            -v "$PWD/.ccache:/ccache" -v "$PWD/out/build:/build" \
+            toolchain sh /src/game-server/docker/build.sh
+
+      - name: Image with that component, and push from main
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/game:${GITHUB_SHA}"
+          docker build -f game-server/docker/Dockerfile --build-context build=out \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" -t "$image" .
+          if [ "$GITHUB_REF" = refs/heads/main ]; then docker push --quiet "$image"; fi
+
+  # The images are already built and tested: it only tells the server to use them.
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [backend, backend-image, game]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
@@ -62,37 +135,15 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Log in to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-
-      - name: Build and push images
+      - name: Mark the images as the latest
         id: images
         run: |
-          REPO_LC=$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')
-          BACKEND_IMAGE="ghcr.io/${REPO_LC}/backend:${GITHUB_SHA}"
-          GAME_IMAGE="ghcr.io/${REPO_LC}/game:${GITHUB_SHA}"
-          SOURCE_LABEL="org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
-
-          docker build -f backend/Dockerfile \
-            --label "${SOURCE_LABEL}" \
-            -t "${BACKEND_IMAGE}" \
-            -t "ghcr.io/${REPO_LC}/backend:latest" .
-          docker push "${BACKEND_IMAGE}"
-          docker push "ghcr.io/${REPO_LC}/backend:latest"
-
-          docker build -f game-server/docker/Dockerfile \
-            --label "${SOURCE_LABEL}" \
-            -t "${GAME_IMAGE}" \
-            -t "ghcr.io/${REPO_LC}/game:latest" .
-          docker push "${GAME_IMAGE}"
-          docker push "ghcr.io/${REPO_LC}/game:latest"
-
-          echo "backend_image=${BACKEND_IMAGE}" >> "$GITHUB_OUTPUT"
-          echo "game_image=${GAME_IMAGE}" >> "$GITHUB_OUTPUT"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for name in backend game; do
+            repo="ghcr.io/${GITHUB_REPOSITORY,,}/$name"
+            docker buildx imagetools create -t "$repo:latest" "$repo:${GITHUB_SHA}"
+            echo "${name}_image=$repo:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Deploy to Oracle Cloud VM
         env:

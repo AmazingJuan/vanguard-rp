@@ -1,0 +1,94 @@
+#include "infrastructure/inventory_gateway.hpp"
+
+#include "infrastructure/rpc.hpp"
+
+namespace rp::infrastructure {
+
+InventoryGateway::InventoryGateway(const Rpc& rpc)
+    : rpc_(rpc), stub_(rp::inventory::InventoryService::NewStub(rpc.channel())) {}
+
+std::vector<rp::domain::Item> InventoryGateway::inventory(const rp::domain::Credentials& who,
+                                                          const std::string& characterId) {
+    rp::inventory::InventoryRequest request;
+    fill(request, who, characterId);
+    rp::inventory::InventoryResponse response;
+    rpc_.call(*stub_, &Stub::GetInventory, request, response);
+    Rpc::requireOk(response.status());
+    return items(response.items());
+}
+
+ItemResult InventoryGateway::use(const rp::domain::Credentials& who, const std::string& characterId,
+                                 const std::string& item) {
+    return itemCall(&Stub::UseItem, itemRequest(who, characterId, item));
+}
+
+ItemResult InventoryGateway::give(const rp::domain::Credentials& who, const std::string& characterId,
+                                  const std::string& item, const std::string& targetId) {
+    auto request = itemRequest(who, characterId, item);
+    request.set_target_character_id(targetId);
+    return itemCall(&Stub::GiveItem, request);
+}
+
+ItemResult InventoryGateway::drop(const rp::domain::Credentials& who, const std::string& characterId,
+                                  const std::string& item, const rp::domain::Spot& at) {
+    auto request = itemRequest(who, characterId, item);
+    auto* where = request.mutable_at();
+    where->mutable_position()->set_x(at.x);
+    where->mutable_position()->set_y(at.y);
+    where->mutable_position()->set_z(at.z);
+    where->set_interior(at.interior);
+    where->set_virtual_world(at.virtualWorld);
+    return itemCall(&Stub::DropItem, request);
+}
+
+ItemResult InventoryGateway::pickUp(const rp::domain::Credentials& who, const std::string& characterId, int groundId) {
+    rp::inventory::PickUpRequest request;
+    fill(request, who, characterId);
+    request.set_ground_id(groundId);
+    return itemCall(&Stub::PickUp, request);
+}
+
+std::vector<rp::domain::GroundItem> InventoryGateway::ground() {
+    rp::inventory::ListGroundRequest request;
+    rp::inventory::ListGroundResponse response;
+    // Also the first call after starting, when the backend may not be up yet.
+    rpc_.call(*stub_, &Stub::ListGround, request, response, Rpc::kStartupDeadline);
+    std::vector<rp::domain::GroundItem> out;
+    for (const auto& g : response.items()) {
+        const auto& p = g.at().position();
+        out.push_back({g.id(), g.name(), g.model(),
+                       {p.x(), p.y(), p.z(), 0.0f, g.at().interior(), g.at().virtual_world()}});
+    }
+    return out;
+}
+
+Shop InventoryGateway::shop(const rp::domain::Credentials& who, const std::string& characterId, int doorId) {
+    rp::inventory::ShopRequest request;
+    fill(request, who, characterId);
+    request.set_door_id(doorId);
+    rp::inventory::ShopResponse response;
+    rpc_.call(*stub_, &Stub::GetShop, request, response);
+    if (response.status() != rp::common::STATUS_CODE_OK) return {response.message(), {}, {}};
+    return {{}, items(response.for_sale()), items(response.wanted()),
+            response.sells_food() ? response.food() : -1};
+}
+
+ItemResult InventoryGateway::trade(bool buying, const rp::domain::Credentials& who, const std::string& characterId,
+                                   int doorId, const std::string& item) {
+    rp::inventory::TradeRequest request;
+    fill(request, who, characterId);
+    request.set_door_id(doorId);
+    request.set_item(item);
+    return itemCall(buying ? &Stub::Buy : &Stub::Sell, request);
+}
+
+rp::inventory::ItemRequest InventoryGateway::itemRequest(const rp::domain::Credentials& who,
+                                                         const std::string& characterId,
+                                                         const std::string& item) {
+    rp::inventory::ItemRequest request;
+    fill(request, who, characterId);
+    request.set_item(item);
+    return request;
+}
+
+}  // namespace rp::infrastructure
