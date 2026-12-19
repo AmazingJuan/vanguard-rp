@@ -75,6 +75,7 @@ private:
             case StaffAction::Goto: moveNextTo(staff, *other); break;
             case StaffAction::Bring: moveNextTo(*other, staff); break;
             case StaffAction::Suicide: staff.setHealth(0.0f); break;
+            case StaffAction::Teleport: break;  // features/teleport.hpp
             case StaffAction::Kick:
             case StaffAction::Ban:
                 PlayerTasks::say(*other, action == StaffAction::Ban

@@ -39,6 +39,13 @@ public:
 
     void add(Source source) { sources_.push_back(std::move(source)); }
 
+    /// Every place known right now.
+    std::vector<Place> places() const {
+        std::vector<Place> all;
+        for (const auto& source : sources_) source(all);
+        return all;
+    }
+
     void attach() override {
         if (component_) component_->getEventDispatcher().addEventHandler(this);
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
@@ -112,12 +119,11 @@ private:
     };
 
     void choose(IPlayer& player) {
-        std::vector<Place> places;
-        for (const auto& source : sources_) source(places);
+        const std::vector<Place> places = this->places();
         std::vector<std::string> rows;
         for (const auto& place : places) rows.push_back(place.name);
         dialogs_.list(player, "GPS", rows,
-                      [this, places = std::move(places)](IPlayer& p, rp::core::SessionTicket,
+                      [this, places](IPlayer& p, rp::core::SessionTicket,
                                                          const DialogReply& reply) {
                           if (reply.item < 0 || static_cast<std::size_t>(reply.item) >= places.size()) return;
                           guideTo(p, places[reply.item]);

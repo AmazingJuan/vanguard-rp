@@ -4,6 +4,7 @@ export enum Action {
   GOTO = 3,
   BRING = 4,
   SUICIDE = 5,
+  TELEPORT = 6,
 }
 
 export const MIN_LEVEL: Record<Action, number> = {
@@ -12,6 +13,7 @@ export const MIN_LEVEL: Record<Action, number> = {
   [Action.GOTO]: 1,
   [Action.BRING]: 1,
   [Action.SUICIDE]: 1,
+  [Action.TELEPORT]: 1,
 };
 
 export const MAX_BAN_HOURS = 24 * 365;
@@ -29,7 +31,7 @@ interface Request {
 export function denialReason(r: Request): string | null {
   const needed = MIN_LEVEL[r.action];
   if (needed === undefined || r.actorLevel < needed) return 'No tienes permiso';
-  if (r.action === Action.SUICIDE) return r.self ? null : 'Solo puedes usarlo contigo';
+  if (r.action === Action.SUICIDE || r.action === Action.TELEPORT) return r.self ? null : 'Solo puedes usarlo contigo';
   if (r.self) return 'No puedes hacerlo contigo';
   // Going to someone does nothing to them, so rank does not matter there.
   if (r.action !== Action.GOTO && r.actorLevel <= r.targetLevel) {
