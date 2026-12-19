@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package rp.ops;
+
+import "common/types.proto";
+
+service OpsService {
+  // The game server reports how it is doing, so the backend can notice when it is not.
+  rpc ReportHealth (HealthReport) returns (HealthAck);
+}
+
+message HealthReport {
+  string server_id = 1;
+  int32 players = 2;
+  float tick_avg_ms = 3;
+  float tick_max_ms = 4;
+  int32 backend_errors = 5;  // calls that failed since the last report
+}
+
+message HealthAck {
+  rp.common.StatusCode status = 1;
+}
