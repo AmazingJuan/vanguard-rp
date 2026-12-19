@@ -35,3 +35,4 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
 - [ ] `/espectar` y volver al mismo sitio con la misma vida.
 - [ ] Reportar con **Y**, `/reportes`, `/bannick`, `/desban`.
 - [ ] La contraseña de la beta.
+- [ ] Usar una máquina de refrescos: la vida vuelve atrás (se queda registrado, sin expulsar).
