@@ -14,12 +14,14 @@ import { JobController } from './jobs/job.controller';
 import { JobService } from './jobs/job.service';
 import { InventoryController } from './inventory/inventory.controller';
 import { InventoryService } from './inventory/inventory.service';
+import { VehicleController } from './vehicles/vehicle.controller';
+import { VehicleService } from './vehicles/vehicle.service';
 import { DatabaseService } from './infrastructure/database.service';
 import { SessionService } from './auth/session.service';
 import { TestUserSeeder } from './infrastructure/test-user.seeder';
 
 @Module({
-  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController],
-  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService],
+  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController],
+  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService],
 })
 export class AppModule {}
