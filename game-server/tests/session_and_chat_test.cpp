@@ -11,6 +11,7 @@
 #include "domain/systems/chat_system.hpp"
 #include "domain/admin_command.hpp"
 #include "domain/chat_command.hpp"
+#include "domain/money_command.hpp"
 #include "domain/text_encoding.hpp"
 
 TEST(PlayerSessionTest, EnforcesValidStateTransitions) {
@@ -128,4 +129,14 @@ TEST(AdminCommandTest, ParsesStaffCommands) {
     EXPECT_EQ(rp::domain::parseAdminCommand("/ir abc")->targetId, -1);
     EXPECT_EQ(rp::domain::parseAdminCommand("/ban 3 motivo")->targetId, -1);
     EXPECT_FALSE(rp::domain::parseAdminCommand("/me saluda").has_value());
+}
+
+TEST(MoneyCommandTest, ParsesPayments) {
+    const auto pay = rp::domain::parseMoneyCommand("/pagar 2 150");
+    ASSERT_TRUE(pay.has_value());
+    EXPECT_EQ(pay->targetId, 2);
+    EXPECT_EQ(pay->amount, 150);
+    EXPECT_EQ(rp::domain::parseMoneyCommand("/pagar 2 -5")->targetId, -1);
+    EXPECT_EQ(rp::domain::parseMoneyCommand("/pagar 2")->targetId, -1);
+    EXPECT_FALSE(rp::domain::parseMoneyCommand("/me paga").has_value());
 }

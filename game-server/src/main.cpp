@@ -8,6 +8,7 @@
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
 #include "features/entry_flow.hpp"
+#include "features/money.hpp"
 #include "features/persistence.hpp"
 #include "features/roleplay_chat.hpp"
 #include "features/session_keeper.hpp"
@@ -47,6 +48,8 @@ public:
 
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
+        economy_ = std::make_unique<rp::infrastructure::EconomyGateway>(*rpc_);
+
         // Order matters on leave: persistence reads the player before others forget them.
         features_.push_back(std::make_unique<rp::features::SessionKeeper>(*tasks_, *accounts_));
         features_.push_back(std::make_unique<rp::features::Persistence>(*tasks_, *accounts_, *characters_));
@@ -55,6 +58,8 @@ public:
         features_.push_back(std::move(respawn));
         features_.push_back(std::make_unique<rp::features::RoleplayChat>(*tasks_));
         features_.push_back(std::make_unique<rp::features::StaffCommands>(*tasks_, *admin_));
+
+        features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_));
 
         core_->getEventDispatcher().addEventHandler(this);
         core_->getPlayers().getPlayerConnectDispatcher().addEventHandler(this);
@@ -105,6 +110,7 @@ private:
     std::unique_ptr<rp::infrastructure::AccountGateway> accounts_;
     std::unique_ptr<rp::infrastructure::CharacterGateway> characters_;
     std::unique_ptr<rp::infrastructure::AdminGateway> admin_;
+    std::unique_ptr<rp::infrastructure::EconomyGateway> economy_;
     std::unique_ptr<rp::core::AsyncDispatcher> io_;
     std::unique_ptr<rp::features::PlayerTasks> tasks_;
     std::vector<std::unique_ptr<rp::features::Feature>> features_;

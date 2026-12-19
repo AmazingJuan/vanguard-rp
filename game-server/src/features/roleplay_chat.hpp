@@ -42,6 +42,7 @@ public:
         const std::string_view input{message.data(), message.size()};
         if (input == "/ayuda") {
             PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g (gritar) /s (susurrar)");
+            PlayerTasks::say(player, "Dinero: /dinero, /pagar id cantidad");
             return true;
         }
         const auto line = rp::domain::parseChatCommand(input);
