@@ -1,0 +1,18 @@
+// Mapeo de ejemplo junto al punto de aparición (aeropuerto de Los Santos).
+// Se edita este archivo y en el juego se escribe /mapas. Formato: ver docs/mapas.md.
+
+// Bancos y teléfono frente a las puertas de ejemplo.
+CreateDynamicObject(1280, 1640.0, -2321.0, 12.95, 0.0, 0.0, 90.0, 0, 0);
+CreateDynamicObject(1280, 1646.0, -2321.0, 12.95, 0.0, 0.0, 90.0, 0, 0);
+CreateDynamicObject(1346, 1653.0, -2321.0, 13.85, 0.0, 0.0, 0.0, 0, 0);
+CreateDynamicObject(1211, 1656.0, -2321.0, 13.05, 0.0, 0.0, 0.0, 0, 0);
+
+// Prueba del streaming: estos conos solo existen a menos de 40 m.
+CreateDynamicObject(1238, 1630.0, -2325.0, 12.85, 0.0, 0.0, 0.0, 0, 0, -1, 40.0);
+CreateDynamicObject(1238, 1630.0, -2327.0, 12.85, 0.0, 0.0, 0.0, 0, 0, -1, 40.0);
+CreateDynamicObject(1238, 1630.0, -2329.0, 12.85, 0.0, 0.0, 0.0, 0, 0, -1, 40.0);
+CreateDynamic3DTextLabel("{F2C14E}Conos de prueba\n{FFFFFF}Desaparecen al alejarte 40 m", -1, 1630.0, -2327.0, 14.2, 30.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
+
+// Cartel y pickup de información.
+CreateDynamic3DTextLabel("{F2C14E}Bienvenido a Vanguard\n{FFFFFF}Pulsa Y para ver qué puedes hacer", -1, 1643.0, -2323.0, 14.4, 20.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
+CreateDynamicPickup(1239, 1, 1643.0, -2323.0, 13.3, 0);

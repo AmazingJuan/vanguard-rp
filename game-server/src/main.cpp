@@ -22,6 +22,7 @@
 #include "features/panels.hpp"
 #include "features/persistence.hpp"
 #include "features/roleplay_chat.hpp"
+#include "features/scenery.hpp"
 #include "features/session_keeper.hpp"
 #include "features/social.hpp"
 #include "features/staff_commands.hpp"
@@ -74,6 +75,8 @@ public:
 
         vehicleGateway_ = std::make_unique<rp::infrastructure::VehicleGateway>(*rpc_);
 
+        sceneryGateway_ = std::make_unique<rp::infrastructure::SceneryGateway>(*rpc_);
+
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
         economy_ = std::make_unique<rp::infrastructure::EconomyGateway>(*rpc_);
@@ -89,6 +92,7 @@ public:
         features_.push_back(std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, *respawn, *accounts_, *characters_));
         features_.push_back(std::move(respawn));
         features_.push_back(std::make_unique<rp::features::RoleplayChat>(*tasks_));
+        features_.push_back(std::make_unique<rp::features::Scenery>(*tasks_, *sceneryGateway_, pickups_));
         features_.push_back(std::make_unique<rp::features::StaffCommands>(*tasks_, *admin_));
 
         features_.push_back(std::make_unique<rp::features::Social>(*tasks_, *interaction));
@@ -176,6 +180,7 @@ private:
     std::unique_ptr<rp::infrastructure::Rpc> rpc_;
     std::unique_ptr<rp::infrastructure::AccountGateway> accounts_;
     std::unique_ptr<rp::infrastructure::CharacterGateway> characters_;
+    std::unique_ptr<rp::infrastructure::SceneryGateway> sceneryGateway_;
     std::unique_ptr<rp::infrastructure::AdminGateway> admin_;
     std::unique_ptr<rp::infrastructure::EconomyGateway> economy_;
     std::unique_ptr<rp::infrastructure::WorldGateway> world_;

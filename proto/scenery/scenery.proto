@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package rp.scenery;
+
+import "common/types.proto";
+
+// The mapping of the world: objects, pickups and floating texts read from the
+// map files. The game server only streams what it is given.
+service SceneryService {
+  rpc LoadScenery (LoadSceneryRequest) returns (Scenery);
+  // Staff: read the map files again.
+  rpc ReloadScenery (ReloadSceneryRequest) returns (ReloadSceneryResponse);
+}
+
+// In interior and virtual_world, -1 means everywhere.
+message SceneryObject {
+  int32 model = 1;
+  rp.common.Vector3 position = 2;
+  rp.common.Vector3 rotation = 3;
+  sint32 interior = 4;
+  sint32 virtual_world = 5;
+  // How close someone must be for the object to exist for them.
+  float stream_distance = 6;
+  float draw_distance = 7;  // 0 keeps the model's own
+}
+
+message SceneryLabel {
+  string text = 1;
+  fixed32 colour = 2;  // RRGGBBAA
+  rp.common.Vector3 position = 3;
+  sint32 interior = 4;
+  sint32 virtual_world = 5;
+  float draw_distance = 6;
+  bool test_los = 7;  // hidden behind walls
+}
+
+message SceneryPickup {
+  int32 model = 1;
+  int32 type = 2;
+  rp.common.Vector3 position = 3;
+  sint32 virtual_world = 4;
+}
+
+message Scenery {
+  repeated SceneryObject objects = 1;
+  repeated SceneryLabel labels = 2;
+  repeated SceneryPickup pickups = 3;
+}
+
+message LoadSceneryRequest {}
+
+message ReloadSceneryRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+}
+
+message ReloadSceneryResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  Scenery scenery = 3;
+  // Lines of the map files that were left out, and why.
+  repeated string warnings = 4;
+}

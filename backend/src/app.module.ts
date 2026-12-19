@@ -10,6 +10,8 @@ import { EconomyController } from './economy/economy.controller';
 import { EconomyService } from './economy/economy.service';
 import { DoorController } from './world/door.controller';
 import { DoorService } from './world/door.service';
+import { SceneryController } from './world/scenery.controller';
+import { SceneryService } from './world/scenery.service';
 import { JobController } from './jobs/job.controller';
 import { JobService } from './jobs/job.service';
 import { InventoryController } from './inventory/inventory.controller';
@@ -21,7 +23,7 @@ import { SessionService } from './auth/session.service';
 import { TestUserSeeder } from './infrastructure/test-user.seeder';
 
 @Module({
-  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController],
-  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService],
+  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController, SceneryController],
+  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService, SceneryService],
 })
 export class AppModule {}
