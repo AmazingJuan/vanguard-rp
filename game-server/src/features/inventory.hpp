@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "domain/item.hpp"
+#include "domain/layout.hpp"
 #include "domain/text_encoding.hpp"
 #include "domain/theme.hpp"
 #include "features/dialogs.hpp"
@@ -21,6 +22,7 @@
 #include "features/item_grid.hpp"
 #include "features/panels.hpp"
 #include "features/proximity.hpp"
+#include "features/respawn.hpp"
 #include "infrastructure/inventory_gateway.hpp"
 
 namespace rp::features {
@@ -30,9 +32,10 @@ class Inventory final : public Feature, public PlayerChangeEventHandler, public 
 public:
     Inventory(PlayerTasks& tasks, rp::infrastructure::InventoryGateway& inventory, IPickupsComponent*& pickups,
               ITextLabelsComponent*& labels, Dialogs& dialogs, Panels& panels, Interaction& interaction, Hud& hud,
-              Doors& doors)
+              Doors& doors, Respawn& respawn)
         : tasks_(tasks), inventory_(inventory), pickups_(pickups), labels_(labels), dialogs_(dialogs),
-          panels_(panels), interaction_(interaction), hud_(hud), doors_(doors) {}
+          panels_(panels), interaction_(interaction), hud_(hud), doors_(doors),
+          respawn_(respawn) {}
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerChangeDispatcher().addEventHandler(this);
@@ -233,10 +236,14 @@ private:
 
     void showShop(IPlayer& player, int doorId, rp::infrastructure::Shop shop, bool selling, int chosen) {
         namespace theme = rp::domain::theme;
-        const auto& items = selling ? shop.wanted : shop.forSale;
-        if (chosen >= static_cast<int>(items.size())) chosen = 0;
+        const auto& all = selling ? shop.wanted : shop.forSale;
+        if (chosen >= static_cast<int>(all.size())) chosen = 0;
+        // Only one page of cards fits; the chosen one says which.
+        const auto page = rp::domain::pageOf(all.size(), kGridSlots, static_cast<std::size_t>(chosen) / kGridSlots);
+        const std::vector<rp::domain::Item> items(all.begin() + page.from, all.begin() + page.to);
+        const int first = static_cast<int>(page.from);
         panels_.show(player, [&](Panels::Canvas& canvas) {
-            canvas.window({kLeft, kTop, kWidth, 232.0f}, "TIENDA",
+            canvas.window({kLeft, kTop, kWidth, 236.0f}, "TIENDA",
                           [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); });
             const auto tab = [&](float x, const std::string& label, bool sells) {
                 const bool current = sells == selling;
@@ -249,27 +256,39 @@ private:
             tab(kLeft + 4.0f, "COMPRAR", false);
             tab(kLeft + 168.0f, "VENDER", true);
             itemGrid(
-                canvas, {kLeft + 6.0f, kTop + 46.0f}, items, chosen,
-                [](const rp::domain::Item& i) { return "$" + std::to_string(i.price); },
-                [this, doorId, shop, selling](int i) -> Click {
-                    return [this, doorId, shop, selling, i](IPlayer& p, rp::core::SessionTicket) {
-                        showShop(p, doorId, shop, selling, i);
+                canvas, {kLeft + 6.0f, kTop + 46.0f}, items, chosen - first,
+                [](const rp::domain::Item& i) {
+                    return i.price ? "$" + std::to_string(i.price) : std::string("TUYO");
+                },
+                [this, doorId, shop, selling, first](int i) -> Click {
+                    return [this, doorId, shop, selling, at = first + i](IPlayer& p, rp::core::SessionTicket) {
+                        showShop(p, doorId, shop, selling, at);
                     };
                 });
+            if (page.count > 1) {
+                const int next = static_cast<int>(((page.number + 1) % page.count) * kGridSlots);
+                canvas.button({kLeft + 244.0f, kTop + 182.0f, 84.0f, 14.0f},
+                              "Mas " + std::to_string(page.number + 1) + "/" + std::to_string(page.count),
+                              theme::kCard, theme::kGold,
+                              [this, doorId, shop, selling, next](IPlayer& p, rp::core::SessionTicket) {
+                                  showShop(p, doorId, shop, selling, next);
+                              });
+            }
             const float bar = kTop + 182.0f;
             if (items.empty()) {
                 canvas.text({kLeft + kWidth / 2.0f, bar + 14.0f}, "No llevas nada que compren aqui.", 1.1f,
                             theme::kMuted, TextDrawAlignment_Center);
                 return;
             }
-            const rp::domain::Item item = items[chosen];
-            canvas.text({kLeft + 8.0f, bar + 4.0f}, item.name, 1.4f, theme::kText);
+            const rp::domain::Item item = items[chosen - first];
+            canvas.text({kLeft + 8.0f, bar + 8.0f}, item.name, 1.4f, theme::kText);
             if (selling) {
                 canvas.text({kLeft + 8.0f, bar + 24.0f}, "Tienes " + std::to_string(item.quantity), 1.0f,
                             theme::kMuted);
             }
-            canvas.button({kLeft + 208.0f, bar + 10.0f, 120.0f, 24.0f},
-                          (selling ? "VENDER  $" : "COMPRAR  $") + std::to_string(item.price), theme::kGold,
+            canvas.button({kLeft + 208.0f, bar + 20.0f, 120.0f, 24.0f},
+                          selling ? "VENDER  $" + std::to_string(item.price)
+                                  : item.price ? "COMPRAR  $" + std::to_string(item.price) : std::string("PONERME"), theme::kGold,
                           theme::kPanel,
                           [this, doorId, key = item.key, selling, chosen](IPlayer& p, rp::core::SessionTicket t) {
                               trade(p, t, doorId, key, !selling, chosen);
@@ -294,7 +313,8 @@ private:
                 if (refused(p, result)) return;
                 p.resetMoney();
                 p.giveMoney(static_cast<int>(result.cash));
-                hud_.notice(p, (buying ? "Compraste: " : "Vendiste: ") + result.itemName);
+                if (result.skin) respawn_.dress(p, result.skin);
+                hud_.notice(p, (result.skin ? "Te pusiste: " : buying ? "Compraste: " : "Vendiste: ") + result.itemName);
                 if (panels_.isOpen(p)) openShop(t, doorId, !buying, chosen);  // keep shopping
             });
     }
@@ -348,6 +368,7 @@ private:
     Interaction& interaction_;
     Hud& hud_;
     Doors& doors_;
+    Respawn& respawn_;
     std::vector<rp::domain::GroundItem> ground_;
     std::vector<int> pickupIds_;
     std::vector<int> labelIds_;
