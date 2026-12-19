@@ -4,8 +4,13 @@ import { reward } from '../economy/ledger';
 import { levelFor } from '../facts/level.rules';
 import type { DatabaseService } from '../infrastructure/database.service';
 import { CITY_TIMEZONE, cityDay } from '../common/city-day';
+import { cityDayEnd } from '../common/city-day';
+import { OUTFITS } from '../inventory/clothes';
+import { modelOf, repairCost } from '../vehicles/vehicle.rules';
+import { RAIN_HORIZON_SECONDS, RAIN_MIN_SECONDS, rainWindow } from '../world/clock.rules';
 import {
   Advance,
+  Eligibility,
   Errand,
   FactRow,
   advance,
@@ -19,6 +24,24 @@ import {
 
 type Db = Pick<DatabaseService, 'query'>;
 
+/// What this person can do today, so that nobody is given an errand they cannot finish:
+/// rain only when it will rain soon enough, vehicle errands only with a vehicle that needs it,
+/// clothes only with an outfit they can pay and do not own.
+export async function eligibilityOf(db: Db, characterId: string, now: Date = new Date()): Promise<Eligibility> {
+  const rain = rainWindow(now, cityDayEnd(now), RAIN_HORIZON_SECONDS, RAIN_MIN_SECONDS) !== null;
+  const cars = await db.query<{ model_key: string; fuel: number; health: number; panels: number; doors: number; lights: number; tyres: number }>(
+    'SELECT model_key, fuel, health, panels, doors, lights, tyres FROM vehicles WHERE owner_character_id = $1 AND NOT impounded',
+    [characterId],
+  );
+  const refuel = cars.rows.some((c) => (modelOf(c.model_key)?.tank ?? 0) - c.fuel >= 1);
+  const repair = cars.rows.some((c) => repairCost(c) > 0);
+  const owned = await db.query<{ skin_id: number }>('SELECT skin_id FROM wardrobe WHERE character_id = $1', [characterId]);
+  const cash = await db.query<{ cash: string }>('SELECT cash FROM characters WHERE id = $1', [characterId]);
+  const have = new Set(owned.rows.map((r) => r.skin_id));
+  const cheapest = Math.min(...OUTFITS.filter((o) => !have.has(o.skin)).map((o) => o.price));
+  return { rain, refuel, repair, clothes: Number(cash.rows[0]?.cash ?? 0) >= cheapest };
+}
+
 /// The three errands of a person today, chosen the first time they are asked and then kept.
 export async function errandsOfDay(db: Db, characterId: string, day: string): Promise<Errand[]> {
   const stored = await db.query<{ errands: string[] }>(
@@ -27,7 +50,7 @@ export async function errandsOfDay(db: Db, characterId: string, day: string): Pr
   );
   if (stored.rows[0]) return stored.rows[0].errands.flatMap((id) => errandOf(id) ?? []);
   const xp = await db.query<{ xp: number }>('SELECT xp FROM characters WHERE id = $1', [characterId]);
-  const picked = errandsFor(characterId, day, levelFor(xp.rows[0]?.xp ?? 0));
+  const picked = errandsFor(characterId, day, levelFor(xp.rows[0]?.xp ?? 0), await eligibilityOf(db, characterId));
   const saved = await db.query<{ errands: string[] }>(
     `INSERT INTO errand_days (character_id, day, errands) VALUES ($1, $2, $3)
      ON CONFLICT (character_id, day) DO UPDATE SET errands = errand_days.errands RETURNING errands`,

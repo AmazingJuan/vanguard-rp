@@ -63,3 +63,30 @@ export function skyAt(at: Date = new Date()): Sky {
 }
 
 export const clockText = ({ hour, minute }: GameTime) => `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+
+/// When the next usable rain starts, in seconds from `now` (0 if it is raining): the
+/// rain must start within `horizon` seconds and before `end`, and leave at least
+/// `minUsable` seconds of it before `end`. Null when there is none. Weather is the same
+/// for everyone and never random at the moment, so this can be promised.
+export function rainWindow(now: Date, end: Date, horizon: number, minUsable: number): number | null {
+  const from = Math.floor(now.getTime() / 1000);
+  const until = Math.floor(end.getTime() / 1000);
+  const slot = Number(WEATHER_SECONDS);
+  let start = Math.floor(from / slot) * slot;
+  while (start < until && start - from <= horizon) {
+    if (weatherOfSlot(BigInt(start / slot)) === 'rain') {
+      let stop = start + slot;
+      while (stop < until && weatherOfSlot(BigInt(stop / slot)) === 'rain') stop += slot;
+      stop = Math.min(stop, until);
+      const begins = Math.max(start, from);
+      if (begins - from <= horizon && stop - begins >= minUsable) return begins - from;
+      start = stop;
+    } else {
+      start += slot;
+    }
+  }
+  return null;
+}
+
+export const RAIN_HORIZON_SECONDS = 3 * 3600;
+export const RAIN_MIN_SECONDS = 20 * 60;

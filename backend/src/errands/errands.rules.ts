@@ -53,6 +53,22 @@ export interface Errand {
   minLevel?: number;
 }
 
+/// What a person must have for an errand to be completable.
+export type Need = 'rain' | 'refuel' | 'repair' | 'clothes';
+export type Eligibility = Record<Need, boolean>;
+export const EVERYTHING: Eligibility = { rain: true, refuel: true, repair: true, clothes: true };
+
+export function needsOf(errand: Errand): Need[] {
+  const needs = new Set<Need>();
+  for (const step of errand.steps) {
+    if (step.when === 'rain') needs.add('rain');
+    if (step.kind === 'refuel' || step.kind === 'repair' || step.kind === 'clothes') {
+      needs.add(step.kind === 'clothes' ? 'clothes' : step.kind);
+    }
+  }
+  return [...needs];
+}
+
 /// Short ones have one step, medium two and long three or one that takes long.
 /// Pay follows the effort: $60-90, $110-160 and $200-260.
 export const ERRANDS: Errand[] = [
@@ -301,7 +317,7 @@ export const MAX_ERRAND_PICKS = 3;
 
 /// Three errands from three different neighbours, one long, one medium and one
 /// short, the same all day for the same person. Level opens the harder ones.
-export function errandsFor(characterId: string, day: string, level: number): Errand[] {
+export function errandsFor(characterId: string, day: string, level: number, can: Eligibility = EVERYTHING): Errand[] {
   const seed = createHash('sha256').update(`errands:${characterId}:${day}`).digest();
   const neighbours = [...new Set(ERRANDS.map((e) => e.neighbour))];
   for (let i = neighbours.length - 1; i > 0; i--) {
@@ -311,7 +327,7 @@ export function errandsFor(characterId: string, day: string, level: number): Err
   const chosen: Errand[] = [];
   for (const [n, length] of (['long', 'medium', 'short'] as Length[]).entries()) {
     for (const neighbour of neighbours.filter((id) => !chosen.some((e) => e.neighbour === id))) {
-      const options = ERRANDS.filter((e) => e.neighbour === neighbour && e.length === length && (e.minLevel ?? 1) <= level);
+      const options = ERRANDS.filter((e) => e.neighbour === neighbour && e.length === length && (e.minLevel ?? 1) <= level && needsOf(e).every((n) => can[n]));
       if (!options.length) continue;
       chosen.push(options[seed[8 + n] % options.length]);
       break;

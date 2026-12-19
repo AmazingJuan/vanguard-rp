@@ -16,6 +16,7 @@ import { NEIGHBOURS, TALK_REACH, greetings, neighbourOf } from '../neighbours/ne
 import { neediestShop } from '../supply/stock';
 import { WAREHOUSE_CAPACITY } from '../supply/supply.rules';
 import { Weather, clockText, skyAt } from '../world/clock.rules';
+import { stepHint } from '../errands/hints';
 import { proposalsFor } from './board.rules';
 
 export interface TalkRequest extends Caller {
@@ -86,6 +87,7 @@ export class BoardService {
             paid: paid !== null,
             place: place?.name ?? '',
             position: place?.position,
+            hint: paid === null ? stepHint(errand, advance) : '',
           };
         }),
         goal: {
@@ -167,6 +169,8 @@ export class BoardService {
         const started = mine.advance.step > 0 || mine.advance.got > 0;
         const step = mine.errand.steps[mine.advance.step];
         lines.push(started ? `${mine.errand.title}: ${step.label.toLowerCase()}.` : mine.errand.asks);
+        const hint = stepHint(mine.errand, mine.advance);
+        if (hint) lines.push(`${hint}.`);
         const place = placeOf(mine.errand, mine.advance);
         if (place) mark = { name: place.name, position: place.position };
       }

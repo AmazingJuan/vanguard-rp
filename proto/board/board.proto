@@ -42,6 +42,7 @@ message ErrandCard {
   bool paid = 10;
   string place = 11;      // where, if it is a fixed place
   rp.common.Vector3 position = 12;
+  string hint = 13;       // weather or hour the step needs, may be empty
 }
 
 message GoalView {

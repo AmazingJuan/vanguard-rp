@@ -216,3 +216,97 @@ test('what was done before the errands were handed out does not count for them',
   assert.equal(view.errands.length, 3);
   assert.ok(view.errands.every((e) => e.percent === 0 && !e.paid && e.step.length > 0));
 });
+
+// --- Who can be handed what ---
+
+const { eligibilityOf } = require('../dist/errands/errands');
+const { rainWindow, weatherOfSlot, RAIN_HORIZON_SECONDS, RAIN_MIN_SECONDS } = require('../dist/world/clock.rules');
+const { cityDayEnd } = require('../dist/common/city-day');
+const { stepHint, minutesText } = require('../dist/errands/hints');
+
+test('nobody is handed an errand they cannot finish', () => {
+  const none = { rain: false, refuel: false, repair: false, clothes: false };
+  for (let i = 0; i < 400; i++) {
+    for (const level of [1, 3, 5, 9]) {
+      const today = R.errandsFor(`c-${i}`, '2026-04-01', level, none);
+      assert.equal(today.length, 3, 'there is always enough else');
+      for (const e of today) assert.deepEqual(R.needsOf(e), [], `${e.id} needs something`);
+    }
+  }
+  const onlyRain = { ...none, rain: true };
+  let sawRain = false;
+  for (let i = 0; i < 400 && !sawRain; i++) sawRain = R.errandsFor(`c-${i}`, '2026-04-01', 5, onlyRain).some((e) => R.needsOf(e).includes('rain'));
+  assert.ok(sawRain, 'with rain coming they are handed out');
+  assert.deepEqual(R.needsOf(get('chucho_gasolina')), ['refuel']);
+  assert.deepEqual(R.needsOf(get('yesenia_taller')), ['repair']);
+  assert.deepEqual(R.needsOf(get('ivan_presentable')), ['clothes']);
+  assert.deepEqual(R.needsOf(get('aurelio_lluvia')), ['rain']);
+  assert.deepEqual(R.needsOf(get('aurelio_madrugada')), [], 'night always comes within a day');
+});
+
+test('a rain errand is promised only for rain that will start soon and last enough', () => {
+  const slot = 1800;
+  let day = Date.UTC(2026, 3, 1) / 1000;
+  const rainy = [];
+  for (let s = 0; s < 4000; s++) if (weatherOfSlot(BigInt(Math.floor(day / slot) + s)) === 'rain') rainy.push((Math.floor(day / slot) + s) * slot);
+  assert.ok(rainy.length > 100);
+  const end = (t) => new Date((t + 6 * 3600) * 1000);
+  const first = rainy[0];
+  // Ten minutes before a rain: it is in ten minutes (if it lasts and ends after the usable minimum).
+  const found = rainWindow(new Date((first - 600) * 1000), end(first), RAIN_HORIZON_SECONDS, RAIN_MIN_SECONDS);
+  assert.equal(found, 600);
+  // Raining now: zero.
+  assert.equal(rainWindow(new Date((first + 60) * 1000), end(first), RAIN_HORIZON_SECONDS, RAIN_MIN_SECONDS), 0);
+  // Not enough time left before midnight: nothing.
+  assert.equal(rainWindow(new Date((first - 600) * 1000), new Date((first + 300) * 1000), RAIN_HORIZON_SECONDS, RAIN_MIN_SECONDS), null);
+  // The last ten minutes of a rain are not enough either.
+  const slotEnd = first + slot;
+  if (weatherOfSlot(BigInt(slotEnd / slot)) !== 'rain') {
+    assert.equal(rainWindow(new Date((slotEnd - 600) * 1000), end(first), 0, RAIN_MIN_SECONDS), null);
+  }
+  // Too far ahead: nothing. Everything returned really is rain at that second, inside the horizon.
+  let checked = 0;
+  for (const t of rainy.slice(0, 60)) {
+    for (const ahead of [100, 3000, 20000]) {
+      const now = new Date((t - ahead) * 1000);
+      const w = rainWindow(now, end(t), RAIN_HORIZON_SECONDS, RAIN_MIN_SECONDS);
+      if (w === null) continue;
+      checked++;
+      assert.ok(w <= RAIN_HORIZON_SECONDS);
+      assert.equal(weatherOfSlot(BigInt(Math.floor((now.getTime() / 1000 + w) / slot))), 'rain');
+    }
+  }
+  assert.ok(checked > 20);
+});
+
+test('the city day ends at its own midnight', () => {
+  const end = cityDayEnd(new Date('2026-04-01T12:00:00Z'), 'America/Bogota');
+  assert.equal(end.toISOString(), '2026-04-02T05:00:00.000Z');
+  assert.equal(cityDayEnd(new Date('2026-04-02T04:59:30Z'), 'America/Bogota').toISOString(), '2026-04-02T05:00:00.000Z');
+});
+
+test('the card and the neighbour say when the rain comes', () => {
+  assert.equal(minutesText(2400), '40 min');
+  assert.equal(minutesText(4200), '1 h 10 min');
+  const rainy = get('aurelio_lluvia');
+  assert.match(stepHint(rainy, { step: 0, got: 0, done: false }), /^(Próxima lluvia: en .+|Llueve ahora|Hoy ya no llueve)$/);
+  assert.equal(stepHint(rainy, { step: 0, got: 0, done: true }), '');
+  assert.equal(stepHint(get('chucho_tres'), { step: 0, got: 0, done: false }), '');
+});
+
+test('what each person can do is read from what they own', { skip }, async () => {
+  const me = await player();
+  const fresh = await eligibilityOf({ query: (t, p) => sql(t, p).then((rows) => ({ rows })) }, me.characterId);
+  assert.equal(fresh.refuel, false, 'no vehicle');
+  assert.equal(fresh.repair, false);
+  assert.equal(fresh.clothes, true, 'a new person has 500 and the cheapest outfit is 60');
+  await sql('UPDATE characters SET cash = 10 WHERE id = $1', [me.characterId]);
+  const poor = await eligibilityOf({ query: (t, p) => sql(t, p).then((rows) => ({ rows })) }, me.characterId);
+  assert.equal(poor.clothes, false, 'cannot afford any outfit');
+  await sql("INSERT INTO vehicles (model_key, owner_character_id, x, y, z, angle, fuel, health) VALUES ('premier', $1, 0, 0, 0, 0, 20, 700)", [me.characterId]);
+  const car = await eligibilityOf({ query: (t, p) => sql(t, p).then((rows) => ({ rows })) }, me.characterId);
+  assert.equal(car.repair, true, 'damaged');
+  assert.equal(typeof car.refuel, 'boolean');
+  await sql("UPDATE vehicles SET health = 1000, fuel = (SELECT 0) WHERE owner_character_id = $1", [me.characterId]);
+  assert.equal((await eligibilityOf({ query: (t, p) => sql(t, p).then((rows) => ({ rows })) }, me.characterId)).repair, false);
+});
