@@ -97,6 +97,11 @@ export class EconomyService {
     client: PoolClient,
     m: { idempotencyKey: string; from: string | null; targetCharacterId: string; amount: number; reason: string; characterId: string },
   ) {
+    // Lock the characters before anything else: the ledger's foreign keys take weaker
+    // locks on them, and upgrading those later deadlocks. Fixed order for the same reason.
+    await client.query('SELECT 1 FROM characters WHERE id = ANY($1) ORDER BY id FOR NO KEY UPDATE', [
+      [m.from, m.targetCharacterId].filter(Boolean),
+    ]);
     const inserted = await client.query(
       `INSERT INTO money_movements
          (idempotency_key, from_character_id, from_wallet, to_character_id, to_wallet, amount, reason, actor_character_id)
@@ -114,10 +119,6 @@ export class EconomyService {
       return; // already applied
     }
 
-    // Lock in a fixed order so two people paying each other cannot deadlock.
-    await client.query('SELECT 1 FROM characters WHERE id = ANY($1) ORDER BY id FOR UPDATE', [
-      [m.from, m.targetCharacterId].filter(Boolean),
-    ]);
     if (m.from) {
       const debit = await client.query(
         'UPDATE characters SET cash = cash - $2 WHERE id = $1 AND cash >= $2',

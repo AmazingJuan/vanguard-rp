@@ -31,6 +31,15 @@ test('parallel payments never spend the same money twice', async () => {
   assert.equal(await balance(b), 1000);
 });
 
+test('two people paying each other at once both succeed', async () => {
+  const [a, b] = [await player(), await player()];
+  const results = await Promise.all(
+    Array.from({ length: 10 }, (_, i) => (i % 2 ? pay(a, b, 10) : pay(b, a, 10))),
+  );
+  assert.deepEqual(results.map((r) => r.status), Array(10).fill(1));
+  assert.equal((await balance(a)) + (await balance(b)), 1000);
+});
+
 test('rejects bad amounts, self payments and grants without rank', async () => {
   const [a, b] = [await player(), await player()];
   assert.equal((await pay(a, b, 0)).status, 6);
