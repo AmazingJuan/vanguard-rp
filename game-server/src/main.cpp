@@ -9,6 +9,7 @@
 #include "core/session_registry.hpp"
 #include "features/anticheat.hpp"
 #include "features/board.hpp"
+#include "features/feed.hpp"
 #include "features/delivery.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
@@ -158,6 +159,7 @@ public:
         features_.push_back(std::move(inventory));
         features_.push_back(std::move(help));  // last in the Y menu
         features_.push_back(std::make_unique<rp::features::Board>(*tasks_, *boardGateway_, *panels, *gps, *interaction));
+        features_.push_back(std::make_unique<rp::features::Feed>(*tasks_, *gps));
         features_.push_back(std::make_unique<rp::features::KeyHints>(*tasks_, *interaction, *panels));
         features_.push_back(std::make_unique<rp::features::WorldTime>(*tasks_));
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));

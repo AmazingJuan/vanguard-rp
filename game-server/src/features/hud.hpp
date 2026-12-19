@@ -19,6 +19,8 @@
 
 namespace rp::features {
 
+using rp::domain::Rect;
+
 /// What is always on screen (brand, where you are and the city's hour) and short
 /// notices that fade away. The money counter is the game's own.
 class Hud final : public Feature {
@@ -42,9 +44,10 @@ public:
         Screen& screen = screens_[player.getID()];
         screen.noticeUntil = Time::now() + kNoticeTime;
         clear(*draws, screen.notice);
-        screen.notice = {draw::box(*draws, {200.0f, 366.0f, 240.0f, 20.0f}, theme::kPanel),
-                         draw::box(*draws, {200.0f, 386.0f, 240.0f, 2.0f}, theme::kGold),
-                         draw::text(*draws, {320.0f, 370.5f}, theme::fit(text, 44), 1.15f, theme::kText,
+        const Rect at = rp::domain::screen::kNotice;
+        screen.notice = {draw::box(*draws, {at.x, at.y, at.w, at.h - 2.0f}, theme::kPanel),
+                         draw::box(*draws, {at.x, at.y + at.h - 2.0f, at.w, 2.0f}, theme::kGold),
+                         draw::text(*draws, {at.x + at.w / 2.0f, at.y + 4.5f}, theme::fit(text, 40), 1.15f, theme::kText,
                                     TextDrawAlignment_Center)};
     }
 
@@ -112,7 +115,7 @@ private:
             if (!line->empty()) extra.push_back(line);
         }
         const float height = 24.0f + 12.0f * static_cast<float>(extra.size());
-        const float top = 442.0f - height;
+        const float top = rp::domain::screen::kZone.y + rp::domain::screen::kZone.h - height;
         screen.place = {
             draw::box(*draws, {230.0f, top, 180.0f, height}, theme::kPanel),
             draw::box(*draws, {230.0f, top, 180.0f, 2.0f}, theme::kGold),

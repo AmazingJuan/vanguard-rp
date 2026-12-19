@@ -19,7 +19,7 @@ struct ItemResult {
     bool groundChanged;
     std::string itemName;
     int skin = 0;  // to put on, when not zero
-    std::vector<std::string> notes;  // levels gained, missions done
+    rp::common::Progress progress;  // levels gained, errands done
 };
 
 struct Shop {
@@ -136,13 +136,7 @@ private:
         rpc_.call(*stub_, method, request, r);
         return {r.status() == rp::common::STATUS_CODE_OK, r.message(), r.heal(), r.armor(), r.cash(),
                 r.ground_changed(), r.item_name(), r.skin(),
-                notesOf(r.progress())};
-    }
-
-    static std::vector<std::string> notesOf(const rp::common::Progress& progress) {
-        std::vector<std::string> lines;
-        for (const auto& note : progress.notes()) lines.push_back(note.title() + ": " + note.text());
-        return lines;
+                r.progress()};
     }
 
     template <typename List>

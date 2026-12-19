@@ -81,6 +81,9 @@ public:
         refresh(player, place);
     }
 
+    /// Whether something is being guided to right now.
+    bool marked(IPlayer& player) const { return marks_.count(player.getID()) > 0; }
+
     void clear(IPlayer& player) {
         if (!marks_.erase(player.getID())) return;
         if (auto* data = queryExtension<IPlayerCheckpointData>(player)) data->getCheckpoint().disable();

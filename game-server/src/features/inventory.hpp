@@ -320,7 +320,7 @@ private:
                 showCash(p, result.cash);
                 if (result.skin) respawn_.dress(p, result.skin);
                 hud_.notice(p, (result.skin ? "Te pusiste: " : buying ? "Compraste: " : "Vendiste: ") + result.itemName);
-                for (const auto& note : result.notes) PlayerTasks::say(p, note, rp::domain::theme::kGold);
+                announce(p, result.progress);
                 if (panels_.isOpen(p)) openShop(t, doorId, !buying, chosen);  // keep shopping
             });
     }

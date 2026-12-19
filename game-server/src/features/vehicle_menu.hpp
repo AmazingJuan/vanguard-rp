@@ -13,6 +13,7 @@
 #include "features/gps.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
+#include "features/progress.hpp"
 #include "features/proximity.hpp"
 #include "features/vehicles.hpp"
 
@@ -205,6 +206,7 @@ private:
         if (!result.message().empty()) hud_.notice(player, result.message());
         player.resetMoney();
         player.giveMoney(static_cast<int>(result.cash()));
+        announce(player, result.progress());
     }
 
     void showroom(IPlayer& player) {

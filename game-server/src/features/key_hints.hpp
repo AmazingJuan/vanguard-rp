@@ -42,8 +42,7 @@ public:
     }
 
 private:
-    // Above the notice (y 366) and the zone column (from y 382 down), clear of both.
-    static constexpr float kTop = 346.0f;
+    static constexpr float kTop = rp::domain::screen::kHint.y;
 
     struct Shown {
         std::string text;
@@ -70,7 +69,7 @@ private:
         now.text = wanted;
         if (wanted.empty()) return;
         namespace theme = rp::domain::theme;
-        now.ids = {draw::box(*draws, {220.0f, kTop, 200.0f, 16.0f}, theme::kPanel),
+        now.ids = {draw::box(*draws, rp::domain::screen::kHint, theme::kPanel),
                    draw::text(*draws, {226.0f, kTop + 3.5f}, "Y", 1.0f, theme::kGold),
                    draw::text(*draws, {240.0f, kTop + 3.5f}, wanted, 1.0f, theme::kText)};
     }
