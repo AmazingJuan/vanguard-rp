@@ -80,6 +80,14 @@ puede llevarse lo que hay dentro.
 
 `Prueba` tiene un Premier con 20 L junto al punto de aparición (nace cerrado con llave).
 
+### Mapeo
+
+Objetos, textos y pickups salen de `maps/*.map` y solo existen para quien está cerca. Tras editar un
+archivo basta con `/mapas`. Formato y límites en [`docs/mapas.md`](docs/mapas.md).
+
+De ejemplo, junto al punto de aparición hay bancos, un cartel y tres conos con un texto que
+desaparecen al alejarse 40 m.
+
 ### Trabajos
 
 Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
@@ -101,6 +109,7 @@ Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
 | `/pescar` | Lanzar el sedal en el muelle |
 | `/inv` | Abrir la mochila |
 | `/puerta` | Staff: crear una puerta donde estás |
+| `/mapas` | Staff: volver a leer los archivos de `maps/` |
 | `/dinero` | Efectivo y banco |
 | `/pagar id cantidad` | Entregar efectivo a alguien a tu lado |
 | `/dardinero id cantidad` | Staff: crear dinero (ver `docs/economia.md`) |
