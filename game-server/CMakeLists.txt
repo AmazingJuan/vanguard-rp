@@ -22,13 +22,16 @@ if(BUILD_COMPONENT)
     set(PROTO_SOURCES
         ${PROTO_OUT}/auth/auth.pb.cc
         ${PROTO_OUT}/auth/auth.grpc.pb.cc
+        ${PROTO_OUT}/character/character.pb.cc
+        ${PROTO_OUT}/character/character.grpc.pb.cc
         ${PROTO_OUT}/common/types.pb.cc)
     add_custom_command(
         OUTPUT ${PROTO_SOURCES}
         COMMAND ${PROTOC} -I${PROTO_DIR} --cpp_out=${PROTO_OUT} --grpc_out=${PROTO_OUT}
                 --plugin=protoc-gen-grpc=${GRPC_CPP_PLUGIN}
-                auth/auth.proto common/types.proto
-        DEPENDS ${PROTO_DIR}/auth/auth.proto ${PROTO_DIR}/common/types.proto)
+                auth/auth.proto character/character.proto common/types.proto
+        DEPENDS ${PROTO_DIR}/auth/auth.proto ${PROTO_DIR}/character/character.proto
+                ${PROTO_DIR}/common/types.proto)
 
     add_subdirectory(sdk)
     add_library(omp_rp_component SHARED src/main.cpp ${PROTO_SOURCES})
