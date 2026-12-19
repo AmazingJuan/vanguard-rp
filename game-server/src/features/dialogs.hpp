@@ -94,7 +94,7 @@ private:
                                menu->onChoose(p, t, {static_cast<int>(i), {}});
                            });
                 canvas.box({x + 4.0f, at, 2.0f, row - 2.0f}, theme::kGold);
-                canvas.text({x + 11.0f, at + 3.5f}, theme::fit(menu->rows[i], 40), 1.0f, theme::kText);
+                canvas.text({x + 11.0f, at + 3.5f}, theme::fit(menu->rows[i], 36), 1.0f, theme::kText);
             }
             if (page.count > 1) {
                 const std::size_t next = (page.number + 1) % page.count;

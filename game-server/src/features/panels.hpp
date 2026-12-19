@@ -19,7 +19,7 @@ namespace rp::features {
 using Click = std::function<void(IPlayer&, rp::core::SessionTicket)>;
 
 /// Clickable windows drawn on screen. A person has one open at a time.
-class Panels final : public Feature, public TextDrawEventHandler {
+class Panels final : public Feature, public TextDrawEventHandler, public PlayerDamageEventHandler {
 public:
     using Rect = rp::domain::Rect;
 
@@ -73,11 +73,16 @@ public:
 
     void attach() override {
         if (component_) component_->getEventDispatcher().addEventHandler(this);
+        tasks_.core.getPlayers().getPlayerDamageDispatcher().addEventHandler(this);
     }
 
     void detach() override {
         if (component_) component_->getEventDispatcher().removeEventHandler(this);
+        tasks_.core.getPlayers().getPlayerDamageDispatcher().removeEventHandler(this);
     }
+
+    /// Nobody shops from the floor.
+    void onPlayerDeath(IPlayer& player, IPlayer*, int) override { close(player); }
 
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
         open_.erase(player.getID());
