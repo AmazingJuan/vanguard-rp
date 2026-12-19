@@ -6,6 +6,7 @@
 #include "domain/board_text.hpp"
 #include "domain/feed_model.hpp"
 #include "fixtures/real_texts.hpp"
+#include "domain/key_hint.hpp"
 #include "domain/layout.hpp"
 
 using namespace rp::domain;
@@ -134,6 +135,9 @@ TEST(Layout, ShortTextsOfTheScreenFit) {
     EXPECT_LE(textWidth(6, 1.0f), kMoneyDelta.w);  // "+$1250"
     EXPECT_LE(textWidth(40, 1.15f), kNotice.w - 8.0f);
     EXPECT_LE(textWidth(30, 1.0f), kHint.w - 40.0f);
+    // With "mantén: más" the label is shorter and the note sits to its right, inside the box.
+    EXPECT_LE(20.0f + textWidth(rp::domain::kHintCharsMore, 1.0f), rp::domain::kHintMoreOffset);
+    EXPECT_LE(rp::domain::kHintMoreOffset + textWidth(11, rp::domain::kHintMoreSize), kHint.w - 4.0f);
     EXPECT_LE(textWidth(36, 0.95f), kZone.w - 4.0f);
     EXPECT_LE(textWidth(14, 0.8f), kXpBar.w);  // "Nivel 12  +120"
     // A proposal line and what stands to its right (distance and pay) never meet.

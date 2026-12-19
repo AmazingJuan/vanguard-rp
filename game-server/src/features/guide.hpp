@@ -82,10 +82,10 @@ private:
             if (before == GuideStep::Depot) gps_.clear(player);
             if (before != GuideStep::Done) {
                 hud_.notice(player, "Ya conoces lo básico");
-                PlayerTasks::say(player, "Listo. Saluda a alguien con Y. Dudas: /duda; aquí cerca: /ayuda.",
+                PlayerTasks::say(player, "Listo. Saluda a alguien a tu lado tocando Y. Dudas: /duda; aquí cerca: /ayuda.",
                                  theme::kGold);
             } else if (first || repeat) {
-                PlayerTasks::say(player, "Y: qué hacer aquí. N: mochila. /ayuda y /duda si te pierdes.",
+                PlayerTasks::say(player, "Y: toca para lo de aquí, mantén para más. N: mochila. /ayuda y /duda si te pierdes.",
                                  theme::kMuted);
             }
             return;
@@ -101,7 +101,7 @@ private:
         const bool toDepot = step == GuideStep::Depot || (step == GuideStep::Deliver && !carrying);
         if (toDepot) {
             gps_.guideTo(player, {"Central de reparto", Delivery::depot()}, [](IPlayer& arrived) {
-                PlayerTasks::say(arrived, "Pulsa Y y elige Repartir un paquete.", rp::domain::theme::kGold);
+                PlayerTasks::say(arrived, "Toca Y para repartir un paquete.", rp::domain::theme::kGold);
             });
         }
     }

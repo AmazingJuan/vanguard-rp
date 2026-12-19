@@ -19,7 +19,8 @@ public:
     void attach() override {
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
             for (const auto& other : neighbours(tasks_, player)) {
-                options.push_back({"Saludar a " + other.name, greet(other)});
+                options.push_back({"Saludar a " + other.name, greet(other),
+                                   rp::domain::Role::Primary, rp::domain::priority::kGreet});
                 options.push_back({"Enseñar tu identificación a " + other.name, identify(other)});
             }
         });

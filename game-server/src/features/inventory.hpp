@@ -44,14 +44,15 @@ public:
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
             if (const auto* item = rp::domain::itemAt(ground_, Doors::spotOf(player))) {
                 options.push_back({"Recoger " + item->name,
-                                   [this, id = item->id](IPlayer& p, rp::core::SessionTicket t) { pickUp(p, t, id); }});
+                                   [this, id = item->id](IPlayer& p, rp::core::SessionTicket t) { pickUp(p, t, id); },
+                                   rp::domain::Role::Primary, rp::domain::priority::kGround});
             }
             if (const auto* door = doors_.shopAround(player)) {
                 options.push_back({"Tienda: " + door->name, [this, id = door->id](IPlayer&, rp::core::SessionTicket t) {
                                        openShop(t, id);
-                                   }});
+                                   }, rp::domain::Role::Primary, rp::domain::priority::kShop});
             }
-            options.push_back({"Mochila", [this](IPlayer&, rp::core::SessionTicket t) { open(t); }, true});
+            options.push_back({"Mochila", [this](IPlayer&, rp::core::SessionTicket t) { open(t); }, rp::domain::Role::General});
         });
     }
 

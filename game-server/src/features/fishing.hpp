@@ -42,9 +42,10 @@ public:
             if (trips_.count(player.getID())) {
                 options.push_back({"Recoger el sedal", [this](IPlayer& p, rp::core::SessionTicket) {
                                        stop(p, "Recoges el sedal.");
-                                   }});
+                                   }, rp::domain::Role::Primary, rp::domain::priority::kOngoing});
             } else if (atPier(player)) {
-                options.push_back({"Pescar", [this](IPlayer& p, rp::core::SessionTicket t) { cast(p, t); }});
+                options.push_back({"Pescar", [this](IPlayer& p, rp::core::SessionTicket t) { cast(p, t); },
+                                   rp::domain::Role::Primary, rp::domain::priority::kJob});
             }
         });
         gps_.add([](std::vector<Place>& places) { places.push_back({"Muelle de pesca", kPier}); });

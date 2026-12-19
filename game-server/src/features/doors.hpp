@@ -23,7 +23,7 @@
 
 namespace rp::features {
 
-/// Entrances to interiors. F goes through, Y shows what else can be done.
+/// Entrances to interiors. F goes through, a tap of Y opens the door menu, holding it lists the rest.
 class Doors final : public Feature,
                     public PlayerChangeEventHandler,
                     public PlayerTextEventHandler,
@@ -47,7 +47,8 @@ public:
                                    [this](IPlayer& p, rp::core::SessionTicket) { leave(p); }});
             }
             options.push_back({"Puerta: " + hit.door->name,
-                               [this, id](IPlayer& p, rp::core::SessionTicket t) { openMenu(p, t, id); }});
+                               [this, id](IPlayer& p, rp::core::SessionTicket t) { openMenu(p, t, id); },
+                               rp::domain::Role::Primary, rp::domain::priority::kDoor});
         });
         gps_.add([this](std::vector<Place>& places) {
             for (const auto& door : doors_) {

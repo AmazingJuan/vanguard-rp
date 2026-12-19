@@ -46,6 +46,14 @@ public:
         open_.erase(player.getID());
     }
 
+    /// Whether a question or one of our windows is up for this player.
+    /// Asks the server which dialog is up: ours may have been replaced by another one unanswered.
+    bool isOpen(IPlayer& player) const {
+        if (panels_.isOpen(player)) return true;
+        auto* dialog = queryExtension<IPlayerDialogData>(player);
+        return dialog && dialog->getActiveID() != INVALID_DIALOG_ID;
+    }
+
     void list(IPlayer& player, const std::string& title, const std::vector<std::string>& rows,
               Handler onChoose) {
         menu(player, std::make_shared<Menu>(Menu{title, rows, std::move(onChoose)}), 0);

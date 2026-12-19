@@ -35,7 +35,7 @@ public:
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
         interaction_.addFirst([this](IPlayer&, rp::core::SessionTicket, std::vector<Option>& options) {
             options.push_back({"Tablón: ¿qué hago ahora?",
-                               [this](IPlayer& p, rp::core::SessionTicket t) { open(p, t); }, true});
+                               [this](IPlayer& p, rp::core::SessionTicket t) { open(p, t); }, rp::domain::Role::General});
         });
     }
 

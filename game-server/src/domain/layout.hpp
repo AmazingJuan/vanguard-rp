@@ -89,7 +89,7 @@ struct DrawBudget {
     static constexpr int kDelta = 1;
     static constexpr int kZoneColumn = 4 + 3 + 1;  // box, line, brand, name, up to three lines, clock
     static constexpr int kSkillBar = 6;      // frame, zone, marker, progress (2), label
-    static constexpr int kHints = 3;
+    static constexpr int kHints = 4;  // box, key, label, "mantén: más"
     static constexpr int kNotices = 3;
     static constexpr int kLimit = 256;
     static constexpr int kCeiling = 128;  // what we allow ourselves

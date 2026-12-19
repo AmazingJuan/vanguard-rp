@@ -66,11 +66,12 @@ TEST(WorldClockTest, RainAndFogAreAnnouncedShortlyBefore) {
     EXPECT_NE(std::string(weatherWarning(Weather::Rain)), weatherWarning(Weather::Fog));
 }
 
-TEST(KeyHintTest, SaysTheFirstAndHowManyMore) {
-    EXPECT_EQ(keyHint({}), "");
-    EXPECT_EQ(keyHint({"Pescar"}), "Pescar");
-    EXPECT_EQ(keyHint({"Repartir un paquete", "Puerta: Bar", "Recoger Pescado"}), "Repartir un paquete +2");
-    EXPECT_LE(plainText(keyHint({std::string(80, 'a'), "b"})).size(), 30u);
+TEST(KeyHintTest, NamesWhatATapDoes) {
+    EXPECT_EQ(keyHint("", false), "");
+    EXPECT_EQ(keyHint("Pescar", false), "Pescar");
+    EXPECT_EQ(keyHint("Pescar", true), "Pescar");
+    EXPECT_LE(plainText(keyHint(std::string(80, 'a'), false)).size(), kHintChars);
+    EXPECT_LE(plainText(keyHint(std::string(80, 'a'), true)).size(), kHintCharsMore);
 }
 
 TEST(BoardTextTest, TheLinesOfTheBoardSayWhatIsMissing) {

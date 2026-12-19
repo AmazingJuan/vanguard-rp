@@ -14,21 +14,21 @@
 #include "features/draw.hpp"
 #include "features/feature.hpp"
 #include "features/interaction.hpp"
-#include "features/panels.hpp"
+#include "features/dialogs.hpp"
 #include "features/player_tasks.hpp"
 
 namespace rp::features {
 
-/// A small line above the notices: "Y  Repartir un paquete", when there is
-/// something of this place to do. What the Y menu would offer, minus what is
-/// offered everywhere. Repainted only when it changes; not shown driving or with a window open.
+/// A small line above the notices: "Y  Repartir un paquete", naming what a tap of Y
+/// does here (the same ranking runs it), with "mantén: más" when holding Y offers more
+/// of this place. Repainted only when it changes; not shown driving or with a window open.
 class KeyHints final : public Feature {
 public:
-    KeyHints(PlayerTasks& tasks, Interaction& interaction, Panels& panels)
-        : tasks_(tasks), interaction_(interaction), panels_(panels) {}
+    KeyHints(PlayerTasks& tasks, Interaction& interaction, Dialogs& dialogs)
+        : tasks_(tasks), interaction_(interaction), dialogs_(dialogs) {}
 
     void onTick(TimePoint now) override {
-        if (now - last_ < std::chrono::seconds(1)) return;
+        if (now - last_ < std::chrono::milliseconds(250)) return;
         last_ = now;
         for (IPlayer* player : tasks_.core.getPlayers().players()) {
             const auto ticket = tasks_.inWorld(player->getID());
@@ -46,20 +46,20 @@ private:
 
     struct Shown {
         std::string text;
+        bool more = false;
         std::vector<int> ids;
     };
 
     void update(IPlayer& player, rp::core::SessionTicket ticket) {
         std::string wanted;
-        if (player.getState() == PlayerState_OnFoot && !panels_.isOpen(player)) {
-            std::vector<std::string> labels;
-            for (const auto& option : interaction_.optionsFor(player, ticket)) {
-                if (!option.general) labels.push_back(option.label);
-            }
-            wanted = rp::domain::keyHint(labels);
+        bool more = false;
+        if (player.getState() == PlayerState_OnFoot && !dialogs_.isOpen(player)) {
+            const auto tap = interaction_.tapFor(player, ticket);
+            more = tap.more;
+            wanted = rp::domain::keyHint(tap.label, more);
         }
         Shown& now = shown_[player.getID()];
-        if (wanted == now.text) return;
+        if (wanted == now.text && more == now.more) return;
         auto* draws = queryExtension<IPlayerTextDrawData>(player);
         if (!draws) return;
         for (int id : now.ids) {
@@ -67,16 +67,21 @@ private:
         }
         now.ids.clear();
         now.text = wanted;
+        now.more = more;
         if (wanted.empty()) return;
         namespace theme = rp::domain::theme;
         now.ids = {draw::box(*draws, rp::domain::screen::kHint, theme::kPanel),
                    draw::text(*draws, {226.0f, kTop + 3.5f}, "Y", 1.0f, theme::kGold),
                    draw::text(*draws, {240.0f, kTop + 3.5f}, wanted, 1.0f, theme::kText)};
+        if (more) {
+            now.ids.push_back(draw::text(*draws, {rp::domain::screen::kHint.x + rp::domain::kHintMoreOffset, kTop + 5.0f},
+                                         rp::domain::kHintMore, rp::domain::kHintMoreSize, theme::kMuted));
+        }
     }
 
     PlayerTasks& tasks_;
     Interaction& interaction_;
-    Panels& panels_;
+    Dialogs& dialogs_;
     std::unordered_map<int, Shown> shown_;
     TimePoint last_{};
 };

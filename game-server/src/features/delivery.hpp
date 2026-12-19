@@ -44,7 +44,8 @@ public:
             const bool working = mopeds_.count(player.getID());
             if (!working && atDepot(player)) {
                 options.push_back({"Repartir un paquete",
-                                   [this](IPlayer& p, rp::core::SessionTicket t) { start(p, t); }});
+                                   [this](IPlayer& p, rp::core::SessionTicket t) { start(p, t); },
+                                   rp::domain::Role::Primary, rp::domain::priority::kJob});
             }
             if (working) {
                 options.push_back({"Reparto: marcar la entrega", [this](IPlayer&, rp::core::SessionTicket t) {
@@ -141,7 +142,7 @@ private:
             },
             [this](IPlayer& p, rp::core::SessionTicket, rp::jobs::PayResponse paid) {
                 if (paid.status() != rp::common::STATUS_CODE_OK) {
-                    PlayerTasks::fail(p, paid.message() + ". Usa Y para volver a marcar la entrega.");
+                    PlayerTasks::fail(p, paid.message() + ". Mantén Y para volver a marcar la entrega.");
                     return;
                 }
                 park(p.getID());

@@ -6,6 +6,7 @@
 #include <Server/Components/TextLabels/textlabels.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -39,8 +40,11 @@ public:
             if (player.getInterior() != 0 || player.getVirtualWorld() != 0) return;
             for (const auto& who : people_) {
                 if (!within(player.getPosition(), who.at, reach_ + 1.0f)) continue;
+                const Vector3 here = player.getPosition();
+                const float dx = here.x - who.at.x, dy = here.y - who.at.y;
                 options.push_back({"Hablar con " + who.name,
-                                   [this, id = who.id](IPlayer& p, rp::core::SessionTicket t) { talk(p, t, id); }});
+                                   [this, id = who.id](IPlayer& p, rp::core::SessionTicket t) { talk(p, t, id); },
+                                   rp::domain::Role::Primary, rp::domain::priority::kTalk, std::sqrt(dx * dx + dy * dy)});
             }
         });
     }

@@ -183,10 +183,10 @@ de navegación.
 
 ### 1.6 Teclas en pantalla
 - Cuando hay algo propio del lugar, una línea pequeña: «Y  Repartir un paquete». Con varias,
-  la primera y «+2». Sin nada, no se muestra.
+  lo que hará el toque de Y, y «mantén: más» si la lista tiene más del lugar. Sin nada, no se muestra.
 - Reutiliza los proveedores de `Interaction`. Las opciones que están en todas partes (GPS, ayuda,
-  tablón, dinero) se marcan como generales y no cuentan.
-- Se recalcula una vez por segundo y solo se repinta si cambia. No se ve al volante ni con un menú
+  tablón, dinero) son generales: solo salen en la lista.
+- Se recalcula cuatro veces por segundo y solo se repinta si cambia. No se ve al volante ni con un menú
   abierto.
 
 ### 1.7 Hora y clima
@@ -245,7 +245,7 @@ quinta vez no es igual que la primera.
 | 10 | Título «Conocido en la ciudad» en el tablón |
 
 **A3. Vecinos con encargos** (sustituyen a «haz X veces»)
-- Cinco personas fijas en la ciudad, como actores con nombre flotante y postura propia. Con **Y** se
+- Cinco personas fijas en la ciudad, como actores con nombre flotante y postura propia. Con **Y** (toque) se
   habla con ellas: saludan distinto según la hora, el clima y si ya les ayudaste.
   **Doña Marta** (Súper del Aeropuerto), **Chucho** (central de reparto), **Don Aurelio** (muelle),
   **Yesenia** (almacén), **Profe Iván** (junto al punto de llegada).
@@ -282,7 +282,7 @@ quinta vez no es igual que la primera.
   minutos y no se pueden volver a tirar pidiendo otra vez.
 - Tipos: normal; **urgente** (extra que baja con el tiempo, con cuenta atrás); **frágil** (cada golpe
   del vehículo le quita estado, visible en pantalla); **ruta** de tres paradas.
-- Al llegar te bajas: llevas la caja en brazos hasta la puerta, donde espera alguien. Con **Y** se
+- Al llegar te bajas: llevas la caja en brazos hasta la puerta, donde espera alguien. Con **Y** (toque) se
   entrega, con animación y una frase según cómo llegó el paquete.
 - **Propina** calculada en el backend: rapidez, estado y clima. Se ve separada de la paga.
 - La moto se carga a la vista con una caja detrás.

@@ -71,7 +71,17 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
   - [ ] Subir de nivel avisa (poner `xp` a 95 en la base y hacer un reparto).
   - [ ] Teclas en pantalla: «Y  Repartir un paquete» junto a la central, «Pescar» en el muelle;
         no tapa el aviso ni la columna de la zona; desaparece al subir a un vehículo y con una
-        ventana abierta; «+N» cuando hay varias cosas.
+        ventana abierta; «mantén: más» cuando hay más cosas del lugar.
+  - [ ] Y (toque): en el muelle pesca al instante, sin lista; un segundo toque seguido no repite.
+  - [ ] Y (mantener ~0,4 s): se abre la lista mientras sigue pulsada y al soltar no hace nada más;
+        lo del lugar va primero, lo general después.
+  - [ ] El texto de la línea coincide siempre con lo que hace el toque (central, muelle, objeto en el
+        suelo, vecino, almacén).
+  - [ ] Tienda: tocar Y dentro abre la tienda; puerta: tocar Y en la entrada abre el menú de la puerta.
+  - [ ] Junto a otro jugador sin nada más: el toque saluda; «Reportar», «Dar dinero» e identificación
+        solo están en la lista. Sin acción principal, el toque avisa «Mantén Y para ver más opciones».
+  - [ ] Morir, subir a un vehículo o abrir una ventana con Y pulsada no deja acciones a medias; con
+        /menus el toque y la lista funcionan igual.
   - [ ] Paga por jugar: andar un rato, esperar al guardado (30 s) y ver que suma; quieto no suma. Para
         no esperar una hora: `UPDATE characters SET active_seconds = 3590 WHERE name = 'Carlos_Prueba'`.
   - [ ] Hora y clima: la hora junto a la zona avanza y coincide entre dos clientes; el cielo no

@@ -19,7 +19,7 @@
 
 namespace rp::features {
 
-/// The Y menu of vehicles: next to one, at the dealer and at the depot.
+/// The Y options of vehicles: next to one, at the dealer and at the depot.
 class VehicleMenu final : public Feature {
 public:
     VehicleMenu(PlayerTasks& tasks, rp::infrastructure::VehicleGateway& gateway, Vehicles& vehicles,
@@ -32,19 +32,22 @@ public:
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket ticket, std::vector<Option>& options) {
             if (const int id = vehicles_.nearest(player)) {
                 options.push_back({"Vehículo: " + vehicles_.all().at(id).data.name(),
-                                   [this, id](IPlayer& p, rp::core::SessionTicket t) { open(p, t, id); }});
+                                   [this, id](IPlayer& p, rp::core::SessionTicket t) { open(p, t, id); },
+                                   rp::domain::Role::Primary, rp::domain::priority::kVehicle});
             }
             if (at(player, rp::domain::PlaceKind::Dealer)) {
                 options.push_back({"Comprar un vehículo",
-                                   [this](IPlayer& p, rp::core::SessionTicket) { showroom(p); }});
+                                   [this](IPlayer& p, rp::core::SessionTicket) { showroom(p); },
+                                   rp::domain::Role::Primary, rp::domain::priority::kVehicle});
             }
             if (mine(ticket).empty()) return;
             if (at(player, rp::domain::PlaceKind::Depot)) {
                 options.push_back({"Grúa: recuperar un vehículo",
-                                   [this](IPlayer& p, rp::core::SessionTicket t) { depot(p, t); }});
+                                   [this](IPlayer& p, rp::core::SessionTicket t) { depot(p, t); },
+                                   rp::domain::Role::Primary, rp::domain::priority::kVehicle});
             }
             options.push_back({"Mis vehículos",
-                               [this](IPlayer& p, rp::core::SessionTicket t) { locate(p, t); }, true});
+                               [this](IPlayer& p, rp::core::SessionTicket t) { locate(p, t); }, rp::domain::Role::General});
         });
         gps_.add([this](std::vector<Place>& places) {
             for (const auto& place : vehicles_.places()) {

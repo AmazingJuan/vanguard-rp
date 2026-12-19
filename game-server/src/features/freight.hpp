@@ -35,7 +35,8 @@ public:
             const bool driving = trucks_.count(player.getID());
             if (atWarehouse(player)) {
                 options.push_back({"Preparar una caja de comida",
-                                   [this](IPlayer& p, rp::core::SessionTicket t) { pack(p, t); }});
+                                   [this](IPlayer& p, rp::core::SessionTicket t) { pack(p, t); },
+                                   rp::domain::Role::Primary, rp::domain::priority::kJob});
                 if (!driving) {
                     options.push_back({"Llevar comida a una tienda",
                                        [this](IPlayer& p, rp::core::SessionTicket t) { start(p, t); }});
@@ -166,7 +167,7 @@ private:
             },
             [this](IPlayer& p, rp::core::SessionTicket, rp::supply::FreightPayResponse paid) {
                 if (paid.status() != rp::common::STATUS_CODE_OK) {
-                    PlayerTasks::fail(p, paid.message() + ". Usa Y para volver a marcar la tienda.");
+                    PlayerTasks::fail(p, paid.message() + ". Mantén Y para volver a marcar la tienda.");
                     return;
                 }
                 park(p.getID());

@@ -57,14 +57,18 @@ chat, ir a la central (marcada en el radar) y entregar el primer paquete, que va
 cercana. `/guia` repite el paso y `/guia saltar` la quita. Al reiniciar el entorno de desarrollo,
 `Prueba2` vuelve a ser nueva.
 
-`/ayuda` (o **Y** → Ayuda) dice qué se puede hacer donde estás. `/duda texto` pregunta a todo el
+`/ayuda` (o **Y** mantenida → Ayuda) dice qué se puede hacer donde estás. `/duda texto` pregunta a todo el
 servidor y `/dudas` oculta o muestra ese canal.
 
-Con la tecla **Y** (a pie) se abre lo que se puede hacer donde estás: saludar, identificarte o dar
-dinero a quien tengas al lado, ver tu dinero y usar el GPS. Los comandos quedan como atajo.
-Cuando hay algo propio del lugar (repartir en la central, pescar en el muelle, una puerta) aparece
-sobre la zona una línea «Y  Repartir un paquete» (con «+2» si hay más); no se ve al volante ni con
-una ventana abierta.
+La tecla **Y** (a pie) hace lo de donde estás: **tócala** y ocurre la acción principal (repartir en la
+central, pescar en el muelle, recoger lo que hay a tus pies, hablar con un vecino, abrir la tienda o
+la puerta, tu vehículo). **Manténla** (~0,4 s) y se abre la lista con todo: lo del lugar primero y
+después saludar, identificarte, dar dinero, ver tu dinero, el GPS, la mochila y la ayuda. Si no hay
+acción principal, tocarla avisa «Mantén Y para ver más opciones». Nunca se hace sola lo que cancela,
+cuesta dinero sin confirmar o toca a otra persona (salvo saludar, y solo si no hay nada más).
+Sobre la zona una línea «Y  Repartir un paquete» dice qué hará el toque, con «mantén: más» si la
+lista tiene más cosas del lugar; no se ve al volante ni con una ventana abierta. Los comandos quedan
+como atajo.
 
 ### Encargos, vecinos, tablón y paga
 
@@ -76,7 +80,7 @@ y el tablón. El backend decide todo; el juego pinta.
   50 con `50·n·(n−1)`; no da ventaja en combate. Al subir sale una tarjeta con lo que se abre (solo
   lo que ya se puede jugar); desde el nivel 10, el título «Conocido en la ciudad».
 - **Vecinos:** cinco personas fijas (Doña Marta, Chucho, Don Aurelio, Yesenia y el Profe Iván) con
-  nombre sobre la cabeza. Con **Y** → «Hablar con …» saludan según la hora, el clima y cuánto les
+  nombre sobre la cabeza. Con tocar **Y** a su lado («Hablar con …») saluda según la hora, el clima y cuánto les
   has ayudado, y cuentan su encargo; si el paso tiene un sitio fijo, lo marcan en el radar.
 - **Encargos del día:** tres por personaje (uno largo, uno medio y uno corto, de tres vecinos
   distintos), los mismos todo el día; cambian a medianoche (`CITY_TIMEZONE`, por defecto
@@ -92,7 +96,7 @@ y el tablón. El backend decide todo; el juego pinta.
   aportó lo mínimo cobra $200 una vez, desde el tablón, cuando se cumple.
 - **Paga por jugar:** cada hora de juego **activo** (moverse más de 3 m entre guardados o trabajar
   aunque sea quieto) pagan $100 + $10 por nivel, hasta $250, y tres veces al día como máximo.
-- **Tablón** (`/tablon` o **Y** → primera opción): nivel y barra de experiencia, racha, hora y clima,
+- **Tablón** (`/tablon` o **Y** mantenida → primera opción): nivel y barra de experiencia, racha, hora y clima,
   las tres tarjetas de encargos con su vecino (pulsar la cara marca el sitio), hasta tres propuestas
   con su motivo (la tienda que más comida necesita, reparto, pesca con lluvia, cajas) y la meta
   semanal con su botón de cobro. Con `/menus` sale una lista con lo mismo.
@@ -113,7 +117,7 @@ eres staff, se le pone precio o se borra. Desde dentro siempre se puede salir.
 
 Con **N** se abre la mochila: usar, dar o tirar. Lo que está en el suelo se recoge con **Y** (dura
 una hora). Toda puerta que lleve a un 24/7, pizzería, hamburguesería, bar o tienda de armas es una
-tienda: se compra y vende desde dentro con **Y**. Morir cuesta $100 de hospital.
+tienda: se compra y vende desde dentro tocando **Y**. Morir cuesta $100 de hospital.
 
 En las **tiendas de ropa** cada conjunto se ve en 3D; lo comprado queda en tu armario y ponértelo de
 nuevo es gratis.
@@ -143,7 +147,7 @@ desaparecen al alejarse 40 m.
 
 Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
 
-- **Reparto:** en la central (junto al aeropuerto), **Y** → te prestan una moto y marcan el destino.
+- **Reparto:** en la central (junto al aeropuerto), toca **Y** y te prestan una moto y marcan el destino.
   Paga según la distancia.
 - **Pesca:** con una caña (24/7), en el muelle, **Y** → Pescar. Cuando pique, **espacio**. El pescado
   se vende en los 24/7.
