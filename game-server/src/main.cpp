@@ -21,6 +21,7 @@
 #include "features/interaction.hpp"
 #include "features/inventory.hpp"
 #include "features/landmarks.hpp"
+#include "features/moderation.hpp"
 #include "features/medical.hpp"
 #include "features/money.hpp"
 #include "features/panels.hpp"
@@ -29,6 +30,7 @@
 #include "features/scenery.hpp"
 #include "features/session_keeper.hpp"
 #include "features/social.hpp"
+#include "features/spectator.hpp"
 #include "features/staff_commands.hpp"
 #include "features/teleport.hpp"
 #include "features/vehicle_menu.hpp"
@@ -87,6 +89,8 @@ public:
 
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
+        moderationGateway_ = std::make_unique<rp::infrastructure::ModerationGateway>(*rpc_);
+
         economy_ = std::make_unique<rp::infrastructure::EconomyGateway>(*rpc_);
 
         // Order matters on leave: persistence reads the player before others forget them.
@@ -106,7 +110,13 @@ public:
         features_.push_back(std::move(respawn));
         features_.push_back(std::move(chat));
         features_.push_back(std::make_unique<rp::features::Scenery>(*tasks_, *sceneryGateway_, pickups_));
-        features_.push_back(std::make_unique<rp::features::StaffCommands>(*tasks_, *admin_));
+        auto spectator = std::make_unique<rp::features::Spectator>(*tasks_);
+        auto staff = std::make_unique<rp::features::StaffCommands>(*tasks_, *admin_, *spectator);
+        auto moderation = std::make_unique<rp::features::Moderation>(*tasks_, *moderationGateway_, *dialogs,
+                                                                     *interaction, *staff);
+        auto& moderating = *moderation;
+        features_.push_back(std::move(spectator));
+        features_.push_back(std::move(staff));
 
         features_.push_back(std::make_unique<rp::features::Social>(*tasks_, *interaction));
         auto hud = std::make_unique<rp::features::Hud>(*tasks_);
@@ -120,7 +130,10 @@ public:
         auto delivery = std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, pickups_, labels_,
                                                                  *interaction, *hud, *gps);
         auto guide = std::make_unique<rp::features::Guide>(*tasks_, *guideGateway_, *delivery, *gps, *hud);
-        entering.onArrived([&g = *guide](rp::core::SessionTicket ticket) { g.arrived(ticket); });
+        entering.onArrived([&g = *guide, &moderating](rp::core::SessionTicket ticket) {
+            g.arrived(ticket);
+            moderating.arrived(ticket);
+        });
         talking.onSpoke([&g = *guide](IPlayer& player) { g.spoke(player); });
         delivery->onChange([&g = *guide](IPlayer& player) { g.worked(player); });
         features_.push_back(std::move(delivery));
@@ -139,6 +152,7 @@ public:
         features_.push_back(std::move(help));  // last in the Y menu
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
         features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
+        features_.push_back(std::move(moderation));
         features_.push_back(std::move(gps));  // after the others: it closes the Y menu
         features_.push_back(std::move(hud));
         features_.push_back(std::move(dialogs));
@@ -206,6 +220,7 @@ private:
     std::unique_ptr<rp::infrastructure::SceneryGateway> sceneryGateway_;
     std::unique_ptr<rp::infrastructure::GuideGateway> guideGateway_;
     std::unique_ptr<rp::infrastructure::AdminGateway> admin_;
+    std::unique_ptr<rp::infrastructure::ModerationGateway> moderationGateway_;
     std::unique_ptr<rp::infrastructure::EconomyGateway> economy_;
     std::unique_ptr<rp::infrastructure::WorldGateway> world_;
     std::unique_ptr<rp::infrastructure::InventoryGateway> inventory_;

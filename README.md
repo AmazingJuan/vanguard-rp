@@ -133,6 +133,13 @@ raciones le quedan. El Súper del Aeropuerto arranca casi vacío para probarlo.
 | `/pagar id cantidad` | Entregar efectivo a alguien a tu lado |
 | `/dardinero id cantidad` | Staff: crear dinero (ver `docs/economia.md`) |
 | `/kick id motivo`, `/ban id horas motivo` | Staff: expulsar, suspender |
+| `/reportar id motivo` | Avisar al staff (también **Y** junto a la persona) |
+| `/reportes` | Staff: cola de reportes; ir, observar o cerrar |
+| `/espectar id`, `/espectar` | Staff: observar a alguien y volver |
+| `/historial nombre` | Staff: sanciones y trampas de una cuenta |
+| `/vigilar nombre motivo`, `/novigilar nombre`, `/vigilados` | Staff: lista de vigilancia; avisa al entrar |
+| `/bannick nombre horas motivo`, `/desban nombre` | Staff (rango 2): suspender o perdonar, conectado o no |
+| `/rango nombre nivel` | Staff (rango 3): dar o quitar rango |
 | `/ir id`, `/traer id` | Staff: ir a alguien, traerlo |
 | `/tp`, `/tp sitio` | Staff: teletransportarse (hospital, muelle, central, súper, casa…) |
 | `/matarme` | Staff: morir, para probar la reaparición |

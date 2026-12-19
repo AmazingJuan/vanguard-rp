@@ -6,7 +6,7 @@
 
 namespace rp::domain {
 
-enum class StaffAction { Kick, Ban, Goto, Bring, Suicide, Teleport };
+enum class StaffAction { Kick, Ban, Goto, Bring, Suicide, Teleport, Spectate, StopSpectating };
 
 struct AdminCommand {
     StaffAction action;
@@ -15,7 +15,7 @@ struct AdminCommand {
     std::string_view reason;
 };
 
-/// "/kick id motivo", "/ban id horas motivo", "/ir id", "/traer id", "/matarme".
+/// "/kick id motivo", "/ban id horas motivo", "/ir id", "/traer id", "/matarme", "/espectar [id]".
 /// Only syntax is checked here: who may do what is decided by the backend.
 inline std::optional<AdminCommand> parseAdminCommand(std::string_view input) {
     auto next = [&input] {
@@ -38,6 +38,11 @@ inline std::optional<AdminCommand> parseAdminCommand(std::string_view input) {
     else if (name == "/ir") command.action = StaffAction::Goto;
     else if (name == "/traer") command.action = StaffAction::Bring;
     else if (name == "/matarme") return AdminCommand{StaffAction::Suicide};
+    else if (name == "/espectar") {
+        const auto word = next();
+        if (word.empty()) return AdminCommand{StaffAction::StopSpectating};
+        return AdminCommand{StaffAction::Spectate, number(word)};
+    }
     else return std::nullopt;
 
     command.targetId = number(next());

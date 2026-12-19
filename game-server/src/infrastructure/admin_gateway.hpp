@@ -59,6 +59,8 @@ private:
             case rp::domain::StaffAction::Bring: return rp::admin::ACTION_BRING;
             case rp::domain::StaffAction::Suicide: return rp::admin::ACTION_SUICIDE;
             case rp::domain::StaffAction::Teleport: return rp::admin::ACTION_TELEPORT;
+            case rp::domain::StaffAction::Spectate: return rp::admin::ACTION_SPECTATE;
+            case rp::domain::StaffAction::StopSpectating: break;  // needs no permission
         }
         return rp::admin::ACTION_UNSPECIFIED;
     }
