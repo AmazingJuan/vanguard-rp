@@ -7,11 +7,14 @@
 
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
+#include "features/dialogs.hpp"
 #include "features/entry_flow.hpp"
+#include "features/interaction.hpp"
 #include "features/money.hpp"
 #include "features/persistence.hpp"
 #include "features/roleplay_chat.hpp"
 #include "features/session_keeper.hpp"
+#include "features/social.hpp"
 #include "features/staff_commands.hpp"
 
 namespace {
@@ -53,13 +56,18 @@ public:
         // Order matters on leave: persistence reads the player before others forget them.
         features_.push_back(std::make_unique<rp::features::SessionKeeper>(*tasks_, *accounts_));
         features_.push_back(std::make_unique<rp::features::Persistence>(*tasks_, *accounts_, *characters_));
+        auto dialogs = std::make_unique<rp::features::Dialogs>(*tasks_, dialogs_);
+        auto interaction = std::make_unique<rp::features::Interaction>(*tasks_, *dialogs);
         auto respawn = std::make_unique<rp::features::Respawn>(*tasks_, classes_);
         features_.push_back(std::make_unique<rp::features::EntryFlow>(*tasks_, dialogs_, *respawn, *accounts_, *characters_));
         features_.push_back(std::move(respawn));
         features_.push_back(std::make_unique<rp::features::RoleplayChat>(*tasks_));
         features_.push_back(std::make_unique<rp::features::StaffCommands>(*tasks_, *admin_));
 
-        features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_));
+        features_.push_back(std::make_unique<rp::features::Social>(*tasks_, *interaction));
+        features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
+        features_.push_back(std::move(dialogs));
+        features_.push_back(std::move(interaction));
 
         core_->getEventDispatcher().addEventHandler(this);
         core_->getPlayers().getPlayerConnectDispatcher().addEventHandler(this);
