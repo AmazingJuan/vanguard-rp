@@ -76,25 +76,23 @@ private:
         Handler onChoose;
     };
 
-    /// A column on the right, clear of the radar and the money.
+    /// A column in the middle of the screen.
     void menu(IPlayer& player, const std::shared_ptr<Menu>& menu, std::size_t wanted) {
         namespace theme = rp::domain::theme;
         const auto page = rp::domain::pageOf(menu->rows.size(), kRows, wanted);
         panels_.show(player, [&](Panels::Canvas& canvas) {
-            constexpr float x = 420.0f, y = 130.0f, w = 200.0f, row = 19.0f;
+            constexpr float x = 220.0f, y = 130.0f, w = 200.0f, row = 19.0f;
             const auto shown = static_cast<float>(page.to - page.from);
             const float h = 24.0f + shown * row + (page.count > 1 ? row : 0.0f) + 4.0f;
             canvas.window({x, y, w, h}, theme::fit(menu->title, 24),
                           [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); });
             float at = y + 24.0f;
             for (std::size_t i = page.from; i < page.to; ++i, at += row) {
-                canvas.box({x + 4.0f, at, w - 8.0f, row - 2.0f}, theme::kCard,
-                           [this, menu, i](IPlayer& p, rp::core::SessionTicket t) {
-                               panels_.close(p);
-                               menu->onChoose(p, t, {static_cast<int>(i), {}});
-                           });
-                canvas.box({x + 4.0f, at, 2.0f, row - 2.0f}, theme::kGold);
-                canvas.text({x + 11.0f, at + 3.5f}, theme::fit(menu->rows[i], 36), 1.0f, theme::kText);
+                canvas.line({x + 4.0f, at, w - 8.0f, row - 2.0f}, theme::fit(menu->rows[i], 36),
+                            [this, menu, i](IPlayer& p, rp::core::SessionTicket t) {
+                                panels_.close(p);
+                                menu->onChoose(p, t, {static_cast<int>(i), {}});
+                            });
             }
             if (page.count > 1) {
                 const std::size_t next = (page.number + 1) % page.count;

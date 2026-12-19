@@ -88,7 +88,7 @@ private:
         return tasks_.sessions.find(ticket)->characterId();
     }
 
-    static constexpr float kLeft = 155.0f, kTop = 110.0f, kWidth = 334.0f;
+    static constexpr float kLeft = 153.0f, kTop = 110.0f, kWidth = 334.0f;
 
     void open(rp::core::SessionTicket ticket) {
         tasks_.run(ticket,
@@ -121,7 +121,7 @@ private:
                 return;
             }
             const rp::domain::Item item = items[chosen];
-            canvas.text({kLeft + 8.0f, bar + 3.0f}, item.name, 1.4f, theme::kText);
+            canvas.heading({kLeft + 8.0f, bar + 3.0f}, item.name, 1.4f, theme::kText);
             const float y = bar + 24.0f;
             if (item.usable) {
                 canvas.button({kLeft + 6.0f, y, 100.0f, 20.0f}, "USAR", theme::kGold, theme::kPanel,
@@ -281,7 +281,7 @@ private:
                 return;
             }
             const rp::domain::Item item = items[chosen - first];
-            canvas.text({kLeft + 8.0f, bar + 8.0f}, item.name, 1.4f, theme::kText);
+            canvas.heading({kLeft + 8.0f, bar + 8.0f}, item.name, 1.4f, theme::kText);
             if (selling) {
                 canvas.text({kLeft + 8.0f, bar + 24.0f}, "Tienes " + std::to_string(item.quantity), 1.0f,
                             theme::kMuted);
