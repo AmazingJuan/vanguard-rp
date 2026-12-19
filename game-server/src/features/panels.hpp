@@ -2,13 +2,17 @@
 
 #include <sdk.hpp>
 
+#include <Server/Components/Dialogs/dialogs.hpp>
+
 #include <chrono>
 #include <functional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
+#include "domain/text_encoding.hpp"
 #include "domain/theme.hpp"
 #include "features/draw.hpp"
 #include "features/feature.hpp"
@@ -18,33 +22,54 @@ namespace rp::features {
 
 using Click = std::function<void(IPlayer&, rp::core::SessionTicket)>;
 
-/// Clickable windows drawn on screen. A person has one open at a time.
-class Panels final : public Feature, public TextDrawEventHandler, public PlayerDamageEventHandler {
+/// Windows with buttons. A person has one open at a time. By default they are
+/// plain game dialogs; "/menus" switches to the ones drawn on screen.
+class Panels final : public Feature,
+                     public TextDrawEventHandler,
+                     public PlayerDamageEventHandler,
+                     public PlayerDialogEventHandler,
+                     public PlayerTextEventHandler {
 public:
     using Rect = rp::domain::Rect;
 
-    /// What a window is painted with. Anything with a click becomes a button.
+    /// The plain version of a window: its title and one row per button.
+    struct Plain {
+        std::string title;
+        std::vector<std::string> labels;
+        std::vector<Click> clicks;
+    };
+
+    /// What a window is painted with. Anything with a click becomes a button,
+    /// and in a plain window only the title, the heading and the buttons remain.
     class Canvas {
     public:
-        Canvas(IPlayerTextDrawData& draws, std::vector<int>& ids, std::unordered_map<int, Click>& clicks)
-            : draws_(draws), ids_(ids), clicks_(clicks) {}
+        Canvas(IPlayerTextDrawData* draws, std::vector<int>& ids, std::unordered_map<int, Click>& clicks, Plain& plain)
+            : draws_(draws), ids_(ids), clicks_(clicks), plain_(plain) {}
 
         void box(Rect at, std::uint32_t colour, Click click = {}) {
-            keep(draw::box(draws_, at, colour, static_cast<bool>(click)), std::move(click));
+            if (draws_) keep(draw::box(*draws_, at, colour, static_cast<bool>(click)), std::move(click));
         }
 
         void text(Vector2 at, const std::string& utf8, float size, std::uint32_t colour,
                   TextDrawAlignmentTypes alignment = TextDrawAlignment_Left) {
-            keep(draw::text(draws_, at, utf8, size, colour, alignment), {});
+            if (draws_) keep(draw::text(*draws_, at, utf8, size, colour, alignment), {});
         }
 
-        void model(Rect at, int modelId, std::uint32_t background, Click click = {}) {
-            keep(draw::model(draws_, at, modelId, background, static_cast<bool>(click)), std::move(click));
+        /// The name of what is chosen.
+        void heading(Vector2 at, const std::string& utf8, float size, std::uint32_t colour) {
+            if (!draws_) plain_.title += " - " + utf8;
+            text(at, utf8, size, colour);
+        }
+
+        void model(Rect at, int modelId, std::uint32_t background, const std::string& label, Click click) {
+            if (!draws_) return row(label, std::move(click));
+            keep(draw::model(*draws_, at, modelId, background, static_cast<bool>(click)), std::move(click));
         }
 
         /// The frame every window shares: dark body, gold title bar and a close button.
         void window(Rect at, const std::string& title, Click close) {
             namespace theme = rp::domain::theme;
+            plain_.title = title;
             box(at, theme::kPanel);
             box({at.x, at.y, at.w, 20.0f}, theme::kGold);
             text({at.x + 8.0f, at.y + 4.0f}, title, 1.2f, theme::kPanel);
@@ -53,32 +78,53 @@ public:
         }
 
         void button(Rect at, const std::string& label, std::uint32_t background, std::uint32_t colour, Click click) {
+            if (!draws_) return row(label, std::move(click));
             box(at, background, std::move(click));
             text({at.x + at.w / 2.0f, at.y + (at.h - 10.0f) / 2.0f}, label, 1.05f, colour, TextDrawAlignment_Center);
         }
 
+        /// A full-width button with its text on the left.
+        void line(Rect at, const std::string& label, Click click) {
+            namespace theme = rp::domain::theme;
+            if (!draws_) return row(label, std::move(click));
+            box(at, theme::kCard, std::move(click));
+            box({at.x, at.y, 2.0f, at.h}, theme::kGold);
+            text({at.x + 7.0f, at.y + 3.5f}, label, 1.0f, theme::kText);
+        }
+
     private:
+        void row(const std::string& label, Click click) {
+            plain_.labels.push_back(label);
+            plain_.clicks.push_back(std::move(click));
+        }
+
         void keep(int id, Click click) {
             if (id < 0) return;
             ids_.push_back(id);
             if (click) clicks_[id] = std::move(click);
         }
 
-        IPlayerTextDrawData& draws_;
+        IPlayerTextDrawData* draws_;  // null for a plain window
         std::vector<int>& ids_;
         std::unordered_map<int, Click>& clicks_;
+        Plain& plain_;
     };
 
-    Panels(PlayerTasks& tasks, ITextDrawsComponent*& component) : tasks_(tasks), component_(component) {}
+    Panels(PlayerTasks& tasks, ITextDrawsComponent*& component, IDialogsComponent*& dialogs)
+        : tasks_(tasks), component_(component), dialogs_(dialogs) {}
 
     void attach() override {
         if (component_) component_->getEventDispatcher().addEventHandler(this);
         tasks_.core.getPlayers().getPlayerDamageDispatcher().addEventHandler(this);
+        tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
+        if (dialogs_) dialogs_->getEventDispatcher().addEventHandler(this);
     }
 
     void detach() override {
         if (component_) component_->getEventDispatcher().removeEventHandler(this);
         tasks_.core.getPlayers().getPlayerDamageDispatcher().removeEventHandler(this);
+        tasks_.core.getPlayers().getPlayerTextDispatcher().removeEventHandler(this);
+        if (dialogs_) dialogs_->getEventDispatcher().removeEventHandler(this);
     }
 
     /// Nobody shops from the floor.
@@ -87,19 +133,51 @@ public:
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
         open_.erase(player.getID());
         closedAt_.erase(player.getID());
+        graphic_.erase(player.getID());
     }
 
-    /// Replaces whatever was open and shows the mouse.
+    /// Replaces whatever was open.
     void show(IPlayer& player, const std::function<void(Canvas&)>& paint) {
-        auto* draws = queryExtension<IPlayerTextDrawData>(player);
         const auto ticket = tasks_.inWorld(player.getID());
-        if (!draws || !ticket) return;
+        if (!ticket) return;
+        const bool graphic = graphic_.count(player.getID()) > 0;
+        auto* draws = graphic ? queryExtension<IPlayerTextDrawData>(player) : nullptr;
+        if (graphic && !draws) return;
         erase(player);
         Window& window = open_[player.getID()];
         window.ticket = *ticket;
-        Canvas canvas(*draws, window.ids, window.clicks);
+        Canvas canvas(draws, window.ids, window.clicks, window.plain);
         paint(canvas);
-        draws->beginSelection(draw::rgba(rp::domain::theme::kGold));
+        if (draws) draws->beginSelection(draw::rgba(rp::domain::theme::kGold));
+        else showPlain(player, window.plain);
+    }
+
+    bool onPlayerCommandText(IPlayer& player, StringView message) override {
+        if (std::string_view(message.data(), message.size()) != "/menus") return false;
+        if (!tasks_.inWorld(player.getID())) return true;
+        close(player);
+        if (graphic_.erase(player.getID())) {
+            PlayerTasks::say(player, "Menús clásicos.");
+        } else {
+            graphic_.insert(player.getID());
+            PlayerTasks::say(player, "Menús gráficos. Si no responden al clic, escribe /menus otra vez.");
+        }
+        return true;
+    }
+
+    void onDialogResponse(IPlayer& player, int dialogId, DialogResponse response, int listItem, StringView) override {
+        const auto it = open_.find(player.getID());
+        if (dialogId != kPlainDialog || it == open_.end() || !it->second.ids.empty()) return;
+        Window& window = it->second;
+        const auto item = static_cast<std::size_t>(listItem);
+        if (response != DialogResponse_Left || listItem < 0 || item >= window.plain.clicks.size() ||
+            !tasks_.sessions.find(window.ticket)) {
+            open_.erase(it);
+            return;
+        }
+        const Click click = window.plain.clicks[item];
+        const auto ticket = window.ticket;
+        click(player, ticket);
     }
 
     bool isOpen(IPlayer& player) const { return open_.count(player.getID()) > 0; }
@@ -107,7 +185,9 @@ public:
     void close(IPlayer& player) {
         if (!erase(player)) return;
         closedAt_[player.getID()] = Time::now();
-        if (auto* draws = queryExtension<IPlayerTextDrawData>(player)) draws->endSelection();
+        if (graphic_.count(player.getID())) {
+            if (auto* draws = queryExtension<IPlayerTextDrawData>(player)) draws->endSelection();
+        }
     }
 
     void onPlayerClickPlayerTextDraw(IPlayer& player, IPlayerTextDraw& clicked) override {
@@ -125,16 +205,31 @@ public:
     bool onPlayerCancelTextDrawSelection(IPlayer& player) override {
         const auto it = closedAt_.find(player.getID());
         if (it != closedAt_.end() && Time::now() - it->second < std::chrono::milliseconds(700)) return true;
-        erase(player);
+        if (graphic_.count(player.getID())) erase(player);
         return true;
     }
 
 private:
+    static constexpr int kPlainDialog = 9500;
+
     struct Window {
         rp::core::SessionTicket ticket{};
-        std::vector<int> ids;
+        std::vector<int> ids;  // empty for a plain window
         std::unordered_map<int, Click> clicks;
+        Plain plain;
     };
+
+    static void showPlain(IPlayer& player, const Plain& plain) {
+        auto* dialog = queryExtension<IPlayerDialogData>(player);
+        if (!dialog) return;
+        std::string body;
+        for (const auto& label : plain.labels) body += label + "\n";
+        if (body.empty()) body = "(vacío)\n";
+        const auto title = rp::domain::utf8ToClient(std::string(rp::domain::theme::kTagGold) + plain.title);
+        const auto rows = rp::domain::utf8ToClient(body);
+        dialog->show(player, kPlainDialog, DialogStyle_LIST, StringView(title.data(), title.size()),
+                     StringView(rows.data(), rows.size()), "Elegir", "Cerrar");
+    }
 
     bool erase(IPlayer& player) {
         const auto it = open_.find(player.getID());
@@ -148,6 +243,8 @@ private:
 
     PlayerTasks& tasks_;
     ITextDrawsComponent*& component_;
+    IDialogsComponent*& dialogs_;
+    std::unordered_set<int> graphic_;  // who asked for drawn windows
     std::unordered_map<int, Window> open_;
     std::unordered_map<int, TimePoint> closedAt_;
 };
