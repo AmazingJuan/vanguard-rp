@@ -17,6 +17,8 @@ test('experience makes the big fish likelier and nothing else changes', () => {
   assert.equal(catchFor(0.15, 0), 'fish');
   assert.equal(catchFor(0.15, 5), 'big_fish');
   assert.equal(catchFor(0.85, 5), null);
+  assert.equal(catchFor(0.85, 5, true), 'fish', 'rain: fewer empty casts');
+  assert.equal(catchFor(0.95, 5, true), null);
 });
 
 test('the first package goes to the closest address', () => {

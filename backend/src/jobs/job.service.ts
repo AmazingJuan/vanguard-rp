@@ -24,6 +24,7 @@ import {
   firstDestination,
   levelFor,
 } from './job.rules';
+import { skyAt } from '../world/clock.rules';
 
 export interface JobRequest extends Caller {
   at?: Point;
@@ -116,7 +117,7 @@ export class JobService {
 
       const progress = await this.progress(client, me, 'fishing');
       if (progress.restingMs > 0) throw new Rejected(Status.TOO_MANY_ATTEMPTS, 'Espera a que se calme el agua');
-      const caught = catchFor(randomInt(1000) / 1000, levelFor(progress.completed));
+      const caught = catchFor(randomInt(1000) / 1000, levelFor(progress.completed), skyAt().weather === 'rain');
       if (caught) await add(client, me, caught, 'La mochila está llena de pescado: ve a venderlo');
       const completed = await this.advance(client, me, 'fishing', caught ? 1 : 0);
       const news = caught ? await record(client, me, 'fish', { at: req.at }) : { notes: [] };
