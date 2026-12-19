@@ -46,7 +46,8 @@ inline constexpr float kCardGap = 4.0f;
 inline constexpr std::size_t kMaxCards = 3;
 inline constexpr Rect kFeed{470.0f, 128.0f, 150.0f, 3 * kCardHeight + 2 * kCardGap};
 
-inline constexpr Rect kBoard{16.0f, 112.0f, 448.0f, 216.0f};  // with a window open, nothing else of ours is on screen
+inline constexpr Rect kBoard{16.0f, 112.0f, 448.0f, 216.0f};
+inline constexpr Rect kTalk{96.0f, 112.0f, 364.0f, 206.0f};  // the conversation with a neighbour, also alone on screen  // with a window open, nothing else of ours is on screen
 
 // Ours, bottom centre, one above the other.
 inline constexpr Rect kHint{220.0f, 336.0f, 200.0f, 16.0f};
@@ -77,10 +78,10 @@ inline float textWidth(std::size_t characters, float size) { return static_cast<
 struct DrawBudget {
     static constexpr int kBoardWindow = 5;   // frame, bar, title, close (2)
     static constexpr int kBoardHeader = 6;   // level, xp bar (2), streak, clock and weather, hint
-    static constexpr int kBoardCards = 3 * 9;  // card, portrait, name, title, step, bar (2), pay, tick
-    static constexpr int kBoardProposals = 1 + 3 * 3;  // heading, then box, stripe and text for each
+    static constexpr int kBoardCards = 3 * 11;  // card, portrait, name, title, step (2 lines), hint, count, pay, bar (2)
+    static constexpr int kBoardProposals = 1 + 3 * 4;  // heading, then box, stripe, text and distance for each
     static constexpr int kBoardGoal = 8;    // box, title, bar (2), numbers, days, button (2)
-    static constexpr int kFeedCards = 3 * 4;  // background, accent, title, text
+    static constexpr int kFeedCards = 3 * 5;  // background, accent, title, two lines of text
     static constexpr int kXp = 3;
     static constexpr int kDelta = 1;
     static constexpr int kZoneColumn = 4 + 3 + 1;  // box, line, brand, name, up to three lines, clock

@@ -10,6 +10,15 @@ const skip = !process.env.DATABASE_URL;
 const shop = { name: 'Súper de prueba', position: { x: 1, y: 2, z: 3 } };
 const texts = (s) => proposalsFor(s).map((p) => p.text);
 
+test('proposals say how far they are and about what they pay', () => {
+  const list = proposalsFor({ shop, roomForCrates: true, open: new Set(), at: { x: 1630, y: -2325, z: 13.5 } });
+  const depot = list.find((p) => p.place === 'Central de reparto');
+  assert.ok(depot.metres < 15, 'standing at the depot');
+  assert.ok(depot.pay > 40 && list.every((p) => p.pay > 0));
+  assert.ok(list.every((p) => p.metres > 0), 'every one has a distance');
+  assert.ok(proposalsFor({ shop, roomForCrates: true, open: new Set() }).every((p) => p.metres === 0), 'unknown position');
+});
+
 test('only what exists is offered, in a fixed order', () => {
   assert.deepEqual(texts({ shop, roomForCrates: true, open: new Set() }), [
     'Súper de prueba necesita comida', 'Reparte un paquete', 'Pesca en el muelle', 'Prepara cajas de comida',
@@ -25,7 +34,7 @@ test('what a pending errand asks for comes first, and says why', () => {
   assert.deepEqual(list.map((p) => p.text), [
     'Pesca en el muelle', 'Prepara cajas de comida', 'Súper de prueba necesita comida', 'Reparte un paquete',
   ]);
-  assert.deepEqual(list.map((p) => p.reason), ['es parte de un encargo', 'es parte de un encargo', 'quedan 4 raciones', '']);
+  assert.deepEqual(list.map((p) => p.reason), ['de un encargo', 'de un encargo', 'quedan 4 raciones', '']);
   const rain = proposalsFor({ roomForCrates: false, open: new Set(), raining: true });
   assert.equal(rain.find((p) => p.place === 'Muelle de pesca').reason, 'con lluvia pican más');
 });

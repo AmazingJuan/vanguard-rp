@@ -17,6 +17,7 @@ message BoardRequest {
   string account_id = 1;
   string session_token = 2;
   string character_id = 3;
+  rp.common.Vector3 at = 4;  // where they stand, for distances; optional
 }
 
 // A suggestion, best first. Choosing one marks `position` on the radar.
@@ -26,6 +27,8 @@ message Proposal {
   rp.common.Vector3 position = 3;
   // Why now ("quedan 4 raciones"), may be empty.
   string reason = 4;
+  int32 metres = 5;   // from where they stand, 0 if unknown
+  int64 pay = 6;      // about what one go pays
 }
 
 // One of the day's three errands.
@@ -106,10 +109,14 @@ message TalkResponse {
   rp.common.StatusCode status = 1;
   string message = 2;
   string name = 3;
-  repeated string lines = 4;   // in order, one chat line each
+  repeated string lines = 4;   // the greeting, in order
   // Where the errand they speak of goes next, if it is a fixed place.
   string mark_name = 5;
   rp.common.Vector3 mark = 6;
+  int32 skin = 7;
+  string place = 8;            // where they are
+  repeated string errand_lines = 9;  // what they ask or say of the errand, after the greeting
+  ErrandCard errand = 10;      // today's errand of theirs, absent when there is none
 }
 
 message ClaimGoalResponse {

@@ -177,11 +177,17 @@ private:
         namespace theme = rp::domain::theme;
         const rp::domain::Rect at = layout::feedCard(slot, rp::domain::enterShift(step));
         const bool level = card.kind == NoteKind::Level;
-        return {draw::box(draws, at, theme::kPanel),
+        std::vector<int> ids{draw::box(draws, at, theme::kPanel),
                 draw::box(draws, {at.x, at.y, 3.0f, at.h}, rp::domain::accentOf(card.kind)),
-                draw::text(draws, {at.x + 9.0f, at.y + 4.0f}, theme::fit(card.title, 20), level ? 1.1f : 0.95f,
-                           level ? theme::kGold : theme::kText),
-                draw::text(draws, {at.x + 9.0f, at.y + 19.0f}, theme::fit(card.text, 31), 0.85f, theme::kMuted)};
+                draw::text(draws, {at.x + 9.0f, at.y + 3.0f}, theme::fit(card.title, rp::domain::kCardTitleChars),
+                           rp::domain::kCardTitleSize, level ? theme::kGold : theme::kText)};
+        // Two lines: what the card says is not cut while it fits in them.
+        float y = at.y + 15.0f;
+        for (const auto& line : rp::domain::cardLines(card.text)) {
+            ids.push_back(draw::text(draws, {at.x + 9.0f, y}, line, rp::domain::kCardTextSize, theme::kMuted));
+            y += 10.0f;
+        }
+        return ids;
     }
 
     /// The bar fills in four steps and stays a little; only the fill is made again.

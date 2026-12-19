@@ -15,11 +15,14 @@
 #include "features/feature.hpp"
 #include "features/gps.hpp"
 #include "features/interaction.hpp"
+#include "features/panels.hpp"
 #include "features/player_tasks.hpp"
 #include "features/proximity.hpp"
 #include "infrastructure/board_gateway.hpp"
 
 namespace rp::features {
+
+using rp::domain::Rect;
 
 /// The neighbours who ask for errands, standing where the backend says. The game
 /// only places them and carries their words: what they say and ask is decided
@@ -27,8 +30,9 @@ namespace rp::features {
 class Townsfolk final : public Feature {
 public:
     Townsfolk(PlayerTasks& tasks, rp::infrastructure::BoardGateway& board, IActorsComponent*& actors,
-              ITextLabelsComponent*& labels, Interaction& interaction, Gps& gps)
-        : tasks_(tasks), board_(board), actors_(actors), labels_(labels), interaction_(interaction), gps_(gps) {}
+              ITextLabelsComponent*& labels, Interaction& interaction, Gps& gps, Panels& panels)
+        : tasks_(tasks), board_(board), actors_(actors), labels_(labels), interaction_(interaction), gps_(gps),
+          panels_(panels) {}
 
     void attach() override {
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
@@ -122,19 +126,63 @@ private:
                     PlayerTasks::fail(p, said.message() + ".");
                     return;
                 }
-                namespace theme = rp::domain::theme;
-                for (const auto& line : said.lines()) {
-                    bool first = true;
-                    for (const auto& part : rp::domain::wrap(line, 100, said.name().size() + 2)) {
-                        PlayerTasks::say(p, first ? said.name() + ": " + part : part, theme::kGold);
-                        first = false;
-                    }
-                }
-                if (!said.mark_name().empty() && said.has_mark() && !gps_.marked(p)) {
-                    const auto& m = said.mark();
-                    gps_.guideTo(p, {said.mark_name(), {m.x(), m.y(), m.z()}});
-                }
+                converse(p, said, 0);
             });
+    }
+
+    /// The conversation: the greeting first and, after "Seguir", what they ask or say of the errand.
+    void converse(IPlayer& player, const rp::board::TalkResponse& said, int page) {
+        namespace theme = rp::domain::theme;
+        const Rect w = rp::domain::screen::kTalk;
+        const bool errandPage = page == 1;
+        const Click bye = [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); };
+        panels_.show(player, [&](Panels::Canvas& canvas) {
+            canvas.window(w, said.name(), bye);
+            canvas.model({w.x + 10.0f, w.y + 26.0f, 44.0f, 44.0f}, said.skin(), theme::kCard, said.name() + " (" + said.place() + ")", bye);
+            canvas.text({w.x + 62.0f, w.y + 30.0f}, said.name(), 1.1f, theme::kGold);
+            canvas.text({w.x + 62.0f, w.y + 46.0f}, theme::fit(said.place(), 40), 0.8f, theme::kMuted);
+
+            float y = w.y + 78.0f;
+            std::size_t shown = 0;
+            const auto speak = [&](const std::string& line) {
+                for (const auto& part : rp::domain::wrap(line, rp::domain::board::kSpeechChars)) {
+                    if (shown++ >= rp::domain::board::kSpeechLines) return;
+                    if (canvas.graphic()) canvas.text({w.x + 10.0f, y}, part, 0.9f, theme::kText);
+                    else canvas.row(part, [](IPlayer&, rp::core::SessionTicket) {});
+                    y += 10.0f;
+                }
+            };
+            if (errandPage) {
+                for (const auto& line : said.errand_lines()) speak(line);
+            } else {
+                for (const auto& line : said.lines()) speak(line);
+            }
+
+            if (errandPage && said.has_errand() && !said.errand().id().empty() && canvas.graphic()) {
+                const auto& e = said.errand();
+                canvas.box({w.x + 8.0f, w.y + 150.0f, w.w - 16.0f, 28.0f}, theme::kCard);
+                canvas.text({w.x + 14.0f, w.y + 153.0f}, "Encargo: " + theme::fit(e.title(), 30), 0.85f, theme::kGold);
+                const std::string now = e.paid() ? "Hecho, cobrado " + rp::domain::money(e.pay())
+                                                 : theme::fit(e.step(), 34) + "  -  " + rp::domain::stepText(e.step_index(), e.steps()) +
+                                                       "  -  " + rp::domain::money(e.pay());
+                canvas.text({w.x + 14.0f, w.y + 165.0f}, now, 0.8f, theme::kText);
+            }
+
+            const float by = w.y + w.h - 24.0f;
+            if (!errandPage && said.errand_lines_size() > 0) {
+                canvas.button({w.x + 10.0f, by, 168.0f, 18.0f}, "SEGUIR", theme::kGold, theme::kPanel,
+                              [this, said](IPlayer& p, rp::core::SessionTicket) { converse(p, said, 1); });
+            } else if (said.has_mark() && !said.mark_name().empty()) {
+                canvas.button({w.x + 10.0f, by, 168.0f, 18.0f}, "MARCAR EN EL GPS", theme::kGold, theme::kPanel,
+                              [this, said](IPlayer& p, rp::core::SessionTicket) {
+                                  panels_.close(p);
+                                  const auto& m = said.mark();
+                                  gps_.guideTo(p, {said.mark_name(), {m.x(), m.y(), m.z()}});
+                                  PlayerTasks::say(p, "Marcado en el radar: " + said.mark_name() + ".");
+                              });
+            }
+            canvas.button({w.x + 186.0f, by, 168.0f, 18.0f}, "ADIOS", theme::kCard, theme::kText, bye);
+        });
     }
 
     PlayerTasks& tasks_;
@@ -143,6 +191,7 @@ private:
     ITextLabelsComponent*& labels_;
     Interaction& interaction_;
     Gps& gps_;
+    Panels& panels_;
     std::vector<Person> people_;
     float reach_ = 4.0f;
     bool loaded_ = false;

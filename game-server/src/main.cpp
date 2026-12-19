@@ -163,7 +163,7 @@ public:
         features_.push_back(std::make_unique<rp::features::Board>(*tasks_, *boardGateway_, *panels, *gps, *interaction));
         features_.push_back(std::make_unique<rp::features::Feed>(*tasks_, *gps));
         features_.push_back(std::make_unique<rp::features::Townsfolk>(*tasks_, *boardGateway_, actors_, labels_,
-                                                                      *interaction, *gps));
+                                                                      *interaction, *gps, *panels));
         features_.push_back(std::make_unique<rp::features::KeyHints>(*tasks_, *interaction, *panels));
         features_.push_back(std::make_unique<rp::features::WorldTime>(*tasks_));
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));

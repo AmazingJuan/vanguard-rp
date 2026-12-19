@@ -5,7 +5,7 @@ import { NoteKind, Progress, nothing } from '../common/progress';
 import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { lockBalances, reward } from '../economy/ledger';
-import { errandStatus, streakOf } from '../errands/errands';
+import { ErrandStatus, errandStatus, streakOf } from '../errands/errands';
 import { payWithStreak, percentDone, placeOf, streakAfter, streakPercent, streakShown } from '../errands/errands.rules';
 import { levelFor, levelProgress, titleFor, xpToNext } from '../facts/level.rules';
 import { claimRow, claimable, goalState } from '../goals/goals';
@@ -42,7 +42,7 @@ export class BoardService {
     private readonly callers: CallerService,
   ) {}
 
-  async get(req: Caller) {
+  async get(req: Caller & { at?: Point }) {
     try {
       const who = await this.callers.require(req);
       const character = await this.db.query<{ xp: number }>('SELECT xp FROM characters WHERE id = $1', [who.id]);
@@ -71,25 +71,7 @@ export class BoardService {
         weather: WEATHER_NAME[sky.weather],
         weatherNext: sky.secondsToChange <= SOON_SECONDS && sky.next !== sky.weather ? WEATHER_NAME[sky.next] : '',
         weatherHint: hintFor(sky.weather, sky.night),
-        errands: today.map(({ errand, advance, paid }) => {
-          const place = placeOf(errand, advance);
-          const neighbour = NEIGHBOURS.find((n) => n.id === errand.neighbour)!;
-          return {
-            id: errand.id,
-            neighbour: neighbour.name,
-            skin: neighbour.skin,
-            title: errand.title,
-            step: paid === null && !advance.done ? errand.steps[advance.step].label : '',
-            stepIndex: advance.step,
-            steps: errand.steps.length,
-            percent: percentDone(errand, advance),
-            pay: paid ?? payWithStreak(errand.pay, next),
-            paid: paid !== null,
-            place: place?.name ?? '',
-            position: place?.position,
-            hint: paid === null ? stepHint(errand, advance) : '',
-          };
-        }),
+        errands: today.map((e) => this.card(e, next)),
         goal: {
           title: goal.goal.title,
           city: goal.city,
@@ -106,6 +88,7 @@ export class BoardService {
           roomForCrates: warehouse.rows[0].stock < WAREHOUSE_CAPACITY,
           open,
           raining: sky.weather === 'rain',
+          at: req.at,
         }),
       };
     } catch (err) {
@@ -114,6 +97,26 @@ export class BoardService {
   }
 
   /// Public, as the scenery is: who is where is the same for everyone.
+  private card({ errand, advance, paid }: ErrandStatus, next: number) {
+    const place = placeOf(errand, advance);
+    const neighbour = NEIGHBOURS.find((n) => n.id === errand.neighbour)!;
+    return {
+      id: errand.id,
+      neighbour: neighbour.name,
+      skin: neighbour.skin,
+      title: errand.title,
+      step: paid === null && !advance.done ? errand.steps[advance.step].label : '',
+      stepIndex: advance.step,
+      steps: errand.steps.length,
+      percent: percentDone(errand, advance),
+      pay: paid ?? payWithStreak(errand.pay, next),
+      paid: paid !== null,
+      place: place?.name ?? '',
+      position: place?.position,
+      hint: paid === null ? stepHint(errand, advance) : '',
+    };
+  }
+
   async neighbours() {
     try {
       return {
@@ -160,27 +163,33 @@ export class BoardService {
         seed: `${who.id}:${neighbour.id}:${day}:${Math.floor(Date.now() / 600_000)}`,
       });
       const mine = today.find((e) => e.errand.neighbour === neighbour.id);
+      const errandLines: string[] = [];
       let mark: { name: string; position: Point } | undefined;
       if (!mine) {
-        lines.push('Hoy no tengo nada para ti, pero pasa cuando quieras.');
+        errandLines.push('Hoy no tengo nada para ti, pero pasa cuando quieras.');
       } else if (mine.paid !== null) {
-        lines.push(mine.errand.thanks);
+        errandLines.push(mine.errand.thanks);
       } else {
         const started = mine.advance.step > 0 || mine.advance.got > 0;
         const step = mine.errand.steps[mine.advance.step];
-        lines.push(started ? `${mine.errand.title}: ${step.label.toLowerCase()}.` : mine.errand.asks);
+        errandLines.push(started ? `${mine.errand.title}: ${step.label.toLowerCase()}.` : mine.errand.asks);
         const hint = stepHint(mine.errand, mine.advance);
-        if (hint) lines.push(`${hint}.`);
+        if (hint) errandLines.push(`${hint}.`);
         const place = placeOf(mine.errand, mine.advance);
         if (place) mark = { name: place.name, position: place.position };
       }
+      const streak = await streakOf(this.db, who.id);
       return {
         status: Status.OK,
         message: '',
         name: neighbour.name,
+        skin: neighbour.skin,
+        place: neighbour.place,
         lines,
+        errandLines,
         markName: mark?.name ?? '',
         mark: mark?.position,
+        errand: mine && this.card(mine, streakAfter(streak.days, streak.lastDay, day)),
       };
     } catch (err) {
       return refusal(err);

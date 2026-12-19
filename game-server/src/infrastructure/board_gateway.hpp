@@ -14,8 +14,14 @@ public:
     explicit BoardGateway(const Rpc& rpc)
         : rpc_(rpc), stub_(rp::board::BoardService::NewStub(rpc.channel())) {}
 
-    rp::board::BoardResponse get(const rp::domain::Credentials& who, const std::string& characterId) {
-        return call(&rp::board::BoardService::Stub::Get, request(who, characterId));
+    rp::board::BoardResponse get(const rp::domain::Credentials& who, const std::string& characterId, float x, float y,
+                                 float z) {
+        auto req = request(who, characterId);
+        auto* at = req.mutable_at();
+        at->set_x(x);
+        at->set_y(y);
+        at->set_z(z);
+        return call(&rp::board::BoardService::Stub::Get, req);
     }
 
     /// Public: who is where, the same for everyone.

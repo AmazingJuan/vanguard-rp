@@ -35,7 +35,7 @@ public:
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
         interaction_.addFirst([this](IPlayer&, rp::core::SessionTicket, std::vector<Option>& options) {
             options.push_back({"Tablón: ¿qué hago ahora?",
-                               [this](IPlayer&, rp::core::SessionTicket t) { open(t); }, true});
+                               [this](IPlayer& p, rp::core::SessionTicket t) { open(p, t); }, true});
         });
     }
 
@@ -45,19 +45,20 @@ public:
 
     bool onPlayerCommandText(IPlayer& player, StringView message) override {
         if (std::string_view(message.data(), message.size()) != "/tablon") return false;
-        if (const auto ticket = tasks_.inWorld(player.getID())) open(*ticket);
+        if (const auto ticket = tasks_.inWorld(player.getID())) open(player, *ticket);
         return true;
     }
 
 private:
     using Rect = rp::domain::Rect;
 
-    void open(rp::core::SessionTicket ticket) {
+
+    void open(IPlayer& player, rp::core::SessionTicket ticket) {
         const auto* session = tasks_.sessions.find(ticket);
         if (!session) return;
         tasks_.run(ticket,
             [this, who = rp::domain::Credentials{session->accountId(), session->sessionToken()},
-             character = session->characterId()] { return board_.get(who, character); },
+             character = session->characterId(), at = player.getPosition()] { return board_.get(who, character, at.x, at.y, at.z); },
             [this](IPlayer& p, rp::core::SessionTicket, rp::board::BoardResponse board) {
                 if (board.status() != rp::common::STATUS_CODE_OK) {
                     PlayerTasks::fail(p, board.message() + ".");
@@ -134,19 +135,24 @@ private:
                 const std::string row = rp::domain::errandRow(e.neighbour(), e.title(), e.step(), e.percent(), e.pay(), e.paid());
                 canvas.box({x, y, kCardW, kCardH}, theme::kCard);
                 canvas.model({x + 4.0f, y + 4.0f, 32.0f, 32.0f}, e.skin(), theme::kPanel, row, go);
-                canvas.text({x + 40.0f, y + 5.0f}, theme::fit(e.neighbour(), 13), 0.8f, theme::kMuted);
-                canvas.text({x + 40.0f, y + 17.0f}, theme::fit(e.title(), 24), 0.8f, e.paid() ? theme::kMuted : theme::kText);
+                canvas.text({x + 40.0f, y + 5.0f}, theme::fit(e.neighbour(), rp::domain::board::kNameChars), 0.8f, theme::kMuted);
+                canvas.text({x + 40.0f, y + 17.0f}, theme::fit(e.title(), rp::domain::board::kTitleChars), 0.8f, e.paid() ? theme::kMuted : theme::kText);
                 if (e.paid()) {
                     canvas.text({x + 6.0f, y + 42.0f}, "Hecho", 0.9f, theme::kGood);
-                    canvas.text({x + kCardW - 6.0f, y + 56.0f}, "+" + rp::domain::money(e.pay()), 0.9f, theme::kGood,
+                    canvas.text({x + kCardW - 6.0f, y + 68.0f}, "+" + rp::domain::money(e.pay()), 0.9f, theme::kGood,
                                 TextDrawAlignment_Right);
                 } else {
-                    canvas.text({x + 6.0f, y + 42.0f}, theme::fit(e.step(), 28), 0.8f, theme::kText);
-                    canvas.text({x + 6.0f, y + 56.0f}, rp::domain::stepText(e.step_index(), e.steps()), 0.75f, theme::kMuted);
-                    canvas.text({x + kCardW - 6.0f, y + 56.0f}, rp::domain::money(e.pay()), 0.9f, theme::kGold,
+                    float line = y + 40.0f;
+                    for (const auto& part : rp::domain::wrap(e.step(), rp::domain::board::kStepChars)) {
+                        canvas.text({x + 6.0f, line}, part, 0.8f, theme::kText);
+                        line += 9.0f;
+                    }
+                    if (!e.hint().empty()) canvas.text({x + 6.0f, y + 59.0f}, theme::fit(e.hint(), rp::domain::board::kStepChars), 0.75f, theme::kGold);
+                    canvas.text({x + 6.0f, y + 68.0f}, rp::domain::stepText(e.step_index(), e.steps()), 0.75f, theme::kMuted);
+                    canvas.text({x + kCardW - 6.0f, y + 68.0f}, rp::domain::money(e.pay()), 0.9f, theme::kGold,
                                 TextDrawAlignment_Right);
                 }
-                bar(canvas, x + 6.0f, y + 74.0f, kCardW - 12.0f, e.percent(), e.paid() ? theme::kGood : theme::kGold);
+                bar(canvas, x + 6.0f, y + 80.0f, kCardW - 12.0f, e.percent(), e.paid() ? theme::kGood : theme::kGold);
             }
 
             // What is worth doing now.
@@ -157,10 +163,14 @@ private:
             for (const auto& proposal : board.proposals()) {
                 if (shown++ == 3) break;
                 const std::string reason = proposal.reason().empty() ? "" : "  (" + proposal.reason() + ")";
-                canvas.line({b.x + 4.0f, at, 250.0f, 15.0f}, theme::fit(proposal.text() + reason, 38),
+                canvas.line({b.x + 4.0f, at, 258.0f, 15.0f}, theme::fit(proposal.text() + reason, rp::domain::board::kProposalChars),
                             [this, name = proposal.place(), pos = proposal.position()](IPlayer& p, rp::core::SessionTicket) {
                                 mark(p, name, pos);
                             });
+                if (canvas.graphic()) {
+                    canvas.text({b.x + 260.0f, at + 4.0f}, rp::domain::proposalMeta(proposal.metres(), proposal.pay()), 0.75f,
+                                theme::kMuted, TextDrawAlignment_Right);
+                }
                 at += 17.0f;
             }
 

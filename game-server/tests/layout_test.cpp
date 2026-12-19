@@ -3,7 +3,9 @@
 #include <string>
 #include <vector>
 
+#include "domain/board_text.hpp"
 #include "domain/feed_model.hpp"
+#include "fixtures/real_texts.hpp"
 #include "domain/layout.hpp"
 
 using namespace rp::domain;
@@ -29,6 +31,15 @@ TEST(Layout, WhatCanBeOnScreenTogetherDoesNotOverlap) {
             EXPECT_FALSE(intersect(together[i].at, together[j].at)) << together[i].name << " / " << together[j].name;
         }
     }
+}
+
+TEST(Layout, TheConversationLeavesRoomForTheGameAndForTheFeed) {
+    for (const auto& other : std::vector<Named>{{"chat", kChat}, {"native", kNativeHud}, {"radar", kRadar},
+                                                {"delta", kMoneyDelta}, {"xp", kXpBar}, {"feed", kFeed},
+                                                {"hint", kHint}, {"notice", kNotice}, {"zone", kZone}}) {
+        EXPECT_FALSE(intersect(kTalk, other.at)) << other.name;
+    }
+    EXPECT_TRUE(inside(kTalk, Rect{0, 0, 640, 448}));
 }
 
 TEST(Layout, TheBoardLeavesRoomForTheGameAndForTheFeed) {
@@ -58,20 +69,74 @@ TEST(Layout, ACardComingInStaysInsideTheCanvasAndSlotsDoNotTouch) {
     EXPECT_FALSE(intersect(feedCard(0), kXpBar));
 }
 
-TEST(Layout, TheLongestRealTextsFit) {
-    // The longest the backend allows (checked there): title 24, step 28, notices
-    // "Encargo cumplido" with "title  +$260", neighbour names of 11.
-    constexpr float kCardInner = 138.0f;
-    EXPECT_LE(textWidth(20, 0.95f), kCardInner);   // title of a card of the feed
-    EXPECT_LE(textWidth(31, 0.85f), kCardInner);   // text of a card: 24-letter title, two spaces, +$260
+namespace {
+
+std::size_t chars(const std::string& text) {
+    std::size_t n = 0;
+    for (unsigned char c : text) n += (c & 0xC0) != 0x80;
+    return n;
+}
+
+}  // namespace
+
+// These measure the strings the backend really has (fixtures/real_texts.hpp, written from its
+// catalogues), as they are before anything is cut, and fail if one needs to be cut.
+TEST(Layout, EveryRealCardFitsItsTwoLinesWithoutCuttingAnything) {
+    constexpr float kInner = 138.0f;
+    for (const auto& card : rp::fixtures::kCards) {
+        const std::string title = card.title, text = card.text;
+        EXPECT_LE(chars(title), kCardTitleChars) << title;
+        EXPECT_LE(textWidth(chars(title), kCardTitleSize), kInner) << title;
+        const auto lines = cardLines(text);
+        EXPECT_LE(lines.size(), kCardLines) << text;
+        std::string joined;
+        for (const auto& line : lines) {
+            EXPECT_LE(textWidth(chars(line), kCardTextSize), kInner) << line;
+            joined += (joined.empty() ? "" : " ") + line;
+        }
+        std::string single;  // the card breaks lines between words: runs of spaces become one
+        for (char c : text) {
+            if (c == ' ' && !single.empty() && single.back() == ' ') continue;
+            single += c;
+        }
+        EXPECT_EQ(joined, single) << "the card cuts: " << text;
+    }
+}
+
+TEST(Layout, EveryRealErrandFitsItsBoardCardWithoutCuttingAnything) {
+    for (const auto& e : rp::fixtures::kErrands) {
+        EXPECT_LE(chars(e.neighbour), rp::domain::board::kNameChars) << e.neighbour;
+        EXPECT_LE(textWidth(chars(e.neighbour), 0.8f), 96.0f) << e.neighbour;
+        EXPECT_LE(chars(e.title), rp::domain::board::kTitleChars) << e.title;
+        EXPECT_LE(textWidth(chars(e.title), 0.8f), 96.0f) << e.title;
+        const auto step = wrap(e.step, rp::domain::board::kStepChars);
+        EXPECT_LE(step.size(), 2u) << e.step;
+        for (const auto& line : step) EXPECT_LE(textWidth(chars(line), 0.8f), 130.0f) << line;
+        const std::string hint = e.hint;
+        EXPECT_LE(chars(hint), rp::domain::board::kStepChars) << hint;
+        EXPECT_LE(textWidth(chars(hint), 0.75f), 130.0f) << hint;
+    }
+}
+
+TEST(Layout, EverythingANeighbourSaysFitsTheConversation) {
+    for (const auto& line : rp::fixtures::kSpeech) {
+        const auto lines = wrap(line.text, rp::domain::board::kSpeechChars);
+        EXPECT_LE(lines.size(), line.page == 0 ? 2u : 5u) << line.text;
+        for (const auto& l : lines) EXPECT_LE(textWidth(chars(l), 0.9f), kTalk.w - 20.0f) << l;
+    }
+    // Greeting: up to three of them (two lines each); errand page: the longest plus a weather line.
+    EXPECT_LE(3 * 2u, rp::domain::board::kSpeechLines);
+    EXPECT_LE(5u + 1u, rp::domain::board::kSpeechLines);
+}
+
+TEST(Layout, ShortTextsOfTheScreenFit) {
     EXPECT_LE(textWidth(6, 1.0f), kMoneyDelta.w);  // "+$1250"
-    EXPECT_LE(textWidth(24, 0.8f), 100.0f);        // title of an errand next to its portrait
-    EXPECT_LE(textWidth(28, 0.8f), 132.0f);        // step of an errand under it
-    EXPECT_LE(textWidth(13, 0.8f), 100.0f);        // "Profe Iván" and "Doña Marta"
     EXPECT_LE(textWidth(40, 1.15f), kNotice.w - 8.0f);
     EXPECT_LE(textWidth(30, 1.0f), kHint.w - 40.0f);
     EXPECT_LE(textWidth(36, 0.95f), kZone.w - 4.0f);
-    EXPECT_LE(textWidth(14, 0.8f), kXpBar.w);      // "Nivel 12  +120"
+    EXPECT_LE(textWidth(14, 0.8f), kXpBar.w);  // "Nivel 12  +120"
+    // A proposal line and what stands to its right (distance and pay) never meet.
+    EXPECT_LT(7.0f + textWidth(rp::domain::board::kProposalChars, 1.0f) + textWidth(14, 0.75f), 262.0f);
 }
 
 TEST(Layout, TheWorstCaseStaysFarBelowWhatThePlayerCanHave) {

@@ -7,7 +7,9 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "domain/board_text.hpp"
 #include "domain/layout.hpp"
 #include "domain/theme.hpp"
 
@@ -42,6 +44,25 @@ inline int soundOf(NoteKind kind) {
         case NoteKind::Problem: return 1055;
         default: return 1054;
     }
+}
+
+/// A card holds a heading and two lines of text, as many characters as fit its width.
+inline constexpr float kCardTitleSize = 0.95f;
+inline constexpr float kCardTextSize = 0.8f;
+inline constexpr std::size_t kCardTitleChars = 28;
+inline constexpr std::size_t kCardLineChars = 35;
+inline constexpr std::size_t kCardLines = 2;
+
+/// The text of a card in its lines, cut between words. Only a text longer than both lines is cut.
+inline std::vector<std::string> cardLines(const std::string& text) {
+    std::vector<std::string> lines = wrap(text, kCardLineChars);
+    if (lines.size() > kCardLines) {
+        std::string rest;
+        for (std::size_t i = kCardLines - 1; i < lines.size(); ++i) rest += (rest.empty() ? "" : " ") + lines[i];
+        lines.resize(kCardLines - 1);
+        lines.push_back(theme::fit(rest, kCardLineChars));
+    }
+    return lines;
 }
 
 inline constexpr int kCardMillis = 5000;

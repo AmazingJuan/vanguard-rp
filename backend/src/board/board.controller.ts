@@ -1,5 +1,6 @@
 import { Controller, UseGuards } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
+import { Point } from '../jobs/job.rules';
 import { Caller } from '../auth/caller.service';
 import { ServerSecretGuard } from '../infrastructure/server-secret.guard';
 import { BoardService, TalkRequest } from './board.service';
@@ -10,7 +11,7 @@ export class BoardController {
   constructor(private readonly board: BoardService) {}
 
   @GrpcMethod('BoardService', 'Get')
-  get(data: Caller) {
+  get(data: Caller & { at?: Point }) {
     return this.board.get(data);
   }
 

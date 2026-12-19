@@ -8,6 +8,17 @@
 
 namespace rp::domain {
 
+/// What each text of the board holds before it is cut at its place; the layout test
+/// measures the real ones against these and against the width of each place.
+namespace board {
+inline constexpr std::size_t kNameChars = 13;
+inline constexpr std::size_t kTitleChars = 24;
+inline constexpr std::size_t kStepChars = 33;
+inline constexpr std::size_t kProposalChars = 42;
+inline constexpr std::size_t kSpeechChars = 70;  // a line of what a neighbour says in the conversation
+inline constexpr std::size_t kSpeechLines = 7;
+}  // namespace board
+
 inline std::string money(long long amount) { return "$" + std::to_string(amount); }
 
 /// "Racha de 3 días  +20 %", or nothing without a streak.
@@ -30,6 +41,15 @@ inline std::string skyText(const std::string& now, const std::string& next) {
 
 /// What each of the weekly goal's numbers says, at the size of its place.
 inline std::string goalProgress(int city, int target) { return std::to_string(city) + " de " + std::to_string(target); }
+
+/// "320 m  ~$85", or just the pay when the distance is not known.
+inline std::string proposalMeta(int metres, long long pay) {
+    std::string text = metres > 0 ? (metres >= 1000 ? std::to_string(metres / 1000) + "," + std::to_string(metres % 1000 / 100) + " km"
+                                                    : std::to_string(metres) + " m")
+                                  : "";
+    if (pay > 0) text += (text.empty() ? "" : "  ") + std::string("~") + money(pay);
+    return text;
+}
 
 /// A line of the plain version of an errand.
 inline std::string errandRow(const std::string& neighbour, const std::string& title, const std::string& step, int percent,
