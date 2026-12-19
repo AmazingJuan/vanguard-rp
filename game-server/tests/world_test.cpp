@@ -4,6 +4,8 @@
 #include "domain/fishing.hpp"
 #include "domain/hud_text.hpp"
 #include "domain/item.hpp"
+#include "domain/layout.hpp"
+#include "domain/theme.hpp"
 #include "domain/money_command.hpp"
 #include "domain/zones.hpp"
 
@@ -72,4 +74,21 @@ TEST(HudTextTest, FindsPlacesByWhatIsTyped) {
     EXPECT_TRUE(rp::domain::matches("Muelle de pesca", "MUELLE"));
     EXPECT_FALSE(rp::domain::matches("Hospital", "bar"));
     EXPECT_FALSE(rp::domain::matches("Hospital", ""));
+}
+
+TEST(LayoutTest, FillsAGridRowByRowAndPages) {
+    const auto cell = rp::domain::gridCell({10, 20, 60, 50}, 5, 4, 5);
+    EXPECT_FLOAT_EQ(cell.x, 75);
+    EXPECT_FLOAT_EQ(cell.y, 75);
+    const auto last = rp::domain::pageOf(20, 9, 7);
+    EXPECT_EQ(last.number, 2u);
+    EXPECT_EQ(last.from, 18u);
+    EXPECT_EQ(last.to, 20u);
+    EXPECT_EQ(rp::domain::pageOf(0, 9, 0).count, 1u);
+}
+
+TEST(ThemeTest, CutsLongTextsByCharactersNotBytes) {
+    EXPECT_EQ(rp::domain::theme::fit("Pizzería", 8), "Pizzería");
+    EXPECT_EQ(rp::domain::theme::fit("Comisaría central", 8), "Comisa..");
+    EXPECT_EQ(rp::domain::theme::fit("ñññññ", 4), "ññ..");
 }
