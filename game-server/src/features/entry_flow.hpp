@@ -24,7 +24,8 @@ namespace rp::features {
 class EntryFlow final : public Feature,
                         public PlayerDialogEventHandler,
                         public PlayerSpawnEventHandler,
-                        public ClassEventHandler {
+                        public ClassEventHandler,
+                        public PlayerDamageEventHandler {
 public:
     EntryFlow(PlayerTasks& tasks, IDialogsComponent* dialogs, IClassesComponent* classes,
               rp::infrastructure::AccountGateway& accounts,
@@ -33,6 +34,7 @@ public:
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerSpawnDispatcher().addEventHandler(this);
+        tasks_.core.getPlayers().getPlayerDamageDispatcher().addEventHandler(this);
         if (dialogs_) dialogs_->getEventDispatcher().addEventHandler(this);
         else tasks_.core.printLn("[rp] the Dialogs component is required to log in");
         if (classes_) classes_->getEventDispatcher().addEventHandler(this);
@@ -40,6 +42,7 @@ public:
 
     void detach() override {
         tasks_.core.getPlayers().getPlayerSpawnDispatcher().removeEventHandler(this);
+        tasks_.core.getPlayers().getPlayerDamageDispatcher().removeEventHandler(this);
         if (dialogs_) dialogs_->getEventDispatcher().removeEventHandler(this);
         if (classes_) classes_->getEventDispatcher().removeEventHandler(this);
     }
@@ -109,6 +112,16 @@ public:
         setSpawn(player, data.skin, {data.respawn.x, data.respawn.y, data.respawn.z},
                  data.respawn.angle);
         PlayerTasks::say(player, "Bienvenido a Vanguard RP, " + data.name + ".");
+    }
+
+    /// Hand the client its respawn point as it dies, so it comes back on its own
+    /// without ever showing class selection.
+    void onPlayerDeath(IPlayer& player, IPlayer*, int) override {
+        const auto it = entries_.find(player.getID());
+        if (it == entries_.end() || !it->second.respawn) return;
+        const auto& at = *it->second.respawn;
+        setSpawn(player, it->second.skin, {at.x, at.y, at.z}, at.angle);
+        tasks_.core.printLn("[rp] player %d died", player.getID());
     }
 
     /// The client asks for a class again after some deaths. With none defined, open.mp
