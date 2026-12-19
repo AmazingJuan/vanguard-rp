@@ -1,0 +1,172 @@
+syntax = "proto3";
+
+package rp.vehicles;
+
+import "common/types.proto";
+
+// Owned vehicles. The backend keeps them; the game server puts them in the
+// world, reports what happens to them and asks before doing anything else.
+service VehicleService {
+  rpc ListVehicles (ListVehiclesRequest) returns (ListVehiclesResponse);
+  // What happened to the vehicles since the last report.
+  rpc ReportVehicles (ReportVehiclesRequest) returns (ReportVehiclesResponse);
+  // What this person can do with a vehicle right now.
+  rpc DescribeVehicle (VehicleRequest) returns (DescribeVehicleResponse);
+  rpc UseVehicle (UseVehicleRequest) returns (VehicleResult);
+  rpc BuyVehicle (BuyVehicleRequest) returns (VehicleResult);
+  rpc GetTrunk (VehicleRequest) returns (TrunkResponse);
+  rpc MoveTrunk (MoveTrunkRequest) returns (VehicleResult);
+}
+
+enum VehicleAction {
+  VEHICLE_ACTION_UNSPECIFIED = 0;
+  VEHICLE_ACTION_LOCK = 1;
+  VEHICLE_ACTION_UNLOCK = 2;
+  VEHICLE_ACTION_TRUNK = 3;
+  VEHICLE_ACTION_REFUEL = 4;
+  VEHICLE_ACTION_REPAIR = 5;
+  VEHICLE_ACTION_GIVE_KEY = 6;
+  VEHICLE_ACTION_CHANGE_LOCKS = 7;
+  VEHICLE_ACTION_SELL = 8;
+  VEHICLE_ACTION_TOW = 9;
+}
+
+enum PlaceKind {
+  PLACE_KIND_UNSPECIFIED = 0;
+  PLACE_KIND_DEALER = 1;
+  PLACE_KIND_DEPOT = 2;
+  PLACE_KIND_FUEL = 3;
+  PLACE_KIND_WORKSHOP = 4;
+}
+
+// How a vehicle is right now, as the game sees it.
+message VehicleState {
+  rp.common.Vector3 position = 1;
+  float angle = 2;
+  float health = 3;
+  int32 panels = 4;
+  int32 doors = 5;
+  int32 lights = 6;
+  int32 tyres = 7;
+}
+
+message Vehicle {
+  int32 id = 1;
+  int32 model = 2;
+  string name = 3;
+  int32 colour = 4;
+  VehicleState state = 5;
+  float fuel = 6;  // litres
+  float tank = 7;
+  bool locked = 8;
+  // Destroyed: it is not in the world until its owner pays the tow.
+  bool impounded = 9;
+  string owner_id = 10;
+  // Who can start it and lock it, the owner included.
+  repeated string key_holders = 11;
+}
+
+message Place {
+  PlaceKind kind = 1;
+  string name = 2;
+  rp.common.Vector3 position = 3;
+}
+
+message Model {
+  string key = 1;
+  string name = 2;
+  int32 model = 3;
+  int64 price = 4;
+}
+
+message ListVehiclesRequest {}
+
+message ListVehiclesResponse {
+  repeated Vehicle vehicles = 1;
+  repeated Model catalogue = 2;
+  repeated Place places = 3;
+  int64 tow_fee = 4;
+}
+
+message VehicleReport {
+  int32 vehicle_id = 1;
+  VehicleState state = 2;
+  float metres = 3;          // driven since the last report
+  float engine_seconds = 4;  // idem
+  bool destroyed = 5;
+}
+
+message ReportVehiclesRequest {
+  repeated VehicleReport reports = 1;
+}
+
+message ReportVehiclesResponse {
+  repeated Vehicle vehicles = 1;
+}
+
+message VehicleRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  int32 vehicle_id = 4;
+  VehicleState state = 5;      // of the vehicle; absent when it is not at hand
+  rp.common.Vector3 at = 6;    // where the person stands
+}
+
+message VehicleOption {
+  VehicleAction action = 1;
+  int64 amount = 2;  // price or refund, when the action moves money
+}
+
+message DescribeVehicleResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  string title = 3;
+  repeated VehicleOption options = 4;
+}
+
+message UseVehicleRequest {
+  VehicleRequest vehicle = 1;
+  VehicleAction action = 2;
+  string target_character_id = 3;  // GIVE_KEY
+  int64 amount = 4;                // the price the person saw
+}
+
+message BuyVehicleRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  string key = 4;
+  rp.common.Vector3 at = 5;
+}
+
+message VehicleResult {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  int64 cash = 3;
+  // The vehicle as it is now, to be applied to the world.
+  Vehicle vehicle = 4;
+  // It no longer exists.
+  int32 removed_id = 5;
+}
+
+message TrunkItem {
+  string key = 1;
+  string name = 2;
+  int32 quantity = 3;
+  int32 model = 4;
+}
+
+message TrunkResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  repeated TrunkItem stored = 3;
+  repeated TrunkItem carried = 4;
+  int32 capacity = 5;
+}
+
+message MoveTrunkRequest {
+  VehicleRequest vehicle = 1;
+  string item = 2;
+  bool into_trunk = 3;
+}
