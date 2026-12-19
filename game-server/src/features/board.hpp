@@ -11,8 +11,7 @@
 #include "domain/theme.hpp"
 #include "features/feature.hpp"
 #include "features/gps.hpp"
-#include "features/interaction.hpp"
-#include "features/panels.hpp"
+#include "features/personal_window.hpp"
 #include "features/player_tasks.hpp"
 #include "features/progress.hpp"
 #include "infrastructure/board_gateway.hpp"
@@ -27,16 +26,13 @@ namespace theme = rp::domain::theme;
 /// lines of the HUD belong to the guide and to the GPS.
 class Board final : public Feature, public PlayerTextEventHandler {
 public:
-    Board(PlayerTasks& tasks, rp::infrastructure::BoardGateway& board, Panels& panels, Gps& gps,
-          Interaction& interaction)
-        : tasks_(tasks), board_(board), panels_(panels), gps_(gps), interaction_(interaction) {}
+    Board(PlayerTasks& tasks, rp::infrastructure::BoardGateway& board, PersonalWindow& personal, Gps& gps)
+        : tasks_(tasks), board_(board), personal_(personal), gps_(gps) {}
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
-        interaction_.addFirst([this](IPlayer&, rp::core::SessionTicket, std::vector<Option>& options) {
-            options.push_back({"Tablón: ¿qué hago ahora?",
-                               [this](IPlayer& p, rp::core::SessionTicket t) { open(p, t); }, rp::domain::Role::General});
-        });
+        personal_.add({"board", "Tablón", 20, {},
+                       [this](IPlayer& p, rp::core::SessionTicket t) { open(p, t); }});
     }
 
     void detach() override {
@@ -45,7 +41,7 @@ public:
 
     bool onPlayerCommandText(IPlayer& player, StringView message) override {
         if (std::string_view(message.data(), message.size()) != "/tablon") return false;
-        if (const auto ticket = tasks_.inWorld(player.getID())) open(player, *ticket);
+        if (const auto ticket = tasks_.inWorld(player.getID())) personal_.go(player, *ticket, "board");
         return true;
     }
 
@@ -69,7 +65,7 @@ private:
     }
 
     void mark(IPlayer& player, const std::string& name, const rp::common::Vector3& at) {
-        panels_.close(player);
+        personal_.close(player);
         gps_.guideTo(player, {name, {at.x(), at.y(), at.z()}});
         PlayerTasks::say(player, "Marcado en el radar: " + name + ".");
     }
@@ -81,7 +77,7 @@ private:
             [this, who = rp::domain::Credentials{session->accountId(), session->sessionToken()},
              character = session->characterId()] { return board_.claimGoal(who, character); },
             [this](IPlayer& p, rp::core::SessionTicket, rp::board::ClaimGoalResponse paid) {
-                panels_.close(p);
+                personal_.close(p);
                 if (paid.status() != rp::common::STATUS_CODE_OK) {
                     PlayerTasks::fail(p, paid.message() + ".");
                     return;
@@ -99,10 +95,11 @@ private:
     }
 
     void show(IPlayer& player, const rp::board::BoardResponse& board) {
-        const Rect b = rp::domain::screen::kBoard;
+        // The board's own layout hangs from its origin; the frame and its tabs are above it.
+        const Rect b{rp::domain::screen::kPersonal.x, rp::domain::screen::kPersonal.y + rp::domain::screen::kBoardShift,
+                     rp::domain::screen::kPersonal.w, 216.0f};
         const Click nothing = [](IPlayer&, rp::core::SessionTicket) {};
-        panels_.show(player, [&](Panels::Canvas& canvas) {
-            canvas.window(b, "Tablón", [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); });
+        personal_.show(player, "board", [&](Panels::Canvas& canvas) {
 
             // Level, streak, the city's clock.
             std::string level = "Nivel " + std::to_string(board.level());
@@ -209,9 +206,8 @@ private:
 
     PlayerTasks& tasks_;
     rp::infrastructure::BoardGateway& board_;
-    Panels& panels_;
+    PersonalWindow& personal_;
     Gps& gps_;
-    Interaction& interaction_;
 };
 
 }  // namespace rp::features

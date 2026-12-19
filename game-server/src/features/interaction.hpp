@@ -3,6 +3,7 @@
 #include <sdk.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <functional>
 #include <optional>
 #include <string>
@@ -19,26 +20,27 @@
 namespace rp::features {
 
 /// One thing that can be done right now. It must check again that it still can
-/// when chosen: the menu may have been open for a while.
+/// when chosen: a window may have been open for a while.
 struct Option {
     std::string label;
     std::function<void(IPlayer&, rp::core::SessionTicket)> run;
-    /// Whether a tap can run it, it is only of this place, or it is offered everywhere.
+    /// What F can do here (primary), what the N window lists under "Aquí" (secondary),
+    /// or one of its buttons, offered everywhere (general).
     rp::domain::Role role = rp::domain::Role::Secondary;
     /// Among primary options, lower wins (rp::domain::priority).
     int priority = 0;
-    /// How far the thing is, when that is at hand; breaks ties between equal priorities.
+    /// How far the thing is, when that is at hand; breaks ties between equal priorities and
+    /// is compared with the nearest vehicle.
     float distance = -1.0f;
 };
 
-/// The Y key. A tap runs the primary option of the place at once (going through a door,
-/// talking, picking up, the line at the pier, your own vehicle); aiming at a person and tapping
-/// opens a menu for them; holding it opens the list with everything. Each feature adds what it knows about.
+/// The only interaction key: F, on foot. A press runs, at once, the best primary option of the
+/// place (rp::domain::actionFor), and the line on screen says that same option. Each feature adds
+/// what it knows about; the rest of what a place offers goes to the N window.
 class Interaction final : public Feature, public PlayerChangeEventHandler {
 public:
     using Provider = std::function<void(IPlayer&, rp::core::SessionTicket, std::vector<Option>&)>;
-    /// What can be done with one person next to you. Shown in the list for each of them,
-    /// and alone in the menu of the one you aim at.
+    /// What can be done with one person next to you: the rows of their small menu.
     using PersonProvider = std::function<void(IPlayer&, const Neighbour&, std::vector<Option>&)>;
 
     Interaction(PlayerTasks& tasks, Dialogs& dialogs) : tasks_(tasks), dialogs_(dialogs) {}
@@ -51,30 +53,37 @@ public:
     /// For what should always come first.
     void addFirst(Provider provider) { providers_.insert(providers_.begin(), std::move(provider)); }
 
-    /// What can be done right now, in the order the providers gave it.
+    /// How far the nearest vehicle someone could get into is, or negative when none is at hand.
+    void vehicleDistance(std::function<float(IPlayer&)> distance) { vehicle_ = std::move(distance); }
+
+    /// Told whenever F acted: what is on screen about it must be looked at again.
+    void onAction(std::function<void(IPlayer&)> listener) { acted_ = std::move(listener); }
+
+    /// What the providers offer right now, in their order, and then the person beside you.
     std::vector<Option> optionsFor(IPlayer& player, rp::core::SessionTicket ticket) const {
         std::vector<Option> options;
         for (const auto& provider : providers_) provider(player, ticket, options);
-        if (!people_.empty()) {
-            for (const auto& other : neighbours(tasks_, player)) {
-                for (const auto& provider : people_) provider(player, other, options);
-            }
-        }
+        if (const auto person = nearestPerson(player)) options.push_back(personOption(*person));
         return options;
     }
 
-    /// What a tap would do here, and whether the list holds more of this place.
-    struct Tap {
-        std::string label;  // empty when a tap does nothing
-        bool more = false;
-    };
+    /// Only the options of one role: the buttons of the N window, or its "Aquí" section.
+    std::vector<Option> ofRole(IPlayer& player, rp::core::SessionTicket ticket, rp::domain::Role role) const {
+        std::vector<Option> options;
+        for (const auto& provider : providers_) provider(player, ticket, options);
+        std::erase_if(options, [role](const Option& o) { return o.role != role; });
+        return options;
+    }
 
-    Tap tapFor(IPlayer& player, rp::core::SessionTicket ticket) const {
-        const auto options = optionsFor(player, ticket);
+    /// What F does here, if anything. The line on screen and the key both ask this.
+    std::optional<Option> actionFor(IPlayer& player, rp::core::SessionTicket ticket) const {
+        auto options = optionsFor(player, ticket);
         const auto candidates = candidatesOf(options);
-        const auto primary = rp::domain::primaryOf(candidates);
-        if (!primary) return {};
-        return {options[*primary].label, rp::domain::hasMoreHere(candidates)};
+        const bool any = rp::domain::primaryOf(candidates).has_value();
+        const float vehicle = any && vehicle_ ? vehicle_(player) : -1.0f;
+        const auto chosen = rp::domain::actionFor(candidates, vehicle);
+        if (!chosen) return std::nullopt;
+        return std::move(options[*chosen]);
     }
 
     void attach() override {
@@ -85,58 +94,32 @@ public:
         tasks_.core.getPlayers().getPlayerChangeDispatcher().removeEventHandler(this);
     }
 
-    void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
-        pressed_.erase(player.getID());
-        lastTap_.erase(player.getID());
-    }
-
-    /// Y held long enough opens the list while it is still down.
-    void onTick(TimePoint) override {
-        const auto now = Clock::now();
-        for (auto it = pressed_.begin(); it != pressed_.end();) {
-            IPlayer* player = tasks_.core.getPlayers().get(it->first);
-            if (!player || player->getState() != PlayerState_OnFoot) {
-                it = pressed_.erase(it);  // died, got in a vehicle or left: forget the press
-                continue;
-            }
-            if (!it->second.listed &&
-                rp::domain::pressStep(millis(now - it->second.at), false, false) == rp::domain::PressStep::OpenList) {
-                it->second.listed = true;
-                openList(*player);
-            }
-            ++it;
-        }
-    }
+    void onLeave(IPlayer& player, const rp::core::PlayerSession&) override { lastPress_.erase(player.getID()); }
 
     void onPlayerKeyStateChange(IPlayer& player, uint32_t newKeys, uint32_t oldKeys) override {
+        if (!(newKeys & Key::SECONDARY_ATTACK) || (oldKeys & Key::SECONDARY_ATTACK)) return;
+        if (player.getState() != PlayerState_OnFoot || dialogs_.isOpen(player)) return;
         const int id = player.getID();
-        const bool down = newKeys & Key::YES, was = oldKeys & Key::YES;
-        if (down && !was) {
-            if (player.getState() != PlayerState_OnFoot || dialogs_.isOpen(player)) {
-                pressed_.erase(id);  // a window is up: this press is not for the world
-                return;
-            }
-            pressed_.insert_or_assign(id, Press{Clock::now(), false});
-        } else if (!down && was) {
-            const auto it = pressed_.find(id);
-            if (it == pressed_.end()) return;
-            const Press press = it->second;
-            pressed_.erase(it);
-            if (player.getState() != PlayerState_OnFoot) return;
-            switch (rp::domain::pressStep(millis(Clock::now() - press.at), true, press.listed)) {
-                case rp::domain::PressStep::RunPrimary: tap(player); break;
-                case rp::domain::PressStep::OpenList: openList(player); break;
-                default: break;
-            }
+        const auto now = Clock::now();
+        if (const auto last = lastPress_.find(id);
+            last != lastPress_.end() && rp::domain::tapIsRepeat(millis(now - last->second))) {
+            return;
         }
+        const auto ticket = tasks_.inWorld(id);
+        if (!ticket) return;
+        const auto action = actionFor(player, *ticket);
+        if (!action) return;
+        lastPress_.insert_or_assign(id, now);
+        action->run(player, *ticket);
+        if (acted_) acted_(player);
     }
 
 private:
     using Clock = TimePoint::clock;
 
-    struct Press {
-        TimePoint at;
-        bool listed;
+    struct Person {
+        Neighbour who;
+        float distance;
     };
 
     static std::int64_t millis(Clock::duration d) {
@@ -150,71 +133,41 @@ private:
         return candidates;
     }
 
-    void tap(IPlayer& player) {
-        const int id = player.getID();
-        const auto now = Clock::now();
-        if (const auto last = lastTap_.find(id); last != lastTap_.end() && rp::domain::tapIsRepeat(millis(now - last->second))) {
-            return;
+    std::optional<Person> nearestPerson(IPlayer& player) const {
+        if (people_.empty()) return std::nullopt;
+        std::optional<Person> best;
+        for (const auto& other : neighbours(tasks_, player)) {
+            IPlayer* them = tasks_.core.getPlayers().get(other.ticket.playerId);
+            if (!them) continue;
+            const Vector3 d = them->getPosition() - player.getPosition();
+            const float distance = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+            if (!best || distance < best->distance) best = Person{other, distance};
         }
-        if (dialogs_.isOpen(player)) return;
-        const auto ticket = tasks_.inWorld(id);
-        if (!ticket) return;
-        if (aimedMenu(player)) {
-            lastTap_.insert_or_assign(id, now);
-            return;
-        }
-        const auto options = optionsFor(player, *ticket);
-        const auto primary = rp::domain::primaryOf(candidatesOf(options));
-        if (!primary) {
-            PlayerTasks::say(player, "Mantén Y para ver más opciones.");
-            return;
-        }
-        lastTap_.insert_or_assign(id, now);
-        options[*primary].run(player, *ticket);
+        return best;
     }
 
-    /// Aiming at someone next to you: their menu. Aiming needs a weapon in some clients, so the
-    /// same options are in the list too.
-    bool aimedMenu(IPlayer& player) {
-        if (people_.empty()) return false;
-        IPlayer* target = player.getTargetPlayer();
-        if (!target || target == &player || !nextTo(player, *target)) return false;
-        const auto theirs = tasks_.inWorld(target->getID());
-        if (!theirs) return false;
-        const StringView name = target->getName();
-        const Neighbour other{*theirs, std::string(name.data(), name.size())};
+    /// F beside someone: a small menu with what can be done with them.
+    Option personOption(const Person& person) const {
+        const Neighbour other = person.who;
+        return {"Interactuar con " + other.name,
+                [this, other](IPlayer& p, rp::core::SessionTicket) { openPerson(p, other); },
+                rp::domain::Role::Primary, rp::domain::priority::kPerson, person.distance};
+    }
+
+    void openPerson(IPlayer& player, const Neighbour& other) const {
+        IPlayer* them = tasks_.sessions.find(other.ticket) ? tasks_.core.getPlayers().get(other.ticket.playerId)
+                                                           : nullptr;
+        if (!them || !nextTo(player, *them)) {
+            PlayerTasks::say(player, other.name + " ya no está a tu lado.");
+            return;
+        }
         std::vector<Option> options;
         for (const auto& provider : people_) provider(player, other, options);
-        if (options.empty()) return false;
+        if (options.empty()) return;
         std::vector<std::string> rows;
         for (const auto& o : options) rows.push_back(o.label);
         dialogs_.list(player, other.name, rows,
                       [options = std::move(options)](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
-                          if (reply.item >= 0 && static_cast<std::size_t>(reply.item) < options.size()) {
-                              options[reply.item].run(p, t);
-                          }
-                      });
-        return true;
-    }
-
-    void openList(IPlayer& player) {
-        if (dialogs_.isOpen(player)) return;
-        const auto ticket = tasks_.inWorld(player.getID());
-        if (!ticket) return;
-        const std::vector<Option> found = optionsFor(player, *ticket);
-        std::vector<Option> options;
-        std::vector<std::string> rows;
-        for (const std::size_t i : rp::domain::listOrder(candidatesOf(found))) {
-            options.push_back(found[i]);
-            rows.push_back(found[i].label);
-        }
-        if (options.empty()) {
-            PlayerTasks::fail(player, "Aquí no hay nada que hacer.");
-            return;
-        }
-        dialogs_.list(player, "Interactuar", rows,
-                      [options = std::move(options)](IPlayer& p, rp::core::SessionTicket t,
-                                                     const DialogReply& reply) {
                           if (reply.item >= 0 && static_cast<std::size_t>(reply.item) < options.size()) {
                               options[reply.item].run(p, t);
                           }
@@ -225,8 +178,9 @@ private:
     Dialogs& dialogs_;
     std::vector<Provider> providers_;
     std::vector<PersonProvider> people_;
-    std::unordered_map<int, Press> pressed_;
-    std::unordered_map<int, TimePoint> lastTap_;
+    std::function<float(IPlayer&)> vehicle_;
+    std::function<void(IPlayer&)> acted_;
+    std::unordered_map<int, TimePoint> lastPress_;
 };
 
 }  // namespace rp::features

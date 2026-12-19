@@ -4,6 +4,7 @@
 
 #include <Server/Components/Checkpoints/checkpoints.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <functional>
@@ -12,10 +13,13 @@
 #include <utility>
 #include <vector>
 
-#include "features/dialogs.hpp"
+#include "domain/item.hpp"
+#include "domain/layout.hpp"
+#include "domain/theme.hpp"
 #include "features/feature.hpp"
 #include "features/hud.hpp"
-#include "features/interaction.hpp"
+#include "features/item_grid.hpp"
+#include "features/personal_window.hpp"
 #include "features/player_tasks.hpp"
 
 namespace rp::features {
@@ -23,6 +27,9 @@ namespace rp::features {
 struct Place {
     std::string name;
     Vector3 position;
+    /// What the card shows: a building or an object of the game that stands for the place.
+    int model = 1239;  // the information icon
+    float zoom = 1.0f;  // of the preview; above 1 shows more of a big model
 };
 
 /// Marks a place on the radar and says how far it is. Only one mark at a time,
@@ -33,9 +40,8 @@ public:
     using Source = std::function<void(std::vector<Place>&)>;
     using Arrival = std::function<void(IPlayer&)>;
 
-    Gps(PlayerTasks& tasks, ICheckpointsComponent*& component, Dialogs& dialogs, Hud& hud,
-        Interaction& interaction)
-        : tasks_(tasks), component_(component), dialogs_(dialogs), hud_(hud), interaction_(interaction) {}
+    Gps(PlayerTasks& tasks, ICheckpointsComponent*& component, PersonalWindow& personal, Hud& hud)
+        : tasks_(tasks), component_(component), personal_(personal), hud_(hud) {}
 
     void add(Source source) { sources_.push_back(std::move(source)); }
 
@@ -49,14 +55,7 @@ public:
     void attach() override {
         if (component_) component_->getEventDispatcher().addEventHandler(this);
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
-        interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
-            options.push_back({"GPS: ir a un sitio",
-                               [this](IPlayer& p, rp::core::SessionTicket) { choose(p); }, rp::domain::Role::General});
-            if (marks_.count(player.getID())) {
-                options.push_back({"GPS: quitar la marca",
-                                   [this](IPlayer& p, rp::core::SessionTicket) { clear(p); }, rp::domain::Role::General});
-            }
-        });
+        personal_.add({"gps", "GPS", 10, {}, [this](IPlayer& p, rp::core::SessionTicket) { showPlaces(p, 0); }});
     }
 
     void detach() override {
@@ -109,7 +108,7 @@ public:
 
     bool onPlayerCommandText(IPlayer& player, StringView message) override {
         if (std::string_view(message.data(), message.size()) != "/gps") return false;
-        if (tasks_.inWorld(player.getID())) choose(player);
+        if (const auto ticket = tasks_.inWorld(player.getID())) personal_.go(player, *ticket, "gps");
         return true;
     }
 
@@ -121,17 +120,67 @@ private:
         Arrival onArrive;
     };
 
-    void choose(IPlayer& player) {
-        const std::vector<Place> places = this->places();
-        std::vector<std::string> rows;
-        for (const auto& place : places) rows.push_back(place.name);
-        dialogs_.list(player, "GPS", rows,
-                      [this, places](IPlayer& p, rp::core::SessionTicket,
-                                                         const DialogReply& reply) {
-                          if (reply.item < 0 || static_cast<std::size_t>(reply.item) >= places.size()) return;
-                          guideTo(p, places[reply.item]);
-                          PlayerTasks::say(p, "Marcado en el radar: " + places[reply.item].name + ".");
-                      });
+    /// The section: a card for every place, the nearest first, a page at a time.
+    void showPlaces(IPlayer& player, std::size_t wantedPage) {
+        namespace theme = rp::domain::theme;
+        const bool outdoors = !player.getInterior() && !player.getVirtualWorld();
+        const Vector3 here = player.getPosition();
+        std::vector<std::pair<float, Place>> sorted;
+        for (auto& place : places()) {
+            const float dx = here.x - place.position.x, dy = here.y - place.position.y;
+            sorted.emplace_back(outdoors ? std::sqrt(dx * dx + dy * dy) : 0.0f, std::move(place));
+        }
+        if (outdoors) {
+            std::stable_sort(sorted.begin(), sorted.end(),
+                             [](const auto& a, const auto& b) { return a.first < b.first; });
+        }
+        const auto page = rp::domain::pageOf(sorted.size(), kGridSlots, wantedPage);
+        std::vector<rp::domain::Item> items;
+        std::vector<Place> shown;
+        for (std::size_t i = page.from; i < page.to; ++i) {
+            const auto& [metres, place] = sorted[i];
+            items.push_back({place.name, place.name, outdoors ? static_cast<int>(metres) : -1, false, 0, place.model,
+                             place.zoom});
+            shown.push_back(place);
+        }
+        const bool active = marked(player);
+        const std::string current = active ? marks_.at(player.getID()).place.name : std::string();
+        personal_.show(player, "gps", [&](Panels::Canvas& canvas) {
+            itemGrid(
+                canvas, {rp::domain::screen::kGrid.x, rp::domain::screen::kGrid.y}, items, -1,
+                [](const rp::domain::Item& i) { return i.quantity < 0 ? std::string() : std::to_string(i.quantity) + " m"; },
+                [this, shown](int i) -> Click {
+                    return [this, place = shown[i]](IPlayer& p, rp::core::SessionTicket) {
+                        personal_.close(p);
+                        guideTo(p, place);
+                        PlayerTasks::say(p, "Marcado en el radar: " + place.name + ".");
+                    };
+                });
+            const auto side = rp::domain::screen::kSide;
+            if (sorted.empty()) {
+                canvas.text({side.x, side.y + 4.0f}, "No hay sitios.", 1.0f, theme::kMuted);
+            } else {
+                canvas.text({side.x, side.y + 4.0f}, "Toca un sitio", 0.9f, theme::kMuted);
+                canvas.text({side.x, side.y + 15.0f}, "para marcarlo.", 0.9f, theme::kMuted);
+            }
+            if (active) {
+                canvas.text({side.x, side.y + 40.0f}, "Marca:", 0.9f, theme::kMuted);
+                canvas.text({side.x, side.y + 51.0f}, theme::fit(current, 16), 0.9f, theme::kGold);
+                canvas.button({side.x, side.y + 66.0f, side.w, 18.0f}, "Quitar marca", theme::kCard, theme::kDanger,
+                              [this, page = page.number](IPlayer& p, rp::core::SessionTicket) {
+                                  clear(p);
+                                  showPlaces(p, page);
+                              });
+            }
+            if (page.count > 1) {
+                canvas.button({side.x, side.y + 110.0f, side.w, 18.0f},
+                              "Más " + std::to_string(page.number + 1) + "/" + std::to_string(page.count),
+                              theme::kCard, theme::kGold,
+                              [this, next = (page.number + 1) % page.count](IPlayer& p, rp::core::SessionTicket) {
+                                  showPlaces(p, next);
+                              });
+            }
+        });
     }
 
     void refresh(IPlayer& player, const Place& place) {
@@ -143,9 +192,8 @@ private:
 
     PlayerTasks& tasks_;
     ICheckpointsComponent*& component_;
-    Dialogs& dialogs_;
+    PersonalWindow& personal_;
     Hud& hud_;
-    Interaction& interaction_;
     std::vector<Source> sources_;
     std::unordered_map<int, Mark> marks_;
     TimePoint lastRefresh_{};

@@ -70,8 +70,9 @@ public:
     /// Backend calls that failed since the last time this was asked.
     int takeErrors() { return std::exchange(errors_, 0); }
 
-    /// Kicks a moment later, so the player can read why.
-    void kickSoon(rp::core::SessionTicket ticket) {
+    /// Kicks a moment later, so the player can read why. `reason` is for the log.
+    void kickSoon(rp::core::SessionTicket ticket, const char* reason) {
+        core.printLn("[rp] kick (%d): %s", ticket.playerId, reason);
         kicks_.push_back({ticket, Time::now() + std::chrono::milliseconds(500)});
     }
 
@@ -121,7 +122,7 @@ public:
                     core.printLn("[rp] %s", out.second.c_str());
                     ++errors_;
                     say(*player, "El servidor no está disponible. Vuelve a intentarlo en un momento.");
-                    kickSoon(ticket);
+                    kickSoon(ticket, "backend call failed");
                     return;
                 }
                 done(*player, ticket, std::move(*out.first));

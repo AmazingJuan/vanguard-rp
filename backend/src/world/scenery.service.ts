@@ -3,11 +3,14 @@ import { readdir, readFile } from 'fs/promises';
 import { join } from 'path';
 import { Caller, CallerService } from '../auth/caller.service';
 import { Rejected, refusal } from '../common/rejected';
+import { AIRPORT_TEST } from '../common/test-airport';
 import { Status } from '../common/status';
 import { DatabaseService } from '../infrastructure/database.service';
 import { SCENERY_STAFF_LEVEL, emptyScenery, readMap } from './scenery.rules';
 
 const MAX_WARNINGS_SENT = 20;
+/// The signs of the airport test: only there while it is on.
+const TEST_MAP = 'pruebas-aeropuerto.map';
 
 @Injectable()
 export class SceneryService {
@@ -58,7 +61,7 @@ export class SceneryService {
     const warnings: string[] = [];
     let files: string[] = [];
     try {
-      files = (await readdir(this.directory)).filter((f) => f.endsWith('.map')).sort();
+      files = (await readdir(this.directory)).filter((f) => f.endsWith('.map') && (AIRPORT_TEST || f !== TEST_MAP)).sort();
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
     }

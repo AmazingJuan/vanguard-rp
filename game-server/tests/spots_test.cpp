@@ -16,113 +16,29 @@ using namespace rp::domain;
 namespace {
 
 Where at(float x, float y = 0, int interior = 0, int world = 0) { return {x, y, 0, interior, world}; }
-
-// One spot at the origin: fires within 2 m, re-arms past 3 m.
-const std::vector<SpotShape> kOne{{1, 0, 0, 0, 0, 0, 2.0f, 3.0f}};
-
 }  // namespace
 
-TEST(Spots, FiresOnceWhenSteppingIn) {
-    SpotWatch watch;
-    EXPECT_EQ(watch.step(kOne, at(8), true), -1);
-    EXPECT_EQ(watch.step(kOne, at(5), true), -1);
-    EXPECT_EQ(watch.step(kOne, at(1.5f), true), 1);
-    EXPECT_EQ(watch.step(kOne, at(1.0f), true), -1);  // standing in it: not again
-    EXPECT_EQ(watch.step(kOne, at(0.5f), true), -1);
-}
-
-TEST(Spots, ItIsArmedAgainOnlyPastTheExitRadius) {
-    SpotWatch watch;
-    watch.step(kOne, at(8), true);
-    EXPECT_EQ(watch.step(kOne, at(1.5f), true), 1);
-    EXPECT_EQ(watch.step(kOne, at(2.5f), true), -1);  // out of the radius, not yet out of the spot
-    EXPECT_EQ(watch.step(kOne, at(1.9f), true), -1);  // and back in: still the same stay
-    EXPECT_EQ(watch.step(kOne, at(3.5f), true), -1);  // really out
-    EXPECT_EQ(watch.step(kOne, at(2.5f), true), -1);  // between the radii does not arm it
-    EXPECT_EQ(watch.step(kOne, at(1.9f), true), 1);   // a new visit
-}
-
-TEST(Spots, AppearingInsideDoesNotFire) {
-    SpotWatch watch;
-    EXPECT_EQ(watch.step(kOne, at(1.0f), true), -1);  // logged in, spawned or teleported on it
-    EXPECT_EQ(watch.step(kOne, at(0.5f), true), -1);
-    EXPECT_EQ(watch.step(kOne, at(5), true), -1);
-    EXPECT_EQ(watch.step(kOne, at(1.0f), true), 1);  // after leaving, it works
-}
-
-TEST(Spots, ATeleportOrADoorIsNotWalkingIn) {
-    SpotWatch far;
-    far.step(kOne, at(60), true);
-    EXPECT_EQ(far.step(kOne, at(1.0f), true), -1);  // 59 m at once
-    SpotWatch door;
-    door.step(kOne, at(1.0f, 0, 5, 1000), true);
-    EXPECT_EQ(door.step(kOne, at(1.0f, 0, 0, 0), true), -1);  // through a door onto it
-}
-
-TEST(Spots, ABlockedStepInDoesNotFireWhenTheWindowCloses) {
-    SpotWatch watch;
-    watch.step(kOne, at(8), true);
-    EXPECT_EQ(watch.step(kOne, at(1.5f), false), -1);  // a window was open when they arrived
-    EXPECT_EQ(watch.step(kOne, at(1.5f), true), -1);   // and now it is closed, still inside
-    EXPECT_EQ(watch.step(kOne, at(1.2f), true), -1);
-    watch.step(kOne, at(8), true);
-    EXPECT_EQ(watch.step(kOne, at(1.5f), true), 1);  // only coming back counts
-}
-
-TEST(Spots, CancellingTheWindowItOpenedDoesNotOpenItAgain) {
-    SpotWatch watch;
-    watch.step(kOne, at(8), true);
-    EXPECT_EQ(watch.step(kOne, at(1.5f), true), 1);  // opens the window
-    EXPECT_EQ(watch.step(kOne, at(1.5f), false), -1);
-    EXPECT_EQ(watch.step(kOne, at(1.5f), true), -1);  // closed with Escape, still there
-    EXPECT_TRUE(watch.unchanged(at(1.5f)));
-}
-
-TEST(Spots, DrivingThroughOrGettingOutInsideDoesNotFire) {
-    SpotWatch watch;
-    watch.step(kOne, at(8), false);
-    EXPECT_EQ(watch.step(kOne, at(4), false), -1);
-    EXPECT_EQ(watch.step(kOne, at(1.5f), false), -1);  // in a vehicle
-    EXPECT_EQ(watch.step(kOne, at(1.5f), true), -1);   // got out inside
+TEST(Spots, TheActionIsOfferedOnlyInsideItsRadius) {
+    const SpotShape spot{0, 0, 0, 0, 0, 2.0f};
+    EXPECT_TRUE(within(spot, at(1.9f)));
+    EXPECT_FALSE(within(spot, at(2.1f)));
+    EXPECT_FLOAT_EQ(distanceTo(spot, at(1.5f)), 1.5f);
 }
 
 TEST(Spots, EachWorldHasItsOwnCounterAndAnyWorldMatchesAll) {
-    const std::vector<SpotShape> counters{{1, 0, 0, 0, 17, 1001, 1.8f, 2.6f}, {2, 0, 0, 0, 17, 1002, 1.8f, 2.6f}};
-    SpotWatch a, b;
-    a.step(counters, at(6, 0, 17, 1002), true);
-    EXPECT_EQ(a.step(counters, at(1.0f, 0, 17, 1002), true), 2);
-    b.step(counters, at(6, 0, 17, 1001), true);
-    EXPECT_EQ(b.step(counters, at(1.0f, 0, 17, 1001), true), 1);
-    SpotWatch outdoors;
-    outdoors.step(counters, at(6), true);
-    EXPECT_EQ(outdoors.step(counters, at(1.0f), true), -1);  // same coordinates, another interior
-    const std::vector<SpotShape> every{{3, 0, 0, 0, 17, kAnyWorld, 1.8f, 2.6f}};
-    SpotWatch any;
-    any.step(every, at(6, 0, 17, 1234), true);
-    EXPECT_EQ(any.step(every, at(1.0f, 0, 17, 1234), true), 3);
-}
-
-TEST(Spots, OverlappingSpotsFireOneAtATime) {
-    const std::vector<SpotShape> two{{1, 0, 0, 0, 0, 0, 2.0f, 3.0f}, {2, 0.5f, 0, 0, 0, 0, 2.0f, 3.0f}};
-    SpotWatch watch;
-    watch.step(two, at(8), true);
-    EXPECT_EQ(watch.step(two, at(1.0f), true), 1);
-    EXPECT_EQ(watch.step(two, at(1.0f), true), -1);  // the other one was entered too: no second window
-}
-
-TEST(Spots, UnchangedMeansTheSameSpot) {
-    SpotWatch watch;
-    EXPECT_FALSE(watch.unchanged(at(1)));
-    watch.step(kOne, at(1), true);
-    EXPECT_TRUE(watch.unchanged(at(1)));
-    EXPECT_FALSE(watch.unchanged(at(2)));
-    EXPECT_FALSE(watch.unchanged(at(1, 0, 3)));
+    const SpotShape mine{0, 0, 0, 17, 1001, 1.8f};
+    EXPECT_TRUE(within(mine, at(1.0f, 0, 17, 1001)));
+    EXPECT_FALSE(within(mine, at(1.0f, 0, 17, 1002)));
+    EXPECT_FALSE(within(mine, at(1.0f)));  // same coordinates, another interior
+    const SpotShape every{0, 0, 0, 17, kAnyWorld, 1.8f};
+    EXPECT_TRUE(within(every, at(1.0f, 0, 17, 1234)));
+    EXPECT_FALSE(within(every, at(1.0f, 0, 5, 1234)));
 }
 
 TEST(Spots, TheLabelNamesThePlaceAndWhatItDoes) {
-    const std::string text = spotText("Central", "Párate aquí");
+    const std::string text = spotText("Central", "[F] Ver pedidos");
     EXPECT_NE(text.find("Central\n"), std::string::npos);
-    EXPECT_NE(text.find("Párate aquí"), std::string::npos);
+    EXPECT_NE(text.find("[F] Ver pedidos"), std::string::npos);
 }
 
 TEST(KeyHintLook, IsSkippedWhileNothingChanges) {
@@ -205,15 +121,15 @@ TEST(Offers, TheOrderTextFitsEveryKindTheBackendSends) {
     }
 }
 
-TEST(ShopCounters, OnlyInteriorsWithAReliablePositionHaveOne) {
-    for (const int interior : {17, 11, 10, 5}) {
+TEST(ShopCounters, EveryShopInteriorHasOneAndOthersDoNot) {
+    for (const int interior : {17, 11, 10, 5, 1, 15}) {
         const auto* counter = counterOf(interior);
         ASSERT_NE(counter, nullptr) << interior;
         EXPECT_GT(counter->z, 990.0f);  // inside the interiors' own height range
     }
-    EXPECT_EQ(counterOf(15), nullptr);  // clothes: no counter known, a tap inside stays
-    EXPECT_EQ(counterOf(1), nullptr);
     EXPECT_EQ(counterOf(0), nullptr);
+    EXPECT_EQ(counterOf(3), nullptr);  // houses and offices have none
+    EXPECT_GE(kShopTradeReach, kSpotRadius);  // buying is allowed from wherever F worked
 }
 
 TEST(ShopCounters, AreAWalkAwayFromWhereTheDoorBringsYouIn) {
@@ -223,7 +139,8 @@ TEST(ShopCounters, AreAWalkAwayFromWhereTheDoorBringsYouIn) {
         float x, y;
     };
     for (const Entry e : {Entry{17, -25.88f, -185.87f}, Entry{11, 502.33f, -67.75f}, Entry{10, 362.84f, -75.08f},
-                          Entry{5, 372.35f, -133.32f}}) {
+                          Entry{5, 372.35f, -133.32f},
+                          Entry{1, 286.15f, -40.64f}, Entry{15, 207.74f, -111.26f}}) {
         const auto* counter = counterOf(e.interior);
         ASSERT_NE(counter, nullptr);
         const float dx = counter->x - e.x, dy = counter->y - e.y;

@@ -20,7 +20,7 @@ transporte mejor pagado → la policía recibe el aviso → el barrio empeora �
 
 ### Reglas para aceptar un sistema
 1. Usa al menos uno de los motores comunes (abajo); no trae su propia versión.
-2. Se juega con **Y**, sin memorizar comandos. El comando es solo un atajo.
+2. Se juega con **F** (y **N** para tu menú), sin memorizar comandos. El comando es solo un atajo.
 3. Funciona con una persona conectada y mejora con diez.
 4. Las reglas viven en el backend, con prueba. El dinero pasa por el libro contable.
 5. Nada que dé ventaja se compra con dinero real.
@@ -48,7 +48,7 @@ Lo que más se nota con poca gente, y la base (hechos) de todo lo demás.
 | 1.3 Misiones del día | Tres por personaje y día, hechas con lo que ya se puede hacer | CRL2 `quest.pwn`; tareas diarias de Medieval |
 | 1.4 Paga por jugar | Cada hora **activa**, con tope diario | `neetoons_samp-super-roleplay/gamemodes/core/playerPayDay.inc` |
 | 1.5 Tablón | «¿Qué hago ahora?»: misiones, tienda con menos comida, trabajos; elegir marca el GPS | tablones y «Suggested» de `DignitySAMP_medieval-roleplay/full-overview.md` |
-| 1.6 Teclas en pantalla | Cerca de algo aparece «Y  Entrar a Casa» | `Southclaws_ScavengeSurvive/gamemodes/sss/core/ui/key-actions.pwn` |
+| 1.6 Teclas en pantalla | Cerca de algo aparece «F  Entrar a Casa» | `Southclaws_ScavengeSurvive/gamemodes/sss/core/ui/key-actions.pwn` |
 | 1.7 Hora y clima | Día de 2 horas reales; el clima se calcula, no se sortea, así que se puede anunciar | `OpenRP.Framework/Features/WorldWeather`, `WorldTime` |
 
 ### Ola 2 · Oficios que se necesitan (#32, #33, #35)
@@ -176,17 +176,22 @@ de navegación.
 - Cada 60 minutos activos: $100 + $10 por nivel, hasta $250. Máximo tres pagas por día.
 
 ### 1.5 Tablón
-- **Y** mantenida → «¿Qué hago ahora?», o `/tablon`. Primera opción del menú a pie.
+- **N** → Tablón («¿Qué hago ahora?»), o `/tablon`.
 - Arriba, nivel y misiones con su progreso. Debajo, hasta cinco propuestas ordenadas por el
   backend: la tienda que más comida necesita, reparto, pesca, cajas. Elegir una marca el GPS.
 - Las propuestas salen de datos reales: si ninguna tienda necesita comida, no se ofrece.
 
 ### 1.6 Teclas en pantalla
-- Cuando un toque de Y hace algo aquí, una línea pequeña: «Y  Entrar a Casa». Con varias,
-  lo que hará el toque de Y, y «mantén: más» si la lista tiene más del lugar. Sin nada, no se muestra.
-  Los trabajos y ventanas de sitios no van en Y: se abren al pisar su icono (`features/spots.hpp`).
-- Reutiliza los proveedores de `Interaction`. Las opciones que están en todas partes (GPS, ayuda,
-  tablón, dinero) son generales: solo salen en la lista.
+- Una sola tecla, **F**: la línea pequeña «F  Entrar a Casa» dice lo que hará, y la pulsación hace
+  exactamente eso (misma función, `Interaction::actionFor`). Gana, por orden: lo que ya haces,
+  algo en el suelo, el sitio donde estás (`features/spots.hpp`: nada se abre al pisarlo), un vecino
+  (2 m), la puerta, el muelle y la persona de al lado (2,5 m). Todo punto a pie usa un mismo radio
+  (`kSpotRadius`, 1,8 m). Con un vehículo a menos de
+  4 m y más cerca que eso, no hay línea y F la usa el juego para subir. Sin nada, no se muestra.
+- Reutiliza los proveedores de `Interaction`. Lo primario es de F; lo secundario (esta puerta, marcar o dejar un
+  reparto) sale en «Aquí» de la Mochila (ventana **N**); el vehículo tiene su ficha (sección «Vehículo», a la que
+  la N lleva al volante o a pie junto a uno); Tablón, GPS, Vehículo, Dinero y Ayuda son
+  pestañas de esa misma ventana (`PersonalWindow`: cada feature registra su sección y pinta solo el contenido).
 - Se recalcula si la persona se movió o cambió de estado (hasta cuatro veces por segundo) y, quieta,
   una vez por segundo; solo se repinta si cambia. No se ve al volante ni con un menú
   abierto.
@@ -247,7 +252,7 @@ quinta vez no es igual que la primera.
 | 10 | Título «Conocido en la ciudad» en el tablón |
 
 **A3. Vecinos con encargos** (sustituyen a «haz X veces»)
-- Cinco personas fijas en la ciudad, como actores con nombre flotante y postura propia. Con **Y** (toque) se
+- Cinco personas fijas en la ciudad, como actores con nombre flotante y postura propia. Con **F** se
   habla con ellas: saludan distinto según la hora, el clima y si ya les ayudaste.
   **Doña Marta** (Súper del Aeropuerto), **Chucho** (central de reparto), **Don Aurelio** (muelle),
   **Yesenia** (almacén), **Profe Iván** (junto al punto de llegada).
@@ -284,8 +289,8 @@ quinta vez no es igual que la primera.
   minutos y no se pueden volver a tirar pidiendo otra vez.
 - Tipos: normal; **urgente** (extra que baja con el tiempo, con cuenta atrás); **frágil** (cada golpe
   del vehículo le quita estado, visible en pantalla); **ruta** de tres paradas.
-- Al llegar te bajas: llevas la caja en brazos hasta la puerta, donde espera alguien. Con **Y** (toque) se
-  entrega, con animación y una frase según cómo llegó el paquete.
+- Al llegar te bajas: llevas la caja en brazos hasta la puerta, donde espera alguien. Se
+  entrega solo al llegar, con animación y una frase según cómo llegó el paquete.
 - **Propina** calculada en el backend: rapidez, estado y clima. Se ve separada de la paga.
 - La moto se carga a la vista con una caja detrás.
 

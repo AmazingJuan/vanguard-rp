@@ -1,8 +1,9 @@
 /// Numbers of the food chain, with no database or game.
+import { placed } from '../common/test-airport';
 import { Point } from '../jobs/job.rules';
 
 /// Where crates are packed and trucks are loaded.
-export const WAREHOUSE: Point = { x: 2786.0, y: -2417.5, z: 13.6 };
+export const WAREHOUSE: Point = placed({ x: 2786.0, y: -2417.5, z: 13.6 }, { x: 1606.0, y: -2328.0, z: 13.55 });
 
 /// What a shop runs out of. Medicine and tools never do.
 export const FOOD = ['sandwich', 'soda', 'pizza'];

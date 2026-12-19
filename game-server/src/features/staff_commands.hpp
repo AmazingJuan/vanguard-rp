@@ -93,7 +93,7 @@ private:
                 PlayerTasks::say(*other, action == StaffAction::Ban
                                              ? "El staff suspendió tu cuenta."
                                              : "El staff te expulsó del servidor.");
-                tasks_.kickSoon(target);
+                tasks_.kickSoon(target, "staff");
                 break;
         }
         PlayerTasks::say(staff, "Hecho.");

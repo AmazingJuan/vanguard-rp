@@ -7,6 +7,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "domain/places.hpp"
 #include "domain/spot.hpp"
 #include "features/dialogs.hpp"
 #include "features/feature.hpp"
@@ -30,15 +31,10 @@ public:
 
     void attach() override {
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
-        spots_.set("warehouse", {{rp::domain::spotText("Almacén de alimentos", "Párate aquí: cajas y cargamentos"), kWarehouse, 0, 0,
-                                  1239, 20.0f, 3.0f, 4.5f, "Almacén de alimentos: ver opciones",
+        spots_.set("warehouse", {{rp::domain::spotText("Almacén de alimentos", "[F] Cajas y camión"), kWarehouse, 0, 0,
+                                  1239, 20.0f, rp::domain::kSpotRadius, "Almacén: cajas y camión",
                                   [this](IPlayer& p, rp::core::SessionTicket t) { openWarehouse(p, t); }}});
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
-            if (atWarehouse(player)) {
-                // The marker opens its window once; packing is done over and over, so a tap repeats it.
-                options.push_back({"Preparar una caja", [this](IPlayer& p, rp::core::SessionTicket t) { pack(p, t); },
-                                   rp::domain::Role::Primary, rp::domain::priority::kJob});
-            }
             if (!trucks_.count(player.getID())) return;
             options.push_back({"Cargamento: marcar la tienda", [this](IPlayer&, rp::core::SessionTicket t) {
                                    ask(t, false, {});
@@ -47,7 +43,7 @@ public:
                                    cancel(p, t);
                                }});
         });
-        gps_.add([](std::vector<Place>& places) { places.push_back({"Almacén de alimentos", kWarehouse}); });
+        gps_.add([](std::vector<Place>& places) { places.push_back({"Almacén de alimentos", kWarehouse, 1438}); });  // DYN_BOX_PILE_2
     }
 
     void detach() override {
@@ -72,13 +68,13 @@ private:
         if (!driving) rows.push_back("Llevar comida a una tienda");
         dialogs_.list(player, "Almacén de alimentos", rows,
                       [this](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
-                          if (reply.item == 0) pack(p, t);
+                          if (reply.item == 0) pack(p, t, true);
                           else if (reply.item == 1) start(p, t);
                       });
     }
 
-    // Must match WAREHOUSE in the backend, which is what really checks it.
-    inline static const Vector3 kWarehouse{2786.0f, -2417.5f, 13.6f};
+    inline static const Vector3 kWarehouse{rp::domain::places::warehouse().x, rp::domain::places::warehouse().y,
+                                           rp::domain::places::warehouse().z};
     static constexpr int kTruck = 414;  // Mule
 
     static bool atWarehouse(IPlayer& player) {
@@ -100,7 +96,8 @@ private:
         return tasks_.sessions.find(ticket)->characterId();
     }
 
-    void pack(IPlayer& player, rp::core::SessionTicket ticket) {
+    /// `again`: the window comes back after the crate, so packing the next one is one click.
+    void pack(IPlayer& player, rp::core::SessionTicket ticket, bool again = false) {
         if (!atWarehouse(player)) {
             PlayerTasks::fail(player, "Las cajas se preparan a pie en el almacén de alimentos (/gps).");
             return;
@@ -109,7 +106,7 @@ private:
             [this, who = credentials(ticket), character = characterOf(ticket), at = positionOf(player)] {
                 return supply_.harvest(who, character, at);
             },
-            [this](IPlayer& p, rp::core::SessionTicket, rp::supply::HarvestResponse packed) {
+            [this, again](IPlayer& p, rp::core::SessionTicket t, rp::supply::HarvestResponse packed) {
                 if (packed.status() != rp::common::STATUS_CODE_OK) {
                     PlayerTasks::fail(p, packed.message() + ".");
                     return;
@@ -118,6 +115,7 @@ private:
                 hud_.notice(p, "Caja lista: +$" + std::to_string(packed.paid()) + " (hay " +
                                    std::to_string(packed.stock()) + " en el almacén)");
                 announce(p, packed.progress());
+                if (again && !dialogs_.isOpen(p)) openWarehouse(p, t);
             });
     }
 
@@ -166,7 +164,7 @@ private:
             },
             [this](IPlayer& p, rp::core::SessionTicket, rp::supply::FreightPayResponse paid) {
                 if (paid.status() != rp::common::STATUS_CODE_OK) {
-                    PlayerTasks::fail(p, paid.message() + ". Mantén Y para volver a marcar la tienda.");
+                    PlayerTasks::fail(p, paid.message() + ". Pulsa N y marca la tienda otra vez.");
                     return;
                 }
                 park(p.getID());

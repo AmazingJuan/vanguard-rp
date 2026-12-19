@@ -8,6 +8,7 @@
 #include "fixtures/real_texts.hpp"
 #include "domain/key_hint.hpp"
 #include "domain/layout.hpp"
+#include "domain/vehicle.hpp"
 
 using namespace rp::domain;
 using namespace rp::domain::screen;
@@ -44,17 +45,9 @@ TEST(Layout, TheConversationLeavesRoomForTheGameAndForTheFeed) {
     EXPECT_TRUE(inside(kTalk, Rect{0, 0, 640, 448}));
 }
 
-TEST(Layout, TheBoardLeavesRoomForTheGameAndForTheFeed) {
-    for (const auto& other : std::vector<Named>{{"chat", kChat}, {"native", kNativeHud}, {"radar", kRadar},
-                                                {"delta", kMoneyDelta}, {"xp", kXpBar}, {"feed", kFeed},
-                                                {"hint", kHint}, {"notice", kNotice}, {"zone", kZone}, {"skill", kSkill}}) {
-        EXPECT_FALSE(intersect(kBoard, other.at)) << other.name;
-    }
-}
-
 TEST(Layout, EverythingIsOnTheCanvas) {
     const Rect canvas{0, 0, 640, 448};
-    for (const Rect r : {kChat, kNativeHud, kRadar, kMoneyDelta, kXpBar, kFeed, kBoard, kHint, kNotice, kZone, kSkill}) {
+    for (const Rect r : {kChat, kNativeHud, kRadar, kMoneyDelta, kXpBar, kFeed, kPersonal, kHint, kNotice, kZone, kSkill}) {
         EXPECT_TRUE(inside(r, canvas));
     }
 }
@@ -135,9 +128,6 @@ TEST(Layout, ShortTextsOfTheScreenFit) {
     EXPECT_LE(textWidth(6, 1.0f), kMoneyDelta.w);  // "+$1250"
     EXPECT_LE(textWidth(40, 1.15f), kNotice.w - 8.0f);
     EXPECT_LE(textWidth(30, 1.0f), kHint.w - 40.0f);
-    // With "mantén: más" the label is shorter and the note sits to its right, inside the box.
-    EXPECT_LE(20.0f + textWidth(rp::domain::kHintCharsMore, 1.0f), rp::domain::kHintMoreOffset);
-    EXPECT_LE(rp::domain::kHintMoreOffset + textWidth(11, rp::domain::kHintMoreSize), kHint.w - 4.0f);
     EXPECT_LE(textWidth(36, 0.95f), kZone.w - 4.0f);
     EXPECT_LE(textWidth(14, 0.8f), kXpBar.w);  // "Nivel 12  +120"
     // A proposal line and what stands to its right (distance and pay) never meet.
@@ -147,6 +137,104 @@ TEST(Layout, ShortTextsOfTheScreenFit) {
 TEST(Layout, TheWorstCaseStaysFarBelowWhatThePlayerCanHave) {
     EXPECT_LE(DrawBudget::total(), DrawBudget::kCeiling);
     EXPECT_LT(DrawBudget::total() * 2, DrawBudget::kLimit + 10);
+}
+
+TEST(Layout, TheNWindowLeavesRoomForTheGame) {
+    const Rect canvas{0, 0, 640, 448};
+    EXPECT_TRUE(inside(kPersonal, canvas));
+    for (const Rect other : {kChat, kNativeHud, kRadar}) EXPECT_FALSE(intersect(kPersonal, other));
+    EXPECT_TRUE(inside(kContent, kPersonal));
+}
+
+TEST(Layout, TheTabsFitTheFrameAndNeitherMeetOneAnotherNorTheContent) {
+    const Rect titleBar{kPersonal.x, kPersonal.y, kPersonal.w, 20.0f};
+    for (std::size_t i = 0; i < kTabsMax; ++i) {
+        const Rect t = personalTab(i);
+        EXPECT_TRUE(inside(t, kPersonal)) << i;
+        EXPECT_FALSE(intersect(t, titleBar)) << i;
+        EXPECT_FALSE(intersect(t, kContent)) << i;
+        for (std::size_t j = 0; j < i; ++j) EXPECT_FALSE(intersect(t, personalTab(j))) << i << "," << j;
+    }
+    // Same frame for every section: the longest tab fits, and so does the content below.
+    EXPECT_LE(textWidth(9, 1.05f), kTabWidth);  // "Vehículos"
+    EXPECT_GE(kContent.y, personalTab(0).y + personalTab(0).h);
+}
+
+TEST(Layout, TheCardsTheSideColumnAndTheSectionStayInsideTheContent) {
+    EXPECT_TRUE(inside(kGrid, kContent));
+    EXPECT_TRUE(inside(kSide, kContent));
+    EXPECT_FALSE(intersect(kGrid, kSide));
+    // Eight cards (4 x 2, as the grid draws them) are exactly the grid.
+    const Rect last = gridCell({kGrid.x, kGrid.y, 76.0f, 62.0f}, 7, 4, 6.0f);
+    EXPECT_TRUE(inside(last, kGrid));
+    EXPECT_TRUE(inside(gridCell({kGrid.x, kGrid.y, 76.0f, 62.0f}, 0, 4, 6.0f), kGrid));
+    for (std::size_t i = 0; i < kHereMax; ++i) {
+        const Rect b = hereButton(i);
+        EXPECT_TRUE(inside(b, kContent)) << i;
+        EXPECT_FALSE(intersect(b, kGrid)) << i;
+        EXPECT_GT(b.y, kPersonal.y + kHereLabelY + 9.0f) << i;
+        for (std::size_t j = 0; j < i; ++j) EXPECT_FALSE(intersect(b, hereButton(j))) << i << "," << j;
+    }
+    EXPECT_LE(textWidth(kHereChars, 1.05f), hereButton(0).w);
+    // The rows of money and help are inside the frame, apart, and the last one still fits.
+    for (std::size_t i = 0; i < kListRows; ++i) {
+        EXPECT_TRUE(inside(listRow(i), kContent)) << i;
+        if (i) EXPECT_FALSE(intersect(listRow(i), listRow(i - 1))) << i;
+    }
+}
+
+TEST(Layout, TheBoardKeepsInsideTheSharedFrame) {
+    // Its own layout hangs from kBoardShift below the window's top and is 216 tall.
+    EXPECT_GE(kPersonal.y + kBoardShift + 25.0f, kContent.y);
+    EXPECT_LE(kBoardShift + 216.0f, kPersonal.h);
+}
+
+TEST(Layout, EverySectionOfTheNWindowFitsTheDrawBudget) {
+    const int others = DrawBudget::kFeedCards + DrawBudget::kXp + DrawBudget::kDelta + DrawBudget::kZoneColumn +
+                       DrawBudget::kSkillBar + DrawBudget::kHints + DrawBudget::kNotices;
+    for (const int body : {DrawBudget::kBagBody, DrawBudget::kGpsBody, DrawBudget::kBoardBody,
+                           DrawBudget::kMoneyBody, DrawBudget::kHelpBody, DrawBudget::kVehicleBody,
+                           DrawBudget::kVehiclesBody}) {
+        EXPECT_LE(DrawBudget::kFrame + body, DrawBudget::kPersonal);
+    }
+    EXPECT_LE(DrawBudget::kPersonal + others, DrawBudget::kCeiling);
+}
+
+TEST(Layout, TheVehicleSectionKeepsTheSixTabsAndTheBodyBudget) {
+    EXPECT_EQ(kTabsMax, 6u);  // "Vehículo" replaces "Vehículos": no seventh tab
+    EXPECT_LE(DrawBudget::kVehicleBody, DrawBudget::kBoardBody);
+    EXPECT_LE(DrawBudget::kVehiclesBody, DrawBudget::kBoardBody);
+    // Twelve buttons, two draws each, a bar of two, a portrait and a line of reason: counted, not guessed.
+    EXPECT_EQ(DrawBudget::kVehicleBody, 1 + 10 + 1 + static_cast<int>(kVehicleButtons) * 2);
+}
+
+TEST(Layout, TheVehicleCardFitsTheContentAndNothingOverlaps) {
+    std::vector<Rect> all{vehiclePortrait(), vehicleFacts(), vehicleReason()};
+    for (std::size_t i = 0; i < kVehicleButtons; ++i) all.push_back(vehicleButton(i));
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        EXPECT_TRUE(inside(all[i], kContent)) << i;
+        for (std::size_t j = 0; j < i; ++j) EXPECT_FALSE(intersect(all[i], all[j])) << i << "," << j;
+    }
+    // The reason sits between the second row and the third.
+    EXPECT_GE(vehicleReason().y, vehicleButton(4).y + vehicleButton(4).h);
+    EXPECT_LE(vehicleReason().y + vehicleReason().h, vehicleButton(8).y);
+}
+
+TEST(Layout, EveryLabelOfTheVehicleCardFitsItsButton) {
+    using rp::domain::VehicleAction;
+    for (const VehicleAction a : {VehicleAction::Lock, VehicleAction::Unlock, VehicleAction::Trunk,
+                                  VehicleAction::Refuel, VehicleAction::Repair, VehicleAction::GiveKey,
+                                  VehicleAction::ChangeLocks, VehicleAction::Sell}) {
+        const std::string label = rp::domain::vehicleButtonLabel({a, 99999});  // the dearest price still fits
+        EXPECT_LE(textWidth(label.size(), 1.05f), vehicleButton(0).w) << label;
+    }
+    for (const auto part : {rp::domain::Part::Engine, rp::domain::Part::Lights, rp::domain::Part::Bonnet}) {
+        EXPECT_LE(textWidth(rp::domain::partLabel(part, true).size(), 1.05f), vehicleButton(0).w);
+    }
+    EXPECT_LE(textWidth(std::string("Marcar en GPS").size(), 1.05f), vehicleButton(0).w);
+    EXPECT_LE(textWidth(std::string("Mis vehículos >").size(), 1.05f), vehicleButton(0).w);
+    // The longest reason of the backend, on its line (0.95 high).
+    EXPECT_LE(textWidth(std::string("Lleva el vehículo a una gasolinera").size(), 0.95f), vehicleReason().w);
 }
 
 TEST(Feed, ThreeAtOnceTheRestInTurnAndLevelUpsFirst) {

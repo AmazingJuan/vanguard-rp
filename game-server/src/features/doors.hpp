@@ -3,11 +3,13 @@
 #include <sdk.hpp>
 
 #include <chrono>
+#include <cmath>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "domain/door.hpp"
+#include "domain/layout.hpp"
 #include "domain/money_command.hpp"
 #include "domain/spot.hpp"
 #include "features/dialogs.hpp"
@@ -21,9 +23,9 @@
 
 namespace rp::features {
 
-/// Entrances to interiors. F or a tap of Y goes through; holding Y has the door menu.
+/// Entrances to interiors. F (features/interaction.hpp) goes through, in either direction; a door
+/// for sale that will not let you in opens its menu. Managing one is "Esta puerta" in the N window.
 class Doors final : public Feature,
-                    public PlayerChangeEventHandler,
                     public PlayerTextEventHandler,
                     public PlayerSpawnEventHandler {
 public:
@@ -37,28 +39,30 @@ public:
     unsigned version() const { return version_; }
 
     void attach() override {
-        tasks_.core.getPlayers().getPlayerChangeDispatcher().addEventHandler(this);
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
         tasks_.core.getPlayers().getPlayerSpawnDispatcher().addEventHandler(this);
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
             const auto hit = rp::domain::doorAt(doors_, spotOf(player));
             if (!hit.door) return;
             const int id = hit.door->id;
+            const rp::domain::Spot& side = hit.inside ? hit.door->inside : hit.door->outside;
+            const Vector3 here = player.getPosition();
+            const float dx = here.x - side.x, dy = here.y - side.y, dz = here.z - side.z;
             options.push_back({(hit.inside ? "Salir de " : "Entrar a ") + hit.door->name,
                                [this](IPlayer& p, rp::core::SessionTicket) { pass(p); },
-                               rp::domain::Role::Primary, rp::domain::priority::kDoor});
-            options.push_back({"Puerta: " + hit.door->name,
+                               rp::domain::Role::Primary, rp::domain::priority::kDoor,
+                               std::sqrt(dx * dx + dy * dy + dz * dz)});
+            options.push_back({rp::domain::theme::fit("Esta puerta: " + hit.door->name, rp::domain::screen::kHereChars),
                                [this, id](IPlayer& p, rp::core::SessionTicket t) { openMenu(p, t, id); }});
         });
         gps_.add([this](std::vector<Place>& places) {
             for (const auto& door : doors_) {
-                places.push_back({door.name, {door.outside.x, door.outside.y, door.outside.z}});
+                places.push_back({door.name, {door.outside.x, door.outside.y, door.outside.z}, kForSale});  // the house icon
             }
         });
     }
 
     void detach() override {
-        tasks_.core.getPlayers().getPlayerChangeDispatcher().removeEventHandler(this);
         tasks_.core.getPlayers().getPlayerTextDispatcher().removeEventHandler(this);
         tasks_.core.getPlayers().getPlayerSpawnDispatcher().removeEventHandler(this);
     }
@@ -78,21 +82,6 @@ public:
         if (loaded_ || now < nextLoad_) return;
         nextLoad_ = now + std::chrono::seconds(40);  // longer than a call can take
         reload();
-    }
-
-    void onPlayerKeyStateChange(IPlayer& player, uint32_t newKeys, uint32_t oldKeys) override {
-        const bool pressed = (newKeys & Key::SECONDARY_ATTACK) && !(oldKeys & Key::SECONDARY_ATTACK);
-        if (pressed) pass(player);
-    }
-
-    /// Through the door beside you, in either direction: what F does, and a tap of Y.
-    void pass(IPlayer& player) {
-        if (player.getState() != PlayerState_OnFoot) return;
-        const auto ticket = tasks_.inWorld(player.getID());
-        const auto hit = rp::domain::doorAt(doors_, spotOf(player));
-        if (!ticket || !hit.door || holding(*ticket)) return;
-        if (hit.inside) leave(player);  // nobody gets locked in
-        else use(*ticket, hit.door->id, rp::domain::DoorAction::Enter);
     }
 
     bool onPlayerCommandText(IPlayer& player, StringView message) override {
@@ -126,6 +115,16 @@ public:
     }
 
 private:
+    /// Through the door beside you, in either direction: what F does.
+    void pass(IPlayer& player) {
+        if (player.getState() != PlayerState_OnFoot) return;
+        const auto ticket = tasks_.inWorld(player.getID());
+        const auto hit = rp::domain::doorAt(doors_, spotOf(player));
+        if (!ticket || !hit.door || holding(*ticket)) return;
+        if (hit.inside) leave(player);  // nobody gets locked in
+        else use(*ticket, hit.door->id, rp::domain::DoorAction::Enter);
+    }
+
     static constexpr int kArrow = 1318;
     static constexpr int kForSale = 1273;
     static constexpr int kFirstDoorWorld = 1000;
@@ -217,7 +216,7 @@ private:
         };
         for (const auto& door : doors_) {
             mark(door.outside, door.price > 0 ? kForSale : kArrow, rp::domain::doorSign(door));
-            mark(door.inside, kArrow, std::string(rp::domain::theme::kTagMuted) + "[Y] o [F] Salir");
+            mark(door.inside, kArrow, std::string(rp::domain::theme::kTagMuted) + "[F] Salir");
         }
         spots_.set("doors", std::move(defs));
     }
@@ -309,9 +308,12 @@ private:
             [this, who = credentials(ticket), character = characterOf(ticket), doorId, action, targetId, amount] {
                 return world_.useDoor(who, character, doorId, action, targetId, amount);
             },
-            [this, doorId, action](IPlayer& p, rp::core::SessionTicket, rp::infrastructure::DoorResult result) {
+            [this, doorId, action](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::DoorResult result) {
                 if (!result.ok) {
                     PlayerTasks::fail(p, result.message + ".");
+                    // A door for sale that will not let you in: its menu is where it can be bought.
+                    const auto* door = find(doorId);
+                    if (action == rp::domain::DoorAction::Enter && door && door->price > 0) openMenu(p, t, doorId);
                     return;
                 }
                 if (!result.message.empty()) hud_.notice(p, result.message);

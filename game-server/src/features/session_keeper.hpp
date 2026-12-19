@@ -49,7 +49,7 @@ public:
             [this, tickets = std::move(tickets)](std::vector<std::string> lost) {
                 for (const auto& accountId : lost) {
                     for (const auto& [ticket, owner] : tickets) {
-                        if (owner == accountId) tasks_.kickSoon(ticket);
+                        if (owner == accountId) tasks_.kickSoon(ticket, "session lost");
                     }
                 }
             });

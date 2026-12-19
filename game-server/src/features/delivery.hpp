@@ -27,7 +27,7 @@
 
 namespace rp::features {
 
-/// The courier job: step onto the depot's marker, pick an order, ride a borrowed moped to the address.
+/// The courier job: press F at the depot's marker, pick an order, ride a borrowed moped to the address.
 class Delivery final : public Feature {
 public:
     Delivery(PlayerTasks& tasks, rp::infrastructure::JobGateway& jobs, IVehiclesComponent*& vehicles, Spots& spots,
@@ -44,8 +44,8 @@ public:
     void onChange(std::function<void(IPlayer&)> listener) { changed_ = std::move(listener); }
 
     void attach() override {
-        spots_.set("depot", {{rp::domain::spotText("Central de reparto", "Párate aquí: pedidos y paquetes"), kDepot, 0, 0,
-                              1239, 20.0f, 3.0f, 4.5f, "Central de reparto: ver pedidos",
+        spots_.set("depot", {{rp::domain::spotText("Central de reparto", "[F] Ver pedidos"), kDepot, 0, 0,
+                              1239, 20.0f, rp::domain::kSpotRadius, "Ver pedidos",
                               [this](IPlayer& p, rp::core::SessionTicket t) { openDepot(p, t); }}});
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
             if (!mopeds_.count(player.getID())) return;
@@ -56,7 +56,7 @@ public:
                                    cancel(p, t);
                                }});
         });
-        gps_.add([](std::vector<Place>& places) { places.push_back({"Central de reparto", kDepot}); });
+        gps_.add([](std::vector<Place>& places) { places.push_back({"Central de reparto", kDepot, 1220}); });  // cardboardbox2
     }
 
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override {
@@ -241,7 +241,7 @@ private:
             },
             [this, ticket](IPlayer& p, rp::core::SessionTicket, rp::jobs::PayResponse paid) {
                 if (paid.status() != rp::common::STATUS_CODE_OK) {
-                    PlayerTasks::fail(p, paid.message() + ". Mantén Y para volver a marcar la entrega.");
+                    PlayerTasks::fail(p, paid.message() + ". Pulsa N y marca la entrega otra vez.");
                     return;
                 }
                 if (paid.more()) {

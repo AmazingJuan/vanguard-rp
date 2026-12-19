@@ -116,13 +116,28 @@ message VehicleRequest {
 message VehicleOption {
   VehicleAction action = 1;
   int64 amount = 2;  // price or refund, when the action moves money
+  // Why it cannot be done right now; empty when it can.
+  string denied = 3;
 }
 
 message DescribeVehicleResponse {
   rp.common.StatusCode status = 1;
   string message = 2;
   string title = 3;
+  // Every action, the impossible ones with their reason in `denied`.
   repeated VehicleOption options = 4;
+  string name = 5;
+  int32 model = 6;
+  bool locked = 7;
+  bool owned = 8;     // the person is the owner
+  bool has_key = 9;   // owner or a copy of the key
+  // What follows is only filled for the owner and key holders: a stranger gets none of it.
+  float fuel = 10;    // litres
+  float tank = 11;
+  int32 condition = 12;       // 0 to 100
+  int32 trunk_used = 13;
+  int32 trunk_capacity = 14;
+  repeated string key_names = 15;  // copies of the key, only for the owner
 }
 
 message UseVehicleRequest {

@@ -1,6 +1,7 @@
 /// The five people of the city who ask for favours: where they stand and what
 /// they say. Their errands are in errands/errands.rules.ts. No database or game.
 import { createHash } from 'crypto';
+import { placed } from '../common/test-airport';
 import type { Point } from '../jobs/job.rules';
 import type { Weather } from '../world/clock.rules';
 
@@ -20,23 +21,24 @@ export interface Neighbour {
 }
 
 /// Next to places that already exist, at heights already used in the repository.
+/// Nobody within TALK_REACH (what the game uses) of a door: F would talk instead of going in.
 /// To check on a client: that nobody stands inside a wall, a bench or a cone.
 export const NEIGHBOURS: Neighbour[] = [
   {
     id: 'marta', name: 'Doña Marta', skin: 10, place: 'Súper del Aeropuerto',
-    position: { x: 1660.5, y: -2333.0, z: 13.54 }, angle: 180, pose: { library: 'DEALER', name: 'DEALER_IDLE' },
+    position: { x: 1663.5, y: -2328.0, z: 13.54 }, angle: 0, pose: { library: 'DEALER', name: 'DEALER_IDLE' },
   },
   {
     id: 'chucho', name: 'Chucho', skin: 29, place: 'Central de reparto',
-    position: { x: 1625.0, y: -2322.0, z: 13.5 }, angle: 90, pose: { library: 'GANGS', name: 'leanIDLE' },
+    position: { x: 1626.0, y: -2321.0, z: 13.5 }, angle: 90, pose: { library: 'GANGS', name: 'leanIDLE' },
   },
   {
     id: 'aurelio', name: 'Don Aurelio', skin: 200, place: 'Muelle de pesca',
-    position: { x: 372.5, y: -2067.5, z: 7.8 }, angle: 270, pose: { library: 'PED', name: 'Idlestance_old' },
+    position: placed({ x: 372.5, y: -2067.5, z: 7.8 }, { x: 1598.5, y: -2332.0, z: 13.55 }), angle: placed(270, 0), pose: { library: 'PED', name: 'Idlestance_old' },
   },
   {
     id: 'yesenia', name: 'Yesenia', skin: 56, place: 'Almacén de alimentos',
-    position: { x: 2789.0, y: -2415.0, z: 13.6 }, angle: 270, pose: { library: 'COP_AMBIENT', name: 'Coplook_loop' },
+    position: placed({ x: 2789.0, y: -2415.0, z: 13.6 }, { x: 1610.0, y: -2330.0, z: 13.55 }), angle: placed(270, 0), pose: { library: 'COP_AMBIENT', name: 'Coplook_loop' },
   },
   {
     id: 'ivan', name: 'Profe Iván', skin: 240, place: 'Punto de llegada',
@@ -44,7 +46,7 @@ export const NEIGHBOURS: Neighbour[] = [
   },
 ];
 
-export const TALK_REACH = 4;
+export const TALK_REACH = 2;
 
 export const neighbourOf = (id: string) => NEIGHBOURS.find((n) => n.id === id);
 

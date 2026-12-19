@@ -39,7 +39,7 @@ public:
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
             if (player.getInterior() != 0 || player.getVirtualWorld() != 0) return;
             for (const auto& who : people_) {
-                if (!within(player.getPosition(), who.at, reach_ + 1.0f)) continue;
+                if (!within(player.getPosition(), who.at, reach_)) continue;
                 const Vector3 here = player.getPosition();
                 const float dx = here.x - who.at.x, dy = here.y - who.at.y;
                 options.push_back({"Hablar con " + who.name,
@@ -90,7 +90,7 @@ private:
             pose(*actor, who);
             if (labels_) {
                 const auto text = rp::domain::utf8ToClient(std::string(rp::domain::theme::kTagGold) + n.name() + "\n" +
-                                                           std::string(rp::domain::theme::kTagMuted) + n.place());
+                                                           std::string(rp::domain::theme::kTagMuted) + n.place() + "\n[F] Hablar");
                 if (ITextLabel* label = labels_->create(StringView(text.data(), text.size()), Colour::White(),
                                                         {at.x, at.y, at.z + 1.05f}, 14.0f, 0, true)) {
                     who.label = label->getID();
@@ -197,7 +197,7 @@ private:
     Gps& gps_;
     Panels& panels_;
     std::vector<Person> people_;
-    float reach_ = 4.0f;
+    float reach_ = 2.0f;
     bool loaded_ = false;
     TimePoint nextLoad_{};
     TimePoint nextPose_{};

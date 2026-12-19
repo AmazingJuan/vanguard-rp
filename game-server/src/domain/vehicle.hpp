@@ -46,6 +46,50 @@ inline std::string vehicleActionLabel(const VehicleOption& o) {
     return "?";
 }
 
+/// The label of a button of the vehicle's card: short, with the price in it.
+inline std::string vehicleButtonLabel(const VehicleOption& o) {
+    const std::string price = o.amount > 0 ? " $" + std::to_string(o.amount) : std::string();
+    switch (o.action) {
+        case VehicleAction::Lock: return "Cerrar seguros";
+        case VehicleAction::Unlock: return "Abrir seguros";
+        case VehicleAction::Trunk: return "Maletero";
+        case VehicleAction::Refuel: return "Repostar" + price;
+        case VehicleAction::Repair: return "Reparar" + price;
+        case VehicleAction::GiveKey: return "Dar llave";
+        case VehicleAction::ChangeLocks: return "Cambiar cerradura";
+        case VehicleAction::Sell: return "Vender" + price;
+        case VehicleAction::Tow: return "Grúa" + price;
+    }
+    return "?";
+}
+
+/// What the driver switches by hand. It lasts while the vehicle stands in the world; nothing is saved.
+enum class Part { Engine, Lights, Bonnet };
+
+/// What the game knows of the person at the wheel.
+struct Wheel {
+    bool driving = false;  // at the wheel of this vehicle
+    bool key = false;      // owner or a copy
+    bool fuel = true;
+};
+
+/// Why the part cannot be switched, or empty. Only the driver with the key; and no engine without fuel.
+inline std::string partDenial(Part part, const Wheel& w, bool turningOn) {
+    if (!w.driving) return "Ponte al volante";
+    if (!w.key) return "No tienes la llave";
+    if (part == Part::Engine && turningOn && !w.fuel) return "No le queda gasolina";
+    return {};
+}
+
+inline std::string partLabel(Part part, bool on) {
+    const char* name = part == Part::Engine ? "Motor" : part == Part::Lights ? "Luces" : "Capó";
+    return std::string(name) + (on ? ": sí" : ": no");
+}
+
+/// A locked vehicle sends away whoever gets in from outside; whoever is already in it, locking it or
+/// moving to another seat, stays.
+inline bool sendsAway(bool locked, bool alreadyInside) { return locked && !alreadyInside; }
+
 /// How far a vehicle moved between two looks at it. A jump that no vehicle can
 /// make in a second (a teleport, a tow) is not driving.
 inline float drivenMetres(float dx, float dy, float dz) {

@@ -14,5 +14,5 @@ CreateDynamicObject(1238, 1630.0, -2329.0, 12.85, 0.0, 0.0, 0.0, 0, 0, -1, 40.0)
 CreateDynamic3DTextLabel("{F2C14E}Conos de prueba\n{FFFFFF}Desaparecen al alejarte 40 m", -1, 1630.0, -2327.0, 14.2, 30.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
 
 // Cartel y pickup de información.
-CreateDynamic3DTextLabel("{F2C14E}Bienvenido a Vanguard\n{FFFFFF}Pulsa Y para ver qué puedes hacer", -1, 1643.0, -2323.0, 14.4, 20.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
+CreateDynamic3DTextLabel("{F2C14E}Bienvenido a Vanguard\n{FFFFFF}F: usar lo que tienes cerca   N: tu menú", -1, 1643.0, -2323.0, 14.4, 20.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
 CreateDynamicPickup(1239, 1, 1643.0, -2323.0, 13.3, 0);

@@ -8,16 +8,12 @@
 
 namespace rp::domain {
 
-inline constexpr std::size_t kHintChars = 30;      // the line alone
-inline constexpr std::size_t kHintCharsMore = 22;  // when "mantén: más" shares it
-inline constexpr float kHintMoreOffset = 152.0f;   // where that note starts, from the left of the box
-inline constexpr float kHintMoreSize = 0.7f;
-inline constexpr const char* kHintMore = "mantén: más";
+inline constexpr std::size_t kHintChars = 30;
 
-/// What the line near the screen's bottom says: the action a tap of Y runs. Empty when there is none.
-inline std::string keyHint(const std::string& primary, bool more) {
-    if (primary.empty()) return {};
-    return theme::fit(primary, more ? kHintCharsMore : kHintChars);
+/// What the line near the screen's bottom says: the action F runs. Empty when there is none.
+inline std::string keyHint(const std::string& action) {
+    if (action.empty()) return {};
+    return theme::fit(action, kHintChars);
 }
 
 /// What the line depends on, cheap to compare: where someone is, their state and whether a window is up.

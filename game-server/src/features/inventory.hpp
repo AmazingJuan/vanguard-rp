@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,7 @@
 #include "features/interaction.hpp"
 #include "features/item_grid.hpp"
 #include "features/panels.hpp"
+#include "features/personal_window.hpp"
 #include "features/progress.hpp"
 #include "features/proximity.hpp"
 #include "features/respawn.hpp"
@@ -28,32 +30,28 @@
 
 namespace rp::features {
 
-/// Pockets (N key), things lying around and the shops behind some doors (their counters are spots).
+/// The bag section of the personal window (N key), things lying around and the shops behind some doors (their counters are spots).
 class Inventory final : public Feature, public PlayerChangeEventHandler, public PlayerTextEventHandler {
 public:
     Inventory(PlayerTasks& tasks, rp::infrastructure::InventoryGateway& inventory, Spots& spots, Dialogs& dialogs,
-              Panels& panels, Interaction& interaction, Hud& hud, Doors& doors, Respawn& respawn, RoleplayChat& chat)
+              Panels& panels, Interaction& interaction, Hud& hud, Doors& doors, Respawn& respawn, RoleplayChat& chat,
+              PersonalWindow& personal)
         : tasks_(tasks), inventory_(inventory), spots_(spots), dialogs_(dialogs), panels_(panels),
-          interaction_(interaction), hud_(hud), doors_(doors), respawn_(respawn), chat_(chat) {}
+          interaction_(interaction), hud_(hud), doors_(doors), respawn_(respawn), chat_(chat), personal_(personal) {}
 
     void attach() override {
+        personal_.add({"bag", "Mochila", 0, {}, [this](IPlayer&, rp::core::SessionTicket t) { load(t); }});
         tasks_.core.getPlayers().getPlayerChangeDispatcher().addEventHandler(this);
         tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
         interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
             if (const auto* item = rp::domain::itemAt(ground_, Doors::spotOf(player))) {
+                const auto here = Doors::spotOf(player);
+                const float dx = here.x - item->at.x, dy = here.y - item->at.y, dz = here.z - item->at.z;
                 options.push_back({"Recoger " + item->name,
                                    [this, id = item->id](IPlayer& p, rp::core::SessionTicket t) { pickUp(p, t, id); },
-                                   rp::domain::Role::Primary, rp::domain::priority::kGround});
+                                   rp::domain::Role::Primary, rp::domain::priority::kGround,
+                                   std::sqrt(dx * dx + dy * dy + dz * dz)});
             }
-            if (const auto* door = doors_.shopAround(player)) {
-                // A shop with a counter opens by walking up to it; without one, a tap is the way.
-                const bool counter = rp::domain::counterOf(door->inside.interior) != nullptr;
-                options.push_back({"Tienda: " + door->name, [this, id = door->id](IPlayer&, rp::core::SessionTicket t) {
-                                       openShop(t, id);
-                                   }, counter ? rp::domain::Role::Secondary : rp::domain::Role::Primary,
-                                   rp::domain::priority::kShop});
-            }
-            options.push_back({"Mochila", [this](IPlayer&, rp::core::SessionTicket t) { open(t); }, rp::domain::Role::General});
         });
     }
 
@@ -72,13 +70,16 @@ public:
 
     void onPlayerKeyStateChange(IPlayer& player, uint32_t newKeys, uint32_t oldKeys) override {
         const bool pressed = (newKeys & Key::NO) && !(oldKeys & Key::NO);
-        if (!pressed || player.getState() != PlayerState_OnFoot) return;
-        if (const auto ticket = tasks_.inWorld(player.getID())) open(*ticket);
+        if (!pressed || (player.getState() != PlayerState_OnFoot && player.getState() != PlayerState_Driver)) return;
+        // On foot beside a vehicle, or at its wheel, N opens its card; anywhere else, the bag.
+        if (const auto ticket = tasks_.inWorld(player.getID())) {
+            personal_.go(player, *ticket, personal_.landingFor(player, *ticket));
+        }
     }
 
     bool onPlayerCommandText(IPlayer& player, StringView message) override {
         if (std::string_view(message.data(), message.size()) != "/inv") return false;
-        if (const auto ticket = tasks_.inWorld(player.getID())) open(*ticket);
+        if (const auto ticket = tasks_.inWorld(player.getID())) personal_.go(player, *ticket, "bag");
         return true;
     }
 
@@ -92,9 +93,10 @@ private:
         return tasks_.sessions.find(ticket)->characterId();
     }
 
+    // The shop's window (it replaces the N window while open).
     static constexpr float kLeft = 153.0f, kTop = 110.0f, kWidth = 334.0f;
 
-    void open(rp::core::SessionTicket ticket) {
+    void load(rp::core::SessionTicket ticket) {
         tasks_.run(ticket,
             [this, who = credentials(ticket), character = characterOf(ticket)] {
                 return inventory_.inventory(who, character);
@@ -104,43 +106,62 @@ private:
             });
     }
 
-    /// The bag as a grid; picking a card shows what can be done with it.
+    /// The bag section: the bag as a grid (picking a card shows what can be done with it) with
+    /// the chosen one at its right and, only when there is something, "Aquí" at the foot: what
+    /// the place or what you are doing offers. All of it comes from the providers' roles.
     void showBag(IPlayer& player, std::vector<rp::domain::Item> items, int chosen) {
         namespace theme = rp::domain::theme;
+        namespace screen = rp::domain::screen;
         if (chosen >= static_cast<int>(items.size())) chosen = 0;
-        panels_.show(player, [&](Panels::Canvas& canvas) {
-            canvas.window({kLeft, kTop, kWidth, 214.0f}, "MOCHILA",
-                          [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); });
+        std::vector<Option> here;
+        if (const auto ticket = tasks_.inWorld(player.getID())) {
+            here = interaction_.ofRole(player, *ticket, rp::domain::Role::Secondary);
+        }
+        if (here.size() > screen::kHereMax) here.resize(screen::kHereMax);
+        const rp::domain::Rect side = screen::kSide;
+        personal_.show(player, "bag", [&](Panels::Canvas& canvas) {
             itemGrid(
-                canvas, {kLeft + 6.0f, kTop + 26.0f}, items, chosen,
+                canvas, {screen::kGrid.x, screen::kGrid.y}, items, chosen,
                 [](const rp::domain::Item& i) { return "x" + std::to_string(i.quantity); },
                 [this, items](int i) -> Click {
                     return [this, items, i](IPlayer& p, rp::core::SessionTicket) { showBag(p, items, i); };
                 });
-            const float bar = kTop + 162.0f;
             if (items.empty()) {
-                canvas.text({kLeft + kWidth / 2.0f, bar + 14.0f},
-                            "No llevas nada. En las tiendas hay comida y mas.", 1.1f, theme::kMuted,
-                            TextDrawAlignment_Center);
-                return;
+                canvas.text({side.x, side.y + 4.0f}, "No llevas nada.", 1.0f, theme::kMuted);
+                canvas.text({side.x, side.y + 16.0f}, "En las tiendas hay", 0.9f, theme::kMuted);
+                canvas.text({side.x, side.y + 26.0f}, "comida y más.", 0.9f, theme::kMuted);
+            } else {
+                const rp::domain::Item item = items[chosen];
+                canvas.heading({side.x, side.y + 4.0f}, theme::fit(item.name, 16), 1.0f, theme::kText);
+                float y = side.y + 24.0f;
+                if (item.usable) {
+                    canvas.button({side.x, y, side.w, 20.0f}, "USAR", theme::kGold, theme::kPanel,
+                                  [this, key = item.key](IPlayer&, rp::core::SessionTicket t) { use(t, key); });
+                }
+                y += 26.0f;
+                canvas.button({side.x, y, side.w, 20.0f}, "DAR", theme::kCardChosen, theme::kText,
+                              [this, item](IPlayer& p, rp::core::SessionTicket) { chooseReceiver(p, item); });
+                y += 26.0f;
+                canvas.button({side.x, y, side.w, 20.0f}, "TIRAR", theme::kCard, theme::kDanger,
+                              [this, key = item.key](IPlayer& p, rp::core::SessionTicket t) { drop(p, t, key); });
             }
-            const rp::domain::Item item = items[chosen];
-            canvas.heading({kLeft + 8.0f, bar + 3.0f}, item.name, 1.4f, theme::kText);
-            const float y = bar + 24.0f;
-            if (item.usable) {
-                canvas.button({kLeft + 6.0f, y, 100.0f, 20.0f}, "USAR", theme::kGold, theme::kPanel,
-                              [this, key = item.key](IPlayer&, rp::core::SessionTicket t) { use(t, key); });
+            if (here.empty()) return;
+            canvas.text({screen::kPersonal.x + 8.0f, screen::kPersonal.y + screen::kHereLabelY}, "AQUÍ", 0.9f,
+                        theme::kGold);
+            for (std::size_t i = 0; i < here.size(); ++i) {
+                // What it does starts after the window is gone: it may open another one.
+                canvas.button(screen::hereButton(i), here[i].label, theme::kCardChosen, theme::kText,
+                              [this, run = here[i].run](IPlayer& p, rp::core::SessionTicket t) {
+                                  personal_.close(p);
+                                  run(p, t);
+                              });
             }
-            canvas.button({kLeft + 117.0f, y, 100.0f, 20.0f}, "DAR", theme::kCardChosen, theme::kText,
-                          [this, item](IPlayer& p, rp::core::SessionTicket) { chooseReceiver(p, item); });
-            canvas.button({kLeft + 228.0f, y, 100.0f, 20.0f}, "TIRAR", theme::kCard, theme::kDanger,
-                          [this, key = item.key](IPlayer& p, rp::core::SessionTicket t) { drop(p, t, key); });
         });
     }
 
-    /// Shows the bag again with what is left, if it is still open.
+    /// Shows the bag again with what is left, if it is still what is on screen.
     void refreshBag(IPlayer& player, rp::core::SessionTicket ticket) {
-        if (panels_.isOpen(player)) open(ticket);
+        if (personal_.shows(player, "bag")) load(ticket);
     }
 
     void chooseReceiver(IPlayer& player, const rp::domain::Item& item) {
@@ -317,6 +338,16 @@ private:
             PlayerTasks::fail(player, "Ya no estás en la tienda.");
             return;
         }
+        // The panel can stay open while walking off: buying is done at the counter.
+        const auto* counter = rp::domain::counterOf(door->inside.interior);
+        const Vector3 here = player.getPosition();
+        const float dx = here.x - (counter ? counter->x : 0.0f), dy = here.y - (counter ? counter->y : 0.0f),
+                    dz = here.z - (counter ? counter->z : 0.0f);
+        if (!counter || dx * dx + dy * dy + dz * dz > rp::domain::kShopTradeReach * rp::domain::kShopTradeReach) {
+            panels_.close(player);
+            PlayerTasks::fail(player, "Acércate al mostrador.");
+            return;
+        }
         tasks_.run(ticket,
             [this, buying, who = credentials(ticket), character = characterOf(ticket), doorId, key] {
                 return inventory_.trade(buying, who, character, doorId, key);
@@ -349,7 +380,7 @@ private:
         std::vector<Spots::Def> defs;
         for (const auto& item : ground_) {
             Spots::Def def;
-            def.label = rp::domain::spotText(item.name, "[Y] Recoger");
+            def.label = rp::domain::spotText(item.name, "[F] Recoger");
             def.position = {item.at.x, item.at.y, item.at.z};
             def.world = item.at.virtualWorld;
             def.model = item.model;
@@ -367,14 +398,13 @@ private:
             const auto* counter = door.shop ? rp::domain::counterOf(door.inside.interior) : nullptr;
             if (!counter) continue;
             Spots::Def def;
-            def.label = rp::domain::spotText(counter->title, "Párate aquí: comprar o vender");
+            def.label = rp::domain::spotText(counter->title, "[F] Comprar o vender");
             def.position = {counter->x, counter->y, counter->z};
             def.interior = door.inside.interior;
             def.world = door.inside.virtualWorld;
             def.labelRange = 8.0f;
-            def.radius = 1.8f;
-            def.exitRadius = 2.6f;
-            def.onEnter = [this, id = door.id](IPlayer&, rp::core::SessionTicket t) { openShop(t, id); };
+                        def.action = "Comprar o vender";
+            def.use = [this, id = door.id](IPlayer&, rp::core::SessionTicket t) { openShop(t, id); };
             defs.push_back(std::move(def));
         }
         spots_.set("shops", std::move(defs));
@@ -390,6 +420,7 @@ private:
     Doors& doors_;
     Respawn& respawn_;
     RoleplayChat& chat_;
+    PersonalWindow& personal_;
     std::vector<rp::domain::GroundItem> ground_;
     unsigned shopsSeen_ = 0;
     TimePoint nextRefresh_{};

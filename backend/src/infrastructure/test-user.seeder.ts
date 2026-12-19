@@ -12,13 +12,24 @@ export const TEST_USERS = [
   { username: 'Prueba2', password: 'prueba123', character: 'Ana_Prueba', staffLevel: 0 },
 ];
 
-/// Two doors next to where new characters appear, to have something to try.
-export const TEST_DOORS = [
+/// In front of the airport, one door to every interior there is.
+const DOOR_Y = -2333.5;
+const DOOR_Z = 13.55;
+export const TEST_DOORS: { name: string; x: number; interior: string; price: number; owner?: string }[] = [
+  { name: 'Casa de Ana', x: 1621.0, interior: 'Casa de Sweet', price: 800, owner: TEST_USERS[1].character }, // locked
+  { name: 'Casa pequeña', x: 1629.0, interior: 'Casa de Ryder', price: 800 },
+  { name: 'Casa de prueba', x: 1636.0, interior: 'Casa de CJ', price: 1500 },
   { name: 'Bar del Aeropuerto', x: 1650.0, interior: 'Bar', price: 0 },
-  { name: 'Casa de prueba', x: 1634.0, interior: 'Casa de CJ', price: 1500 },
-  { name: 'Súper del Aeropuerto', x: 1658.0, interior: 'Tienda 24/7', price: 0 },
-  { name: 'Ropa del Aeropuerto', x: 1666.0, interior: 'Tienda de ropa', price: 0 },
+  { name: 'Súper del Aeropuerto', x: 1656.0, interior: 'Tienda 24/7', price: 0 },
+  { name: 'Ropa del Aeropuerto', x: 1671.0, interior: 'Tienda de ropa', price: 0 },
+  { name: 'Armas del Aeropuerto', x: 1676.0, interior: 'Tienda de armas', price: 0 },
+  { name: 'Pizzería del Aeropuerto', x: 1681.0, interior: 'Pizzería', price: 0 },
+  { name: 'Hamburguesas del Aeropuerto', x: 1686.0, interior: 'Hamburguesería', price: 0 },
+  { name: 'Gimnasio del Aeropuerto', x: 1691.0, interior: 'Gimnasio', price: 0 },
+  { name: 'Oficinas del Aeropuerto', x: 1696.0, interior: 'Oficinas', price: 0 },
+  { name: 'Comisaría del Aeropuerto', x: 1701.0, interior: 'Comisaría', price: 0 },
 ];
+export const TEST_DOOR_SPOTS = TEST_DOORS.map((d) => ({ name: d.name, x: d.x, y: DOOR_Y, z: DOOR_Z }));
 
 /// Development only (SEED_TEST_USER=true): keeps a known account to try the server.
 @Injectable()
@@ -77,25 +88,48 @@ export class TestUserSeeder implements OnApplicationBootstrap {
       );
     }
 
-    for (const door of TEST_DOORS) {
-      const inside = INTERIORS[door.interior];
-      await this.db.query(
-        `INSERT INTO doors (name, out_x, out_y, out_z, out_angle, in_x, in_y, in_z, in_angle, in_interior, price, interior_name)
-         SELECT $1::varchar, $2, -2335.0, 13.54, 0, $3, $4, $5, $6, $7, $8, $9
-         WHERE NOT EXISTS (SELECT 1 FROM doors WHERE name = $1::varchar)`,
-        [door.name, door.x, inside.x, inside.y, inside.z, inside.angle, inside.interior, door.price, door.interior],
-      );
-    }
+    await this.doorsAndThings();
+
+    // Something in the trunk of their car, to take out.
+    await this.db.query(
+      `INSERT INTO vehicle_trunk (vehicle_id, item, quantity)
+       SELECT v.id, i.item, i.quantity FROM vehicles v JOIN characters c ON c.id = v.owner_character_id,
+         (VALUES ('soda', 2), ('medkit', 1)) AS i(item, quantity)
+       WHERE c.name = $1 AND v.model_key = 'premier'
+       ON CONFLICT DO NOTHING`,
+      [TEST_USERS[0].character],
+    );
 
     // The airport shop starts nearly empty, so there is a truckload to take to it.
     await this.db.query(
       `INSERT INTO shop_stock (door_id, units) SELECT id, 6 FROM doors WHERE name = $1
        ON CONFLICT (door_id) DO UPDATE SET units = 6, updated_at = NOW()`,
-      [TEST_DOORS[2].name],
+      ['Súper del Aeropuerto'],
     );
 
     await this.errandInProgress();
     await this.goalProgress();
+  }
+
+  /// The doors, always where TEST_DOORS says (older databases had them elsewhere). Nothing lies
+  /// behind them any more; the delete cleans the items that older starts left for ever.
+  private async doorsAndThings() {
+    await this.db.query("DELETE FROM ground_items WHERE dropped_at = 'infinity'");
+    for (const door of TEST_DOORS) {
+      const inside = INTERIORS[door.interior];
+      await this.db.query(
+        `INSERT INTO doors (name, out_x, out_y, out_z, out_angle, in_x, in_y, in_z, in_angle, in_interior, price,
+                            interior_name, owner_character_id, locked)
+         SELECT $1::varchar, $2, $3, $4, 0, $5, $6, $7, $8, $9, $10, $11,
+                (SELECT id FROM characters WHERE name = $12::varchar), $12::varchar IS NOT NULL
+         WHERE NOT EXISTS (SELECT 1 FROM doors WHERE name = $1::varchar)`,
+        [door.name, door.x, DOOR_Y, DOOR_Z, inside.x, inside.y, inside.z, inside.angle, inside.interior, door.price,
+          door.interior, door.owner ?? null],
+      );
+      await this.db.query('UPDATE doors SET out_x = $2, out_y = $3, out_z = $4 WHERE name = $1', [
+        door.name, door.x, DOOR_Y, DOOR_Z,
+      ]);
+    }
   }
 
   /// The first one comes in with an errand on its second step (the fish are caught,
@@ -126,12 +160,13 @@ export class TestUserSeeder implements OnApplicationBootstrap {
   }
 
   /// Some of the week's city goal already done by the first one, so the board shows a bar that moves.
+  /// Dated before today's errands were handed out: it must not finish one of them without paying it.
   private async goalProgress() {
     const [first] = (await this.db.query<{ id: string }>('SELECT id FROM characters WHERE name = $1', [TEST_USERS[0].character])).rows;
     const state = await goalState(this.db, first.id, cityDay());
     if (state.mine > 0) return;
     const [kind, weight] = Object.entries(state.goal.weights)[0] as [FactKind, number];
-    await this.db.query("INSERT INTO facts (character_id, kind, amount, night, weather) VALUES ($1, $2, $3, false, 'clear')", [
+    await this.db.query("INSERT INTO facts (character_id, kind, amount, night, weather, created_at) VALUES ($1, $2, $3, false, 'clear', NOW() - INTERVAL '1 minute')", [
       first.id,
       kind,
       Math.max(1, Math.ceil(state.goal.minimum / 2 / weight)),

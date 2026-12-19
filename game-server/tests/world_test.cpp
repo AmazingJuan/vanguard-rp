@@ -120,3 +120,34 @@ TEST(Fishing, TheCardSaysSpeciesWeightAndSizeAndHighlightsRecords) {
     EXPECT_EQ(mine.title, "¡Récord personal!");
     EXPECT_EQ(rp::domain::catchCard("Atún", 30000, "grande", true, true).title, "¡Récord de la ciudad!");
 }
+
+TEST(VehicleCard, TheEngineLightsAndBonnetAreForTheDriverWithTheKey) {
+    using namespace rp::domain;
+    const Wheel full{true, true, true};
+    for (const Part part : {Part::Engine, Part::Lights, Part::Bonnet}) {
+        EXPECT_EQ(partDenial(part, full, true), "");
+        EXPECT_EQ(partDenial(part, {false, true, true}, true), "Ponte al volante");
+        EXPECT_EQ(partDenial(part, {true, false, true}, false), "No tienes la llave");
+    }
+    // No fuel stops starting the engine, not switching it off, and never the lights.
+    EXPECT_EQ(partDenial(Part::Engine, {true, true, false}, true), "No le queda gasolina");
+    EXPECT_EQ(partDenial(Part::Engine, {true, true, false}, false), "");
+    EXPECT_EQ(partDenial(Part::Lights, {true, true, false}, true), "");
+    EXPECT_EQ(partLabel(Part::Engine, false), "Motor: no");
+    EXPECT_EQ(partLabel(Part::Bonnet, true), "Capó: sí");
+}
+
+TEST(VehicleCard, ALockedVehicleOnlySendsAwayWhoComesInFromOutside) {
+    using rp::domain::sendsAway;
+    EXPECT_TRUE(sendsAway(true, false));    // the owner too, if the doors are shut
+    EXPECT_FALSE(sendsAway(true, true));    // locking from inside, or changing seat
+    EXPECT_FALSE(sendsAway(false, false));
+    EXPECT_FALSE(sendsAway(false, true));
+}
+
+TEST(VehicleCard, ButtonLabelsCarryThePrice) {
+    using namespace rp::domain;
+    EXPECT_EQ(vehicleButtonLabel({VehicleAction::Refuel, 105}), "Repostar $105");
+    EXPECT_EQ(vehicleButtonLabel({VehicleAction::Sell, 2250}), "Vender $2250");
+    EXPECT_EQ(vehicleButtonLabel({VehicleAction::Unlock, 0}), "Abrir seguros");
+}

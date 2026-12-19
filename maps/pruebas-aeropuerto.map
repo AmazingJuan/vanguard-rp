@@ -1,0 +1,22 @@
+// Carteles del modo de pruebas (AIRPORT_TEST=true). Con el modo apagado este archivo no se carga.
+// Dicen qué probar en cada sitio; los sitios y las puertas los ponen el backend y el juego.
+
+CreateDynamic3DTextLabel("{F2C14E}Zona de pruebas\n{FFFFFF}Oeste: pesca, almacén, reparto y casas\nAquí al lado: tiendas e interiores\nEste: concesionario, gasolinera, taller y depósito", -1, 1642.0, -2331.5, 15.60, 30.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
+CreateDynamic3DTextLabel("{F2C14E}Pesca\n{FFFFFF}[F] Lanzar el sedal. No hay agua: es solo para probar", -1, 1592.0, -2329.0, 14.90, 14.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
+CreateDynamic3DTextLabel("{F2C14E}Reaparición\n{FFFFFF}/matarme te trae aquí y cobra el hospital", -1, 1645.0, -2330.0, 14.60, 8.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
+CreateDynamic3DTextLabel("{F2C14E}Repostar\n{FFFFFF}Vehículo al lado, N, Este vehículo", -1, 1725.0, -2324.0, 15.20, 14.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
+CreateDynamic3DTextLabel("{F2C14E}Reparar\n{FFFFFF}Choca el vehículo, tráelo y N, Este vehículo", -1, 1737.0, -2324.0, 15.20, 14.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
+
+// Dentro de los interiores (mundo -1: vale para cualquier puerta que lleve a ellos).
+CreateDynamic3DTextLabel("{F2C14E}Casa de CJ\n{FFFFFF}Casa en venta: cómprala desde la puerta (N)", -1, 2496.1, -1694.6, 1015.94, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 3);
+CreateDynamic3DTextLabel("{F2C14E}Casa de Ryder\n{FFFFFF}Casa en venta: llave, copias y venta con N en la puerta", -1, 2466.3, -1698.3, 1014.71, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 2);
+CreateDynamic3DTextLabel("{F2C14E}Casa de Sweet\n{FFFFFF}Casa de Ana: cerrada; entra con Prueba2", -1, 2527.5, -1679.1, 1016.70, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 1);
+CreateDynamic3DTextLabel("{F2C14E}Tienda 24/7\n{FFFFFF}Compra y vende en la caja", -1, -25.9, -183.4, 1004.75, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 17);
+CreateDynamic3DTextLabel("{F2C14E}Tienda de armas\n{FFFFFF}Compra en el mostrador", -1, 286.1, -38.1, 1002.77, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 1);
+CreateDynamic3DTextLabel("{F2C14E}Tienda de ropa\n{FFFFFF}Pruébate ropa en el probador", -1, 207.7, -108.8, 1006.33, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 15);
+CreateDynamic3DTextLabel("{F2C14E}Pizzería\n{FFFFFF}Compra en la caja", -1, 372.4, -130.8, 1002.69, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 5);
+CreateDynamic3DTextLabel("{F2C14E}Hamburguesería\n{FFFFFF}Compra en la caja", -1, 364.6, -73.3, 1002.71, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 10);
+CreateDynamic3DTextLabel("{F2C14E}Bar\n{FFFFFF}Compra en la barra", -1, 502.3, -70.2, 999.96, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 11);
+CreateDynamic3DTextLabel("{F2C14E}Gimnasio\n{FFFFFF}Solo visita: aún no tiene uso propio", -1, 772.1, -1.4, 1001.93, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 5);
+CreateDynamic3DTextLabel("{F2C14E}Oficinas\n{FFFFFF}Solo visita: aún no tiene uso propio", -1, 382.3, 173.8, 1009.58, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 3);
+CreateDynamic3DTextLabel("{F2C14E}Comisaría\n{FFFFFF}Solo visita: aún no tiene uso propio", -1, 246.8, 64.7, 1004.84, 10.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, -1, 6);

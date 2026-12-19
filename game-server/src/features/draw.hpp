@@ -61,14 +61,16 @@ inline int text(IPlayerTextDrawData& draws, Vector2 at, std::string_view utf8, f
     return finish(d);
 }
 
-/// A turning-table view of a game model.
-inline int model(IPlayerTextDrawData& draws, Rect at, int modelId, std::uint32_t background, bool clickable) {
+/// A turning-table view of a game model. `zoom` above 1 shows it from further away (for buildings).
+inline int model(IPlayerTextDrawData& draws, Rect at, int modelId, std::uint32_t background, bool clickable,
+                 float zoom = 1.0f, int colour = 1) {
     IPlayerTextDraw* d = draws.create({at.x, at.y}, modelId);
     if (!d) return -1;
     d->setTextSize({at.w, at.h})
         .setPreviewModel(modelId)
         .setPreviewRotation({-18.0f, 0.0f, 35.0f})
-        .setPreviewZoom(1.0f)
+        .setPreviewVehicleColour(colour, colour)  // unset, the client picks a random one each time
+        .setPreviewZoom(zoom)
         .setColour(Colour::White())
         .setBackgroundColour(rgba(background))
         .setSelectable(clickable);

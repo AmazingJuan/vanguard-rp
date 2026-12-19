@@ -82,10 +82,10 @@ private:
             if (before == GuideStep::Depot) gps_.clear(player);
             if (before != GuideStep::Done) {
                 hud_.notice(player, "Ya conoces lo básico");
-                PlayerTasks::say(player, "Listo. Mantén Y junto a alguien para saludar. Dudas: /duda; aquí cerca: /ayuda.",
+                PlayerTasks::say(player, "Listo. F: usar lo que tienes cerca (también saludar a quien esté a tu lado). Dudas: /duda; aquí cerca: /ayuda.",
                                  theme::kGold);
             } else if (first || repeat) {
-                PlayerTasks::say(player, "Y: toca para puertas, hablar y recoger; mantén para más. Los trabajos se abren al pisar su icono. N: mochila. /ayuda y /duda.",
+                PlayerTasks::say(player, "F: usar lo que tienes cerca. N: tu mochila y menú. /ayuda y /duda.",
                                  theme::kMuted);
             }
             return;
@@ -101,7 +101,7 @@ private:
         const bool toDepot = step == GuideStep::Depot || (step == GuideStep::Deliver && !carrying);
         if (toDepot) {
             gps_.guideTo(player, {"Central de reparto", Delivery::depot()}, [](IPlayer& arrived) {
-                PlayerTasks::say(arrived, "Párate en el icono de la central: se abre solo la ventana de pedidos.", rp::domain::theme::kGold);
+                PlayerTasks::say(arrived, "Pulsa F junto al icono de la central: ahí eliges el pedido.", rp::domain::theme::kGold);
             });
         }
     }

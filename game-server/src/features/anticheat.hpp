@@ -109,7 +109,7 @@ private:
             });
         if (out) {
             PlayerTasks::fail(player, "El anticheat te expulsó del servidor.");
-            tasks_.kickSoon(*ticket);
+            tasks_.kickSoon(*ticket, "anticheat");
         }
     }
 
