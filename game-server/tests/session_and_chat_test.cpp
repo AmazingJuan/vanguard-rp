@@ -10,7 +10,6 @@
 #include "core/session_registry.hpp"
 #include "domain/systems/chat_system.hpp"
 #include "domain/chat_command.hpp"
-#include "domain/save_rules.hpp"
 #include "domain/text_encoding.hpp"
 
 TEST(PlayerSessionTest, EnforcesValidStateTransitions) {
@@ -100,17 +99,6 @@ TEST(TextEncodingTest, ConvertsSpanishTextBothWays) {
     EXPECT_EQ(rp::domain::utf8ToClient(utf8), client);
     EXPECT_EQ(rp::domain::clientToUtf8(client), utf8);
     EXPECT_EQ(rp::domain::utf8ToClient("a €"), "a ?");
-}
-
-TEST(SaveRulesTest, DeadCharactersWakeUpAtTheHospital) {
-    const rp::domain::CharacterState dying{0.f, 50.f, 1.f, 2.f, 3.f, 90.f, 5, 7};
-    const auto saved = rp::domain::stateToSave(dying, true);
-    EXPECT_EQ(saved.health, 100.f);
-    EXPECT_EQ(saved.armor, 0.f);
-    EXPECT_EQ(saved.interior, 0);
-
-    const rp::domain::CharacterState alive{80.f, 50.f, 1.f, 2.f, 3.f, 90.f, 5, 7};
-    EXPECT_EQ(rp::domain::stateToSave(alive, false).x, 1.f);
 }
 
 TEST(ChatCommandTest, ParsesRoleplayCommands) {

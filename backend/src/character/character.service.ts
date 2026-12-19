@@ -1,17 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from '../infrastructure/database.service';
+import { Status } from '../common/status';
+import { HOSPITAL, MAX_CHARACTERS, STARTING_SKIN } from './character.rules';
 
-const STATUS_OK = 1;
-const STATUS_ALREADY_EXISTS = 3;
-const STATUS_NOT_FOUND = 5;
-const STATUS_VALIDATION_ERROR = 6;
-
-const RP_NAME_REGEX = /^[A-Z][a-z]+_[A-Z][a-z]+$/;
+const RP_NAME_REGEX = /^(?=.{3,24}$)[A-Z][a-z]+_[A-Z][a-z]+$/;
 
 export interface CharacterState {
   characterId: string;
   health: number;
   armor: number;
+  dead?: boolean;
   transform?: {
     position?: { x: number; y: number; z: number };
     angle?: number;
@@ -40,7 +38,8 @@ export class CharacterService {
     );
 
     return {
-      status: STATUS_OK,
+      status: Status.OK,
+      canCreate: res.rows.length < MAX_CHARACTERS,
       characters: res.rows.map((r) => ({
         id: r.id,
         name: r.name,
@@ -51,50 +50,58 @@ export class CharacterService {
     };
   }
 
-  async createCharacter(accountId: string, name: string, skinId: number) {
+  async createCharacter(accountId: string, name: string) {
     if (!RP_NAME_REGEX.test(name)) {
       return {
-        status: STATUS_VALIDATION_ERROR,
-        message: 'Name must follow Nombre_Apellido format',
+        status: Status.VALIDATION_ERROR,
+        message: 'El nombre debe tener el formato Nombre_Apellido (máximo 24 letras)',
       };
     }
 
-    const exists = await this.db.query(
-      'SELECT id FROM characters WHERE name = $1',
-      [name],
-    );
-    if (exists.rowCount && exists.rowCount > 0) {
-      return {
-        status: STATUS_ALREADY_EXISTS,
-        message: 'Character name already exists',
-      };
+    try {
+      return await this.db.withTransaction(async (client) => {
+        // Locking the account stops parallel requests from passing the limit.
+        await client.query('SELECT 1 FROM accounts WHERE id = $1 FOR UPDATE', [accountId]);
+        const count = await client.query<{ n: string }>(
+          'SELECT COUNT(*) AS n FROM characters WHERE account_id = $1',
+          [accountId],
+        );
+        if (Number(count.rows[0].n) >= MAX_CHARACTERS) {
+          return {
+            status: Status.CHARACTER_LIMIT,
+            message: `Máximo ${MAX_CHARACTERS} personajes por cuenta`,
+          };
+        }
+
+        const inserted = await client.query<{
+          id: string;
+          name: string;
+          skin_id: number;
+          cash: string;
+          bank_balance: string;
+        }>(
+          `INSERT INTO characters (account_id, name, skin_id)
+           VALUES ($1, $2, $3)
+           RETURNING id, name, skin_id, cash, bank_balance`,
+          [accountId, name, STARTING_SKIN],
+        );
+        const row = inserted.rows[0];
+        return {
+          status: Status.OK,
+          message: 'Personaje creado',
+          character: {
+            id: row.id,
+            name: row.name,
+            skinId: row.skin_id,
+            cash: Number(row.cash),
+            bankBalance: Number(row.bank_balance),
+          },
+        };
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code !== '23505') throw err; // unique_violation
+      return { status: Status.ALREADY_EXISTS, message: 'Ese nombre ya existe' };
     }
-
-    const inserted = await this.db.query<{
-      id: string;
-      name: string;
-      skin_id: number;
-      cash: string;
-      bank_balance: string;
-    }>(
-      `INSERT INTO characters (account_id, name, skin_id)
-       VALUES ($1, $2, $3)
-       RETURNING id, name, skin_id, cash, bank_balance`,
-      [accountId, name, skinId],
-    );
-
-    const row = inserted.rows[0];
-    return {
-      status: STATUS_OK,
-      message: 'Character created',
-      character: {
-        id: row.id,
-        name: row.name,
-        skinId: row.skin_id,
-        cash: Number(row.cash),
-        bankBalance: Number(row.bank_balance),
-      },
-    };
   }
 
   async loadCharacter(accountId: string, characterId: string) {
@@ -122,12 +129,12 @@ export class CharacterService {
     );
 
     if (res.rowCount === 0) {
-      return { status: STATUS_NOT_FOUND, message: 'Character not found' };
+      return { status: Status.NOT_FOUND, message: 'Character not found' };
     }
 
     const row = res.rows[0];
     return {
-      status: STATUS_OK,
+      status: Status.OK,
       message: 'Loaded',
       character: {
         id: row.id,
@@ -144,12 +151,18 @@ export class CharacterService {
           interior: row.interior,
           virtualWorld: row.virtual_world,
         },
+        respawn: HOSPITAL,
       },
     };
   }
 
   async saveCharacterState(accountId: string, data: CharacterState) {
-    const pos = data.transform?.position;
+    // Dead (or at zero health): wake up at the hospital instead of dying again on login.
+    const dead = data.dead || data.health <= 0;
+    const transform = dead ? HOSPITAL : data.transform;
+    const health = dead ? 100 : Math.min(data.health, 100);
+    const armor = dead ? 0 : Math.min(Math.max(data.armor, 0), 100);
+    const pos = transform?.position;
     const res = await this.db.query(
       `UPDATE characters
        SET health = $1,
@@ -163,19 +176,19 @@ export class CharacterService {
            updated_at = NOW()
        WHERE id = $9 AND account_id = $10`,
       [
-        data.health,
-        data.armor,
+        health,
+        armor,
         pos?.x ?? null,
         pos?.y ?? null,
         pos?.z ?? null,
-        data.transform?.angle ?? null,
-        data.transform?.interior ?? null,
-        data.transform?.virtualWorld ?? null,
+        transform?.angle ?? null,
+        transform?.interior ?? null,
+        transform?.virtualWorld ?? null,
         data.characterId,
         accountId,
       ],
     );
 
-    return { status: res.rowCount ? STATUS_OK : STATUS_NOT_FOUND };
+    return { status: res.rowCount ? Status.OK : Status.NOT_FOUND };
   }
 }

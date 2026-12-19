@@ -1,0 +1,50 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rp_user
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: rp_db
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U rp_user -d rp_db"
+          --health-interval 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://rp_user:ci@localhost:5432/rp_db
+      GRPC_SHARED_SECRET: ci-only-secret-0123456789
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Tests against a running backend
+        run: |
+          node dist/main > backend.log 2>&1 &
+          for i in $(seq 30); do (exec 3<>/dev/tcp/127.0.0.1/50051) 2>/dev/null && break; sleep 1; done
+          npm test || { cat backend.log; exit 1; }
+
+  game:
+    # Docker's seccomp profile on 26.04 runners breaks DNS in 32-bit containers.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      # Compiles the 32-bit component and runs the C++ tests.
+      - run: docker build -f game-server/docker/Dockerfile .

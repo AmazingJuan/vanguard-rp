@@ -4,7 +4,7 @@ Monorepo de arquitectura desacoplada en 3 capas:
 
 - `proto/`: Contratos gRPC compartidos (`auth`, `character`, `common`).
 - `game-server/`: Componente C++20 para `open.mp` (32 bits), con `AsyncDispatcher`, sesiones y lógica de dominio testeable.
-- `backend/`: Servicio NestJS (gRPC `:50051`) con `argon2`, PostgreSQL y Redis.
+- `backend/`: Servicio NestJS (gRPC `:50051`) con `argon2` y PostgreSQL.
 - `infra/`: Docker Compose con todo el entorno.
 
 ## Arranque rápido
@@ -13,7 +13,7 @@ Solo hace falta Docker.
 
 ```bash
 git submodule update --init --recursive
-cp infra/.env.example infra/.env   # rellenar las tres claves (openssl rand -hex 24)
+cp infra/.env.example infra/.env   # rellenar las dos claves (openssl rand -hex 24)
 cd infra
 docker compose up -d --build
 ```
@@ -21,8 +21,9 @@ docker compose up -d --build
 El servidor queda en `localhost:7777` (UDP) y no se anuncia en la lista pública.
 En los logs (`docker compose logs game`) debe aparecer `[rp] pong from NestJS backend`.
 
-Las tablas de `backend/migrations/001_init.sql` se crean al iniciar Postgres por primera vez.
-Si ya tenías el volumen de una versión anterior, sus credenciales no cambian al editar `.env`.
+El backend aplica al arrancar los archivos pendientes de `backend/migrations/` (en orden de nombre).
+Para cambiar el esquema se añade un archivo nuevo; los ya aplicados no se editan.
+Si ya tenías el volumen de Postgres, sus credenciales no cambian al editar `.env`.
 
 ## Usuario de prueba
 
