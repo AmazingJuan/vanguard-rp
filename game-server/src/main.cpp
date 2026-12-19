@@ -26,6 +26,8 @@
 #include "features/social.hpp"
 #include "features/staff_commands.hpp"
 #include "features/teleport.hpp"
+#include "features/vehicle_menu.hpp"
+#include "features/vehicles.hpp"
 
 namespace {
 
@@ -70,6 +72,8 @@ public:
 
         jobs_ = std::make_unique<rp::infrastructure::JobGateway>(*rpc_);
 
+        vehicleGateway_ = std::make_unique<rp::infrastructure::VehicleGateway>(*rpc_);
+
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
         economy_ = std::make_unique<rp::infrastructure::EconomyGateway>(*rpc_);
@@ -99,6 +103,10 @@ public:
         features_.push_back(std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, pickups_, labels_,
                                                                      *interaction, *hud, *gps));
         features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps));
+        auto cars = std::make_unique<rp::features::Vehicles>(*tasks_, *vehicleGateway_, vehicles_, *hud);
+        features_.push_back(std::make_unique<rp::features::VehicleMenu>(*tasks_, *vehicleGateway_, *cars, pickups_,
+                                                                        labels_, *dialogs, *interaction, *hud, *gps));
+        features_.push_back(std::move(cars));
         features_.push_back(std::make_unique<rp::features::Teleport>(*tasks_, *admin_, *dialogs, *gps));
         features_.push_back(std::move(doors));
         features_.push_back(std::move(inventory));
@@ -173,6 +181,7 @@ private:
     std::unique_ptr<rp::infrastructure::WorldGateway> world_;
     std::unique_ptr<rp::infrastructure::InventoryGateway> inventory_;
     std::unique_ptr<rp::infrastructure::JobGateway> jobs_;
+    std::unique_ptr<rp::infrastructure::VehicleGateway> vehicleGateway_;
     std::unique_ptr<rp::core::AsyncDispatcher> io_;
     std::unique_ptr<rp::features::PlayerTasks> tasks_;
     std::vector<std::unique_ptr<rp::features::Feature>> features_;
