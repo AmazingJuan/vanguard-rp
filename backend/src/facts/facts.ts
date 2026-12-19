@@ -1,4 +1,5 @@
 import { PoolClient } from 'pg';
+import { settle } from '../missions/missions';
 import { levelFor, XP_PER_UNIT } from './level.rules';
 
 /// Things a character has done. Levels, missions and the board are built on them.
@@ -41,5 +42,6 @@ export async function record(
     const now = levelFor(res.rows[0].xp);
     if (now > levelFor(res.rows[0].xp - gained)) progress.notes.push(`¡Subes al nivel ${now}!`);
   }
+  await settle(client, characterId, kind, progress);
   return progress;
 }

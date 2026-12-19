@@ -86,3 +86,17 @@ async function staffPlayer(level) {
 module.exports.player = player;
 module.exports.staffPlayer = staffPlayer;
 module.exports.sql = sql;
+
+/// Pays today's missions to nobody, so that tests counting money are not
+/// surprised by one being completed on the way.
+async function quiet(who) {
+  const { MISSIONS, BONUS_CLAIM, cityDay } = require('../dist/missions/missions.rules');
+  await sql(
+    `INSERT INTO mission_claims (character_id, day, mission, paid)
+     SELECT $1, $2::date, m, 1 FROM unnest($3::text[]) AS m`,
+    [who.characterId, cityDay(), [...MISSIONS.map((m) => m.id), BONUS_CLAIM]],
+  );
+  return who;
+}
+
+module.exports.quiet = quiet;

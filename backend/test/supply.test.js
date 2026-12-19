@@ -1,7 +1,7 @@
 // Needs a running backend and DATABASE_URL (to set shelves and skip waiting times).
 const test = require('node:test');
 const assert = require('node:assert');
-const { supply, economy, inventory, call, player, sql } = require('./support');
+const { supply, economy, inventory, call, player, quiet, sql } = require('./support');
 const { WAREHOUSE, HARVEST_PAY } = require('../dist/supply/supply.rules');
 
 const skip = !process.env.DATABASE_URL;
@@ -27,7 +27,7 @@ test('crates are packed one at a time, at the warehouse', { skip }, async () => 
 });
 
 test('a freight stocks the shop once and is paid once', { skip }, async () => {
-  const me = await player();
+  const me = await quiet(await player());
   const shop = await newShop();
   try {
     await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 0)', [shop]);
@@ -55,7 +55,7 @@ test('a freight stocks the shop once and is paid once', { skip }, async () => {
 });
 
 test('food runs out, and a refused purchase costs nothing', { skip }, async () => {
-  const me = await player();
+  const me = await quiet(await player());
   const shop = await newShop();
   try {
     await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 1)', [shop]);
