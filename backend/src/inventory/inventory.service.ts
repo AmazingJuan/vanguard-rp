@@ -8,6 +8,8 @@ import { DatabaseService } from '../infrastructure/database.service';
 import { CLOTHES_SHOP, OUTFIT_PREFIX, OUTFITS, outfitOf } from './clothes';
 import { GROUND_TTL_MINUTES, itemType, shopOf } from './items';
 import { add, known, lockPockets, remove } from './pockets';
+import { foodAt, stockShop, takeFood } from '../supply/stock';
+import { FOOD } from '../supply/supply.rules';
 
 export interface ItemRequest extends Caller {
   item: string;
@@ -107,9 +109,12 @@ export class InventoryService {
       const { shop, interior } = await this.shopBehind(req.doorId);
       if (interior === CLOTHES_SHOP) return { status: Status.OK, message: '', forSale: await this.outfits(who.id), wanted: [] };
       const carried = await this.carried(who.id);
+      const sellsFood = Object.keys(shop.sells).some((key) => FOOD.includes(key));
       return {
         status: Status.OK,
         message: '',
+        sellsFood,
+        food: sellsFood ? await foodAt(this.db, req.doorId) : 0,
         forSale: Object.entries(shop.sells).map(([key, price]) => {
           const { name, model } = known(key);
           return { key, name, model, price };
@@ -127,6 +132,7 @@ export class InventoryService {
       if (interior === CLOTHES_SHOP) return this.dress(client, me, req.item);
       const price = shop.sells[req.item];
       if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no venden eso');
+      if (FOOD.includes(req.item)) await takeFood(client, req.doorId);
       await add(client, me, req.item);
       const balances = await charge(client, me, price, 'shop_purchase');
       return { cash: balances.cash, itemName: known(req.item).name };
@@ -138,6 +144,8 @@ export class InventoryService {
       const price = (await this.shopBehind(req.doorId)).shop.buys[req.item];
       if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no compran eso');
       await remove(client, me, req.item);
+      // What the shop buys is food for its shelves: fishing feeds the same chain.
+      await stockShop(client, req.doorId, 1);
       const balances = await reward(client, me, price, 'shop_sale');
       return { cash: balances.cash, itemName: known(req.item).name };
     });
