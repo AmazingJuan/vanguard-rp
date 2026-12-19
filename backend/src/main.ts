@@ -10,10 +10,11 @@ async function bootstrap() {
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.GRPC,
     options: {
-      package: ['rp.auth', 'rp.character'],
+      package: ['rp.auth', 'rp.character', 'rp.admin'],
       protoPath: [
         join(protoRoot, 'auth', 'auth.proto'),
         join(protoRoot, 'character', 'character.proto'),
+        join(protoRoot, 'admin', 'admin.proto'),
       ],
       loader: {
         includeDirs: [protoRoot],

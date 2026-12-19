@@ -84,8 +84,8 @@ export class AuthService {
       return failure(Status.TOO_MANY_ATTEMPTS, 'Demasiados intentos. Espera unos minutos');
     }
 
-    const res = await this.db.query<{ id: string; password_hash: string }>(
-      'SELECT id, password_hash FROM accounts WHERE lower(username) = $1',
+    const res = await this.db.query<{ id: string; password_hash: string; banned: boolean }>(
+      'SELECT id, password_hash, COALESCE(ban_until > NOW(), false) AS banned FROM accounts WHERE lower(username) = $1',
       [key],
     );
     const account = res.rows[0];
@@ -93,6 +93,8 @@ export class AuthService {
       return failure(Status.INVALID_CREDENTIALS, 'Contraseña incorrecta');
     }
     this.loginsByAccount.reset(key);
+    // Only told after the right password, so bans cannot be probed by nick.
+    if (account.banned) return failure(Status.BANNED, 'Esta cuenta está suspendida');
 
     const session = await this.openSession(account.id, serverId);
     if (session.status === Status.OK) {
