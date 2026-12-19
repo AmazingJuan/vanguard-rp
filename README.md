@@ -133,6 +133,7 @@ raciones le quedan. El Súper del Aeropuerto arranca casi vacío para probarlo.
 | `/pagar id cantidad` | Entregar efectivo a alguien a tu lado |
 | `/dardinero id cantidad` | Staff: crear dinero (ver `docs/economia.md`) |
 | `/kick id motivo`, `/ban id horas motivo` | Staff: expulsar, suspender |
+| `/reglas`, `/bug texto` | Reglas de la ciudad; avisar de un fallo (`/bugs` para el staff) |
 | `/reportar id motivo` | Avisar al staff (también **Y** junto a la persona) |
 | `/reportes` | Staff: cola de reportes; ir, observar o cerrar |
 | `/espectar id`, `/espectar` | Staff: observar a alguien y volver |
