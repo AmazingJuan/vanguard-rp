@@ -7,9 +7,11 @@
 
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
+#include "features/delivery.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
 #include "features/entry_flow.hpp"
+#include "features/fishing.hpp"
 #include "features/gps.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
@@ -48,6 +50,7 @@ public:
         checkpoints_ = components->queryComponent<ICheckpointsComponent>();
         pickups_ = components->queryComponent<IPickupsComponent>();
         labels_ = components->queryComponent<ITextLabelsComponent>();
+        vehicles_ = components->queryComponent<IVehiclesComponent>();
         io_ = std::make_unique<rp::core::AsyncDispatcher>(4);
         io_->onError([this](const char* what) { core_->printLn("[rp] %s", what); });
         tasks_ = std::make_unique<rp::features::PlayerTasks>(*core_, sessions_, *io_);
@@ -61,6 +64,8 @@ public:
         world_ = std::make_unique<rp::infrastructure::WorldGateway>(*rpc_);
 
         inventory_ = std::make_unique<rp::infrastructure::InventoryGateway>(*rpc_);
+
+        jobs_ = std::make_unique<rp::infrastructure::JobGateway>(*rpc_);
 
         admin_ = std::make_unique<rp::infrastructure::AdminGateway>(*rpc_);
 
@@ -85,6 +90,9 @@ public:
                                                            *interaction, *hud, *gps);
         auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, pickups_, labels_,
                                                                    *dialogs, *interaction, *hud, *doors);
+        features_.push_back(std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, pickups_, labels_,
+                                                                     *interaction, *hud, *gps));
+        features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps));
         features_.push_back(std::move(doors));
         features_.push_back(std::move(inventory));
         features_.push_back(std::make_unique<rp::features::Medical>(*tasks_, *economy_));
@@ -106,6 +114,7 @@ public:
         if (component == checkpoints_) checkpoints_ = nullptr;
         if (component == pickups_) pickups_ = nullptr;
         if (component == labels_) labels_ = nullptr;
+        if (component == vehicles_) vehicles_ = nullptr;
     }
 
     void onTick(Microseconds, TimePoint now) override {
@@ -144,6 +153,7 @@ private:
     ICheckpointsComponent* checkpoints_ = nullptr;
     IPickupsComponent* pickups_ = nullptr;
     ITextLabelsComponent* labels_ = nullptr;
+    IVehiclesComponent* vehicles_ = nullptr;
     rp::core::SessionRegistry sessions_;
     std::unique_ptr<rp::infrastructure::Rpc> rpc_;
     std::unique_ptr<rp::infrastructure::AccountGateway> accounts_;
@@ -152,6 +162,7 @@ private:
     std::unique_ptr<rp::infrastructure::EconomyGateway> economy_;
     std::unique_ptr<rp::infrastructure::WorldGateway> world_;
     std::unique_ptr<rp::infrastructure::InventoryGateway> inventory_;
+    std::unique_ptr<rp::infrastructure::JobGateway> jobs_;
     std::unique_ptr<rp::core::AsyncDispatcher> io_;
     std::unique_ptr<rp::features::PlayerTasks> tasks_;
     std::vector<std::unique_ptr<rp::features::Feature>> features_;

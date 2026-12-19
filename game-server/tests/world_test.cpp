@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "domain/door.hpp"
+#include "domain/fishing.hpp"
 #include "domain/hud_text.hpp"
 #include "domain/item.hpp"
 #include "domain/money_command.hpp"
@@ -54,4 +55,14 @@ TEST(ItemTest, PicksTheClosestThingInReach) {
     };
     EXPECT_EQ(rp::domain::itemAt(items, {10.8f, 10, 3, 0, 0, 0})->id, 2);
     EXPECT_EQ(rp::domain::itemAt(items, {20, 10, 3, 0, 0, 0}), nullptr);
+}
+
+TEST(FishingTest, TheBiteHasAShortWindow) {
+    using namespace std::chrono_literals;
+    const auto now = rp::domain::Cast::Clock::now();
+    const rp::domain::Cast cast(now, 5000ms);
+    EXPECT_EQ(cast.at(now + 4999ms), rp::domain::Cast::Step::Waiting);
+    EXPECT_EQ(cast.at(now + 5000ms), rp::domain::Cast::Step::Bite);
+    EXPECT_EQ(cast.at(now + 6500ms), rp::domain::Cast::Step::Bite);
+    EXPECT_EQ(cast.at(now + 6501ms), rp::domain::Cast::Step::Lost);
 }

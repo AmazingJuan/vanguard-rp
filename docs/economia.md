@@ -10,7 +10,9 @@ y el saldo de un personaje es siempre la suma de sus movimientos (hay una prueba
 | Concesión del staff (`/dardinero`, rango 3) | Hecho |
 | Venta de una propiedad a la ciudad (la mitad del precio) | Hecho |
 | Venta de objetos en tiendas | Hecho |
-| Trabajos (#32, #33) | Pendiente |
+| Reparto: $20 + $0,04 por metro, +10 % por nivel (hasta +50 %) | Hecho |
+| Pesca: $8 el pescado y $35 el grande, al venderlos | Hecho |
+| Otros trabajos (#32, #33) | Pendiente |
 
 ## Por dónde sale
 | Destino | Estado |
@@ -19,6 +21,10 @@ y el saldo de un personaje es siempre la suma de sus movimientos (hay una prueba
 | Gastos médicos al morir ($100, o lo que se tenga) | Hecho |
 | Comida, botiquines, chalecos y herramientas en tiendas | Hecho |
 | Combustible, ropa, alquiler e impuestos | Pendiente |
+
+## Ritmo esperado
+Estimado sobre el papel, sin medir: un reparto deja $40–80 en uno o dos minutos y la pesca unos
+$10 por captura. Como referencia, una casa de $1500 son unos 25 repartos. Revisar con la beta.
 
 ## Reglas
 - Toda operación lleva una clave de idempotencia: repetirla no mueve dinero dos veces.

@@ -99,7 +99,8 @@ public:
         // Dying sends the player to the hospital, not back to where they logged in.
         respawn_.remember(it->second.ticket, data.skin, data.respawn);
         PlayerTasks::say(player, "Bienvenido a Vanguard RP, " + data.name + ".");
-        PlayerTasks::say(player, "Pulsa Y en cualquier momento para ver lo que puedes hacer.");
+        PlayerTasks::say(player, "Pulsa Y para ver lo que puedes hacer donde estás, y N para tu mochila.");
+        PlayerTasks::say(player, "¿Sin plan? Escribe /gps: hay repartos en la central y pesca en el muelle.");
     }
 
 private:

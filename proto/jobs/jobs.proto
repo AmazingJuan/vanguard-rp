@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package rp.jobs;
+
+import "common/types.proto";
+
+// Ways of earning money. The backend picks, times and pays.
+service JobService {
+  rpc StartDelivery (JobRequest) returns (DeliveryResponse);
+  // The delivery in progress, if any.
+  rpc CurrentDelivery (JobRequest) returns (DeliveryResponse);
+  rpc FinishDelivery (JobRequest) returns (PayResponse);
+  rpc CancelDelivery (JobRequest) returns (PayResponse);
+  // Something bit and the person reacted in time.
+  rpc Fish (JobRequest) returns (CatchResponse);
+}
+
+message JobRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  // Where the person is standing.
+  rp.common.Vector3 at = 4;
+}
+
+message DeliveryResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  string destination = 3;
+  rp.common.Vector3 position = 4;
+  int64 pay = 5;
+}
+
+message PayResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  int64 paid = 3;
+  int64 cash = 4;
+  int32 level = 5;
+}
+
+message CatchResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  string item_name = 3;  // empty when the hook came up empty
+  int32 level = 4;
+}
