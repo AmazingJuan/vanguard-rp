@@ -52,7 +52,8 @@ if(BUILD_TESTS)
     if(GTest_FOUND)
         find_package(Threads REQUIRED)
         add_executable(rp_tests tests/session_and_chat_test.cpp tests/world_test.cpp
-                                tests/scenery_test.cpp)
+                                tests/scenery_test.cpp
+                                tests/guide_test.cpp)
         target_link_libraries(rp_tests PRIVATE rp_domain GTest::gtest_main Threads::Threads)
         include(GoogleTest)
         gtest_discover_tests(rp_tests)
