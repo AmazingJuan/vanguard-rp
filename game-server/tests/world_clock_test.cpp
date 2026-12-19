@@ -25,6 +25,20 @@ TEST(WorldClockTest, WeatherIsWorkedOutNotDrawn) {
     EXPECT_EQ(weatherAt(start), weatherAt(start + kWeatherSeconds - 1));
 }
 
+// The backend's tests (clock.test.js) check the same vectors: both sides must agree.
+TEST(WorldClockTest, AgreesWithTheBackend) {
+    const char letters[] = {'C', 'N', 'R', 'F'};
+    std::string slots;
+    for (std::int64_t slot = 0; slot < 48; ++slot) slots += letters[static_cast<int>(weatherOfSlot(slot))];
+    EXPECT_EQ(slots, "CNCCNCRRCCNCCFCCFNNCCCCNCCCNFCCNCCRFNRCCFCCCCCCN");
+    EXPECT_EQ(letters[static_cast<int>(weatherOfSlot(1000000))], 'C');
+    EXPECT_EQ(letters[static_cast<int>(weatherOfSlot(987654321))], 'F');
+    EXPECT_EQ(letters[static_cast<int>(weatherOfSlot(1000000000000))], 'C');
+    EXPECT_EQ(letters[static_cast<int>(weatherOfSlot(9007199254740993))], 'C');
+    EXPECT_EQ(clockText(gameTime(1800000123)), "00:24");
+    EXPECT_EQ(clockText(gameTime(3665)), "12:13");
+}
+
 TEST(WorldClockTest, MostlyClearAndNeverASandstorm) {
     std::map<Weather, int> seen;
     for (std::int64_t slot = 0; slot < 20000; ++slot) {
