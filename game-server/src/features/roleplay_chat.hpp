@@ -43,7 +43,7 @@ public:
         if (input == "/ayuda") {
             PlayerTasks::say(player, "Pulsa Y para ver lo que puedes hacer donde estás.");
             PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g (gritar) /s (susurrar)");
-            PlayerTasks::say(player, "Dinero: /dinero, /pagar id cantidad. Sitios: /gps. Mochila: N");
+            PlayerTasks::say(player, "Dinero: /dinero, /pagar id cantidad. Sitios: /gps. Mochila: N. Trabajos: reparto y pesca (/pescar)");
             return true;
         }
         const auto line = rp::domain::parseChatCommand(input);
