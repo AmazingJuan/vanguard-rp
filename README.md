@@ -34,6 +34,19 @@ Con `SEED_TEST_USER=true` en `infra/.env` existe siempre:
 
 No activarlo en producción: la contraseña es pública.
 
+## En el juego
+
+Al conectar se pide contraseña (o registro si el nick no tiene cuenta) y luego el personaje.
+La posición se guarda al salir y cada 30 segundos.
+
+| Comando | Qué hace |
+|---|---|
+| texto normal | Hablar (20 m) |
+| `/me`, `/do` | Acciones y descripciones |
+| `/g`, `/s` | Gritar (35 m), susurrar (4 m) |
+| `/b` | Fuera de rol, local |
+| `/ayuda` | Lista de comandos |
+
 ## Tests
 
 Los tests C++ se ejecutan al construir la imagen `game`.
