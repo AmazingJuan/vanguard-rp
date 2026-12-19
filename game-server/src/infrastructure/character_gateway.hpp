@@ -59,8 +59,10 @@ public:
                  c.respawn().angle()}};
     }
 
-    void saveCharacter(const rp::domain::Credentials& who, const std::string& characterId,
-                       const rp::domain::CharacterState& state) {
+    /// Besides saving, the backend pays for time played: the answer carries the news.
+    rp::character::SaveCharacterStateResponse saveCharacter(const rp::domain::Credentials& who,
+                                                            const std::string& characterId,
+                                                            const rp::domain::CharacterState& state) {
         rp::character::SaveCharacterStateRequest request;
         request.set_account_id(who.accountId);
         request.set_session_token(who.token);
@@ -79,6 +81,7 @@ public:
         rpc_.call(*stub_, &rp::character::CharacterService::Stub::SaveCharacterState, request,
              response);
         Rpc::requireOk(response.status());
+        return response;
     }
 
 private:

@@ -8,6 +8,7 @@
 #include "domain/character.hpp"
 #include "features/feature.hpp"
 #include "features/player_tasks.hpp"
+#include "features/progress.hpp"
 #include "infrastructure/account_gateway.hpp"
 #include "infrastructure/character_gateway.hpp"
 
@@ -31,9 +32,9 @@ public:
             if (!state) return;
             tasks_.io.dispatch(
                 [this, who = credentials(s), character = s.characterId(), state = *state] {
-                    characters_.saveCharacter(who, character, state);
+                    return characters_.saveCharacter(who, character, state);
                 },
-                [] {});
+                [this, ticket](rp::character::SaveCharacterStateResponse saved) { paid(ticket, saved); });
         });
     }
 
@@ -51,6 +52,15 @@ public:
 
 private:
     static constexpr std::chrono::seconds kSaveEvery{30};
+
+    /// A save that paid for time played says so.
+    void paid(rp::core::SessionTicket ticket, const rp::character::SaveCharacterStateResponse& saved) {
+        if (saved.progress().notes().empty() || !tasks_.sessions.find(ticket)) return;
+        IPlayer* player = tasks_.core.getPlayers().get(ticket.playerId);
+        if (!player) return;
+        showCash(*player, saved.cash());
+        announce(*player, saved.progress());
+    }
 
     static rp::domain::Credentials credentials(const rp::core::PlayerSession& s) {
         return {s.accountId(), s.sessionToken()};
