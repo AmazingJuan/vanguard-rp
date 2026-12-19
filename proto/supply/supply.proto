@@ -22,6 +22,10 @@ message SupplyRequest {
   string character_id = 3;
   // Where the person is standing.
   rp.common.Vector3 at = 4;
+  // Harvest: how well the crate was packed, 0 to 100. It only shortens the wait (up to a fifth).
+  int32 score = 5;
+  // FinishFreight: the state of the cargo, 0 to 100.
+  int32 condition = 6;
 }
 
 message HarvestResponse {
@@ -40,6 +44,7 @@ message FreightResponse {
   rp.common.Vector3 position = 4;
   int64 pay = 5;
   int32 units = 6;
+  int32 condition = 7;
 }
 
 message FreightPayResponse {

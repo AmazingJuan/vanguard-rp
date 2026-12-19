@@ -44,7 +44,8 @@ test('a freight stocks the shop once and is paid once', { skip }, async () => {
     assert.equal((await sql('SELECT stock FROM warehouse'))[0].stock, 0);
     assert.equal((await at(me, 'FinishFreight', order.position)).status, 6, 'too fast');
     await sql('UPDATE freights SET not_before = NOW() WHERE character_id = $1', [me.characterId]);
-    const done = await Promise.all([at(me, 'FinishFreight', order.position), at(me, 'FinishFreight', order.position)]);
+    const finish = () => call(supply, 'FinishFreight', { ...me, at: order.position, condition: 100 });
+    const done = await Promise.all([finish(), finish()]);
     assert.deepEqual(done.map((r) => r.status).sort(), [1, 5]);
     assert.equal(await shelves(shop), 10);
     assert.equal(await cash(me), 500 + Number(order.pay));

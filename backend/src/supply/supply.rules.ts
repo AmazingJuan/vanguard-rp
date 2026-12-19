@@ -16,6 +16,14 @@ export const REFILL_SECONDS = 120;
 export const WAREHOUSE_CAPACITY = 60; // bounds how much can be packed ahead of demand
 export const HARVEST_PAY = 8;
 export const HARVEST_COOLDOWN_SECONDS = 8;
+/// Packing a crate well shortens the wait for the next one, by up to a fifth (so, at most
+/// 25 % more crates per minute) and never pays more per crate.
+export const HARVEST_BEST_SHARE = 0.2;
+export const harvestCooldown = (score: number) =>
+  HARVEST_COOLDOWN_SECONDS * (1 - HARVEST_BEST_SHARE * Math.max(0, Math.min(100, Number.isFinite(score) ? score : 0)) / 100);
+
+/// Cargo in bad shape pays less, down to four fifths: the pay of a crate-run is mostly distance.
+export const freightFactor = (condition: number) => 0.8 + 0.2 * Math.max(0, Math.min(100, condition)) / 100;
 
 export const TRUCK_LOAD = 10;
 export const MIN_LOAD = 3; // a fuller shop is not worth the trip
