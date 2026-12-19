@@ -25,6 +25,8 @@ test('only movement counts, and never more than a minute per save', () => {
   assert.equal(activeCredit(5000, here, { ...here, x: 105 }), MAX_CREDIT_SECONDS);
   assert.equal(activeCredit(30, here, { ...here, interior: 3 }), 30, 'going in counts');
   assert.equal(activeCredit(-4, here, { ...here, x: 105 }), 0);
+  assert.equal(activeCredit(30, here, here, true), 30, 'working standing still counts');
+  assert.equal(activeCredit(30, here, here, false), 0);
 });
 
 /// Saves the character at `x`, as the game server does every 30 seconds.
@@ -53,6 +55,19 @@ test('time played adds up only while moving', { skip }, async () => {
   await ago(me, 600);
   await save(me, 140);
   assert.equal(await active(me), 30 + MAX_CREDIT_SECONDS);
+});
+
+test('working standing still counts as playing', { skip }, async () => {
+  const me = await player();
+  await save(me, 100);
+  await ago(me, 30);
+  await sql("INSERT INTO facts (character_id, kind, amount) VALUES ($1, 'packing', 1)", [me.characterId]);
+  await save(me, 100);
+  assert.equal(await active(me), 30);
+  await sql("UPDATE facts SET created_at = NOW() - INTERVAL '1 hour' WHERE character_id = $1", [me.characterId]);
+  await ago(me, 30);
+  await save(me, 100);
+  assert.equal(await active(me), 30, 'nothing new since that save');
 });
 
 test('an hour of activity pays once, with the cash and the news', { skip }, async () => {

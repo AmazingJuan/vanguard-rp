@@ -168,8 +168,11 @@ export class CharacterService {
     const pos = transform?.position;
     return this.db.withTransaction(async (client) => {
       // Locked: the pay for time played is added to what the last save left.
-      const before = await client.query<{ pos_x: number; pos_y: number; pos_z: number; interior: number; elapsed: string }>(
-        `SELECT pos_x, pos_y, pos_z, interior, EXTRACT(EPOCH FROM NOW() - updated_at) AS elapsed
+      const before = await client.query<{
+        pos_x: number; pos_y: number; pos_z: number; interior: number; elapsed: string; worked: boolean;
+      }>(
+        `SELECT pos_x, pos_y, pos_z, interior, EXTRACT(EPOCH FROM NOW() - updated_at) AS elapsed,
+                EXISTS (SELECT 1 FROM facts f WHERE f.character_id = characters.id AND f.created_at > characters.updated_at) AS worked
          FROM characters WHERE id = $1 AND account_id = $2 FOR NO KEY UPDATE`,
         [data.characterId, accountId],
       );
@@ -205,6 +208,7 @@ export class CharacterService {
         Number(was.elapsed),
         { x: was.pos_x, y: was.pos_y, z: was.pos_z, interior: was.interior },
         { ...pos, interior: transform?.interior ?? was.interior },
+        was.worked,
       );
       const pay = await credit(client, data.characterId, seconds);
       return { status: Status.OK, cash: pay.cash ?? 0, progress: { notes: pay.notes } };
