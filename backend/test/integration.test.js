@@ -115,3 +115,10 @@ test('AccountExists ignores letter case', async () => {
   assert.equal((await call(auth, 'AccountExists', { username: username.toUpperCase() })).exists, true);
   assert.equal((await call(auth, 'AccountExists', { username: `u_${letters()}` })).exists, false);
 });
+
+test('register rejects short passwords and invalid usernames', async () => {
+  const register = (username, password) =>
+    call(auth, 'Register', { username, password, serverId: 'test-1' });
+  assert.equal((await register(`u_${letters()}`, '123')).status, 6);
+  assert.equal((await register('no spaces', 'secreta123')).status, 6);
+});
