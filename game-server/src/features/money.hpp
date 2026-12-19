@@ -81,7 +81,7 @@ private:
                        [this, other](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
                            const auto amount = rp::domain::parseAmount(reply.text);
                            if (!amount) {
-                               PlayerTasks::say(p, "Escribe una cantidad en números.");
+                               PlayerTasks::fail(p, "Escribe una cantidad en números.");
                                return;
                            }
                            transfer(p, t, other.ticket, rp::domain::MoneyAction::Pay, *amount);
@@ -105,12 +105,12 @@ private:
                              ? tasks_.core.getPlayers().get(target.playerId)
                              : nullptr;
         if (!other) {
-            PlayerTasks::say(player, "Esa persona ya se desconectó.");
+            PlayerTasks::fail(player, "Esa persona ya se desconectó.");
             return;
         }
         // Handing over cash takes being there; that is a matter of the game world.
         if (action == rp::domain::MoneyAction::Pay && !nextTo(player, *other)) {
-            PlayerTasks::say(player, "Tienes que estar al lado de esa persona.");
+            PlayerTasks::fail(player, "Tienes que estar al lado de esa persona.");
             return;
         }
 
@@ -125,7 +125,7 @@ private:
             [this, other = target, amount](
                 IPlayer& p, rp::core::SessionTicket, rp::economy::TransferResponse result) {
                 if (result.status() != rp::common::STATUS_CODE_OK) {
-                    PlayerTasks::say(p, result.message() + ".");
+                    PlayerTasks::fail(p, result.message() + ".");
                     return;
                 }
                 show(p, result.cash());

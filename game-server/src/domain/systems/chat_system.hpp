@@ -41,6 +41,19 @@ class ChatSystem {
 public:
     static constexpr float kDefaultRadius = 20.0f;
 
+    /// Chat colour (0xRRGGBBAA): actions, descriptions and tone stand out.
+    static constexpr std::uint32_t colourOf(ChatType type) noexcept {
+        switch (type) {
+            case ChatType::Me: return 0xC2A2DAFF;
+            case ChatType::Do: return 0x9CCF6FFF;
+            case ChatType::OocLocal: return 0x97A2B6FF;
+            case ChatType::Shout: return 0xFFD37AFF;
+            case ChatType::Whisper: return 0x8FB8E8FF;
+            case ChatType::Normal: break;
+        }
+        return 0xE8E6E1FF;
+    }
+
     static std::string formatMessage(
         ChatType type,
         const std::string& characterName,

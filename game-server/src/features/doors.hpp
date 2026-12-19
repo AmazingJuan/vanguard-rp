@@ -206,7 +206,7 @@ private:
         labelIds_.clear();
         for (const auto& door : doors_) {
             mark(door.outside, door.price > 0 ? kForSale : kArrow, rp::domain::doorSign(door));
-            mark(door.inside, kArrow, "[F] Salir");
+            mark(door.inside, kArrow, std::string(rp::domain::theme::kTagMuted) + "[F] Salir");
         }
     }
 
@@ -234,11 +234,11 @@ private:
             },
             [this, doorId](IPlayer& p, rp::core::SessionTicket, rp::infrastructure::DoorMenu menu) {
                 if (!menu.message.empty()) {
-                    PlayerTasks::say(p, menu.message + ".");
+                    PlayerTasks::fail(p, menu.message + ".");
                     return;
                 }
                 if (menu.options.empty()) {
-                    PlayerTasks::say(p, "Está cerrada con llave y no es tuya.");
+                    PlayerTasks::fail(p, "Está cerrada con llave y no es tuya.");
                     return;
                 }
                 std::vector<std::string> rows;
@@ -272,14 +272,14 @@ private:
                                [this, doorId](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
                                    const auto price = reply.text == "0" ? std::optional<long long>(0)
                                                                         : rp::domain::parseAmount(reply.text);
-                                   if (!price) PlayerTasks::say(p, "Escribe una cantidad en números.");
+                                   if (!price) PlayerTasks::fail(p, "Escribe una cantidad en números.");
                                    else use(t, doorId, DoorAction::SetPrice, {}, *price);
                                });
                 break;
             case DoorAction::GiveKey: {
                 const auto people = neighbours(tasks_, player);
                 if (people.empty()) {
-                    PlayerTasks::say(player, "No hay nadie a tu lado.");
+                    PlayerTasks::fail(player, "No hay nadie a tu lado.");
                     return;
                 }
                 std::vector<std::string> rows;
@@ -304,7 +304,7 @@ private:
     bool standingAt(IPlayer& player, int doorId) {
         const auto hit = rp::domain::doorAt(doors_, spotOf(player));
         if (hit.door && hit.door->id == doorId) return true;
-        PlayerTasks::say(player, "Te alejaste de la puerta.");
+        PlayerTasks::fail(player, "Te alejaste de la puerta.");
         return false;
     }
 
@@ -316,7 +316,7 @@ private:
             },
             [this, doorId, action](IPlayer& p, rp::core::SessionTicket, rp::infrastructure::DoorResult result) {
                 if (!result.ok) {
-                    PlayerTasks::say(p, result.message + ".");
+                    PlayerTasks::fail(p, result.message + ".");
                     return;
                 }
                 if (!result.message.empty()) hud_.notice(p, result.message);
@@ -354,7 +354,7 @@ private:
                 return world_.createDoor(who, character, name, interior, at);
             },
             [this](IPlayer& p, rp::core::SessionTicket, rp::infrastructure::DoorResult result) {
-                PlayerTasks::say(p, result.message + ".");
+                PlayerTasks::fail(p, result.message + ".");
                 if (result.changed) reload();
             });
     }

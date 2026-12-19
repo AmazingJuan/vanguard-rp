@@ -43,7 +43,7 @@ public:
                     return true;
                 }
             }
-            PlayerTasks::say(player, "No conozco ese sitio. Escribe /tp para ver la lista.");
+            PlayerTasks::fail(player, "No conozco ese sitio. Escribe /tp para ver la lista.");
             return true;
         }
         std::vector<std::string> rows;
@@ -68,7 +68,7 @@ private:
             },
             [place](IPlayer& p, rp::core::SessionTicket, std::optional<std::string> denial) {
                 if (denial) {
-                    PlayerTasks::say(p, *denial + ".");
+                    PlayerTasks::fail(p, *denial + ".");
                     return;
                 }
                 p.setInterior(0);

@@ -98,9 +98,10 @@ public:
 
         // Dying sends the player to the hospital, not back to where they logged in.
         respawn_.remember(it->second.ticket, data.skin, data.respawn);
-        PlayerTasks::say(player, "Bienvenido a Vanguard RP, " + data.name + ".");
+        PlayerTasks::say(player, "VANGUARD RP - Bienvenido, " + data.name + ".", rp::domain::theme::kGold);
         PlayerTasks::say(player, "Pulsa Y para ver lo que puedes hacer donde estás, y N para tu mochila.");
-        PlayerTasks::say(player, "¿Sin plan? Escribe /gps: hay repartos en la central y pesca en el muelle.");
+        PlayerTasks::say(player, "¿Sin plan? Escribe /gps: hay repartos en la central y pesca en el muelle.",
+                         rp::domain::theme::kMuted);
     }
 
 private:
@@ -124,7 +125,7 @@ private:
         auto* dialog = queryExtension<IPlayerDialogData>(player);
         if (!dialog) return;
         entries_[player.getID()].expected = id;
-        const auto t = rp::domain::utf8ToClient(title);
+        const auto t = rp::domain::utf8ToClient("{F2B134}VANGUARD RP {F4F1EA}| " + title);
         const auto b = rp::domain::utf8ToClient(body);
         const auto a = rp::domain::utf8ToClient(accept);
         dialog->show(player, id, style, StringView(t.data(), t.size()),
@@ -133,9 +134,10 @@ private:
 
     void askPassword(IPlayer& player, const std::string& error = "") {
         const Entry& e = entries_[player.getID()];
-        const std::string body = (error.empty() ? "" : error + "\n\n") +
-            (e.registering ? "No hay cuenta para " + e.username + ".\nElige una contraseña:"
-                           : "Escribe la contraseña de " + e.username + ":");
+        const std::string body = (error.empty() ? "" : "{E5645A}" + error + "\n\n") +
+            "{97A2B6}Tu vida en la ciudad empieza aquí.\n\n{F4F1EA}" +
+            (e.registering ? "No hay cuenta para {F2B134}" + e.username + "{F4F1EA}.\nElige una contraseña:"
+                           : "Bienvenido de nuevo, {F2B134}" + e.username + "{F4F1EA}.\nEscribe tu contraseña:");
         show(player, kPassword, DialogStyle_PASSWORD, e.registering ? "Registro" : "Entrar", body,
              e.registering ? "Registrar" : "Entrar");
     }
@@ -157,7 +159,7 @@ private:
                 if (result.status == AuthStatus::AlreadyOnline ||
                     result.status == AuthStatus::TooManyAttempts ||
                     result.status == AuthStatus::Banned) {
-                    PlayerTasks::say(p, result.message + ".");
+                    PlayerTasks::fail(p, result.message + ".");
                     tasks_.kickSoon(t);
                     return;
                 }

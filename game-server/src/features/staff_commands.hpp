@@ -50,7 +50,7 @@ public:
             },
             [this, action = command->action, other = *target](
                 IPlayer& staff, rp::core::SessionTicket, std::optional<std::string> denial) {
-                if (denial) PlayerTasks::say(staff, *denial + ".");
+                if (denial) PlayerTasks::fail(staff, *denial + ".");
                 else apply(staff, other, action);
             });
         return true;
@@ -67,7 +67,7 @@ private:
     void apply(IPlayer& staff, rp::core::SessionTicket target, rp::domain::StaffAction action) {
         IPlayer* other = tasks_.core.getPlayers().get(target.playerId);
         if (!other || !tasks_.sessions.find(target)) {
-            PlayerTasks::say(staff, "Esa persona ya se desconectó.");
+            PlayerTasks::fail(staff, "Esa persona ya se desconectó.");
             return;
         }
         using rp::domain::StaffAction;

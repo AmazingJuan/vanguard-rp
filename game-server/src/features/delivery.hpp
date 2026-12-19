@@ -51,7 +51,7 @@ public:
         if (signed_ || !pickups_ || !labels_) return;
         signed_ = true;
         pickups_->create(1239, 1, kDepot, 0, true);
-        const auto text = rp::domain::utf8ToClient("Central de reparto\n[Y] Repartir un paquete");
+        const auto text = rp::domain::utf8ToClient("{F2B134}Central de reparto\n{97A2B6}[Y] Repartir un paquete");
         labels_->create(StringView(text.data(), text.size()), Colour::White(),
                         {kDepot.x, kDepot.y, kDepot.z + 0.6f}, 20.0f, 0, true);
     }
@@ -83,7 +83,7 @@ private:
 
     void start(IPlayer& player, rp::core::SessionTicket ticket) {
         if (!atDepot(player)) {
-            PlayerTasks::say(player, "Tienes que estar en la central de reparto.");
+            PlayerTasks::fail(player, "Tienes que estar en la central de reparto.");
             return;
         }
         ask(ticket, true, positionOf(player));
@@ -99,7 +99,7 @@ private:
             },
             [this, starting](IPlayer& p, rp::core::SessionTicket t, rp::jobs::DeliveryResponse order) {
                 if (order.status() != rp::common::STATUS_CODE_OK) {
-                    PlayerTasks::say(p, order.message() + ".");
+                    PlayerTasks::fail(p, order.message() + ".");
                     if (!starting) {  // the order expired
                         park(p.getID());
                         gps_.clear(p);
@@ -128,7 +128,7 @@ private:
             },
             [this](IPlayer& p, rp::core::SessionTicket, rp::jobs::PayResponse paid) {
                 if (paid.status() != rp::common::STATUS_CODE_OK) {
-                    PlayerTasks::say(p, paid.message() + ". Usa Y para volver a marcar la entrega.");
+                    PlayerTasks::fail(p, paid.message() + ". Usa Y para volver a marcar la entrega.");
                     return;
                 }
                 park(p.getID());

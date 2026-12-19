@@ -329,7 +329,8 @@ private:
                 }
             }
             if (labels_) {
-                const auto text = rp::domain::utf8ToClient(item.name + "\n[Y] Recoger");
+                const auto text = rp::domain::utf8ToClient(std::string(rp::domain::theme::kTagGold) + item.name + "\n" +
+                                                           std::string(rp::domain::theme::kTagMuted) + "[Y] Recoger");
                 if (ITextLabel* l = labels_->create(StringView(text.data(), text.size()), Colour::White(), at, 6.0f,
                                                     item.at.virtualWorld, true)) {
                     labelIds_.push_back(l->getID());
