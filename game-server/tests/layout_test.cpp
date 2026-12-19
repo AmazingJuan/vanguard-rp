@@ -25,6 +25,7 @@ TEST(Layout, WhatCanBeOnScreenTogetherDoesNotOverlap) {
         {"chat", kChat},       {"native", kNativeHud}, {"radar", kRadar},   {"delta", kMoneyDelta},
         {"xp", kXpBar},        {"feed", kFeed},        {"hint", kHint},     {"notice", kNotice},
         {"zone", kZone},
+        {"skill", kSkill},
     };
     for (std::size_t i = 0; i < together.size(); ++i) {
         for (std::size_t j = i + 1; j < together.size(); ++j) {
@@ -36,7 +37,7 @@ TEST(Layout, WhatCanBeOnScreenTogetherDoesNotOverlap) {
 TEST(Layout, TheConversationLeavesRoomForTheGameAndForTheFeed) {
     for (const auto& other : std::vector<Named>{{"chat", kChat}, {"native", kNativeHud}, {"radar", kRadar},
                                                 {"delta", kMoneyDelta}, {"xp", kXpBar}, {"feed", kFeed},
-                                                {"hint", kHint}, {"notice", kNotice}, {"zone", kZone}}) {
+                                                {"hint", kHint}, {"notice", kNotice}, {"zone", kZone}, {"skill", kSkill}}) {
         EXPECT_FALSE(intersect(kTalk, other.at)) << other.name;
     }
     EXPECT_TRUE(inside(kTalk, Rect{0, 0, 640, 448}));
@@ -45,14 +46,14 @@ TEST(Layout, TheConversationLeavesRoomForTheGameAndForTheFeed) {
 TEST(Layout, TheBoardLeavesRoomForTheGameAndForTheFeed) {
     for (const auto& other : std::vector<Named>{{"chat", kChat}, {"native", kNativeHud}, {"radar", kRadar},
                                                 {"delta", kMoneyDelta}, {"xp", kXpBar}, {"feed", kFeed},
-                                                {"hint", kHint}, {"notice", kNotice}, {"zone", kZone}}) {
+                                                {"hint", kHint}, {"notice", kNotice}, {"zone", kZone}, {"skill", kSkill}}) {
         EXPECT_FALSE(intersect(kBoard, other.at)) << other.name;
     }
 }
 
 TEST(Layout, EverythingIsOnTheCanvas) {
     const Rect canvas{0, 0, 640, 448};
-    for (const Rect r : {kChat, kNativeHud, kRadar, kMoneyDelta, kXpBar, kFeed, kBoard, kHint, kNotice, kZone}) {
+    for (const Rect r : {kChat, kNativeHud, kRadar, kMoneyDelta, kXpBar, kFeed, kBoard, kHint, kNotice, kZone, kSkill}) {
         EXPECT_TRUE(inside(r, canvas));
     }
 }

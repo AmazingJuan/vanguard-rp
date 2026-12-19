@@ -46,6 +46,9 @@ inline constexpr float kCardGap = 4.0f;
 inline constexpr std::size_t kMaxCards = 3;
 inline constexpr Rect kFeed{470.0f, 128.0f, 150.0f, 3 * kCardHeight + 2 * kCardGap};
 
+// Ours, right edge under the feed: the bar of a skill test (marker and zone) and its progress.
+inline constexpr Rect kSkill{560.0f, 262.0f, 64.0f, 170.0f};
+
 inline constexpr Rect kBoard{16.0f, 112.0f, 448.0f, 216.0f};
 inline constexpr Rect kTalk{96.0f, 112.0f, 364.0f, 206.0f};  // the conversation with a neighbour, also alone on screen  // with a window open, nothing else of ours is on screen
 
@@ -85,6 +88,7 @@ struct DrawBudget {
     static constexpr int kXp = 3;
     static constexpr int kDelta = 1;
     static constexpr int kZoneColumn = 4 + 3 + 1;  // box, line, brand, name, up to three lines, clock
+    static constexpr int kSkillBar = 6;      // frame, zone, marker, progress (2), label
     static constexpr int kHints = 3;
     static constexpr int kNotices = 3;
     static constexpr int kLimit = 256;
@@ -92,7 +96,7 @@ struct DrawBudget {
 
     static constexpr int total() {
         return kBoardWindow + kBoardHeader + kBoardCards + kBoardProposals + kBoardGoal + kFeedCards + kXp + kDelta +
-               kZoneColumn + kHints + kNotices;
+               kZoneColumn + kSkillBar + kHints + kNotices;
     }
 };
 

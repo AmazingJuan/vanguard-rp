@@ -1,8 +1,6 @@
 #pragma once
 
-#include <chrono>
 #include <string>
-#include <thread>
 
 #include "domain/character.hpp"
 #include "infrastructure/rpc.hpp"
@@ -36,22 +34,21 @@ public:
         return response;
     }
 
-    rp::jobs::CatchResponse fish(const rp::domain::Credentials& who, const std::string& characterId,
-                                 Position at) {
-        // Stopgap until the fight is drawn: the wait a fight would take, then landing it.
-        rp::jobs::HookResponse hook;
-        rpc_.call(*stub_, &Stub::Hook, request(who, characterId, at), hook);
+    /// Something bites: what the fight will be like (and nothing of what is on the hook).
+    rp::jobs::HookResponse hook(const rp::domain::Credentials& who, const std::string& characterId, Position at) {
+        rp::jobs::HookResponse response;
+        rpc_.call(*stub_, &Stub::Hook, request(who, characterId, at), response);
+        return response;
+    }
+
+    /// The fight is over, won or not; resolves the hook once.
+    rp::jobs::CatchResponse land(const rp::domain::Credentials& who, const std::string& characterId, Position at,
+                                 bool won, int durationMs) {
+        auto call = request(who, characterId, at);
+        call.set_won(won);
+        call.set_duration_ms(durationMs);
         rp::jobs::CatchResponse response;
-        if (hook.status() != rp::common::STATUS_CODE_OK || !hook.bite()) {
-            response.set_status(hook.status());
-            response.set_message(hook.message());
-            return response;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(hook.fatigue_ms() + 300));
-        auto land = request(who, characterId, at);
-        land.set_won(true);
-        land.set_duration_ms(hook.fatigue_ms());
-        rpc_.call(*stub_, &Stub::Land, land, response);
+        rpc_.call(*stub_, &Stub::Land, call, response);
         return response;
     }
 

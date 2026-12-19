@@ -37,6 +37,16 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
 - [ ] La contraseña de la beta.
 - [ ] Usar una máquina de refrescos: la vida vuelve atrás (se queda registrado, sin expulsar).
 - [ ] Ola 1 (ver `docs/diseno.md`), nada de esto se ha visto en un cliente:
+  - [ ] Pesca (B2), sin comprobar en cliente: la barra de destreza (a la derecha, bajo las tarjetas;
+        `kSkill` en `domain/layout.hpp`) no tapa nada y marcador y zona se mueven suaves al mover
+        los text draws; ESPACIO (`Key::SPRINT`) sube el marcador; la dificultad se siente bien.
+  - [ ] Pesca, ids de memoria: caña `18632` en la mano derecha (hueso 6, slot 9, desplazamiento en
+        `features/fishing.hpp`), animación `PED/IDLE_stance` como postura, sonidos 1053 (lanzar) y
+        1056 (pica). Cambiarlos si no se ven o suenan bien.
+  - [ ] Pesca, limpieza: morir, desconectar, subir a un vehículo, abrir un menú, alejarse del muelle,
+        «Recoger el sedal» y cortar la red en plena pelea o esperando al anzuelo dejan sin barra, sin
+        caña, sin animación y con control; una pelea abandonada no deja el anzuelo colgado. La tarjeta
+        de captura (especie, peso, tamaño, récord personal) se lee y el aviso de récord llega a todos.
   - [ ] Tablón (**Y** → primera opción, o `/tablon`): cabe en pantalla a 640x448, no tapa chat, radar,
         contadores ni tarjetas; las tres tarjetas se leen; pulsar la cara de un vecino marca el
         radar y no pisa la marca de la guía; el botón de la meta aparece solo si se puede cobrar;

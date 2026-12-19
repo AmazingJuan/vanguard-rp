@@ -29,6 +29,7 @@
 #include "features/medical.hpp"
 #include "features/money.hpp"
 #include "features/panels.hpp"
+#include "features/skill_bar.hpp"
 #include "features/persistence.hpp"
 #include "features/roleplay_chat.hpp"
 #include "features/scenery.hpp"
@@ -148,7 +149,10 @@ public:
         delivery->onChange([&g = *guide](IPlayer& player) { g.worked(player); });
         features_.push_back(std::move(delivery));
         features_.push_back(std::move(guide));
-        features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps));
+        auto skillBar = std::make_unique<rp::features::SkillBar>(*tasks_);
+        features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps, *skillBar,
+                                                                    *panels));
+        features_.push_back(std::move(skillBar));
         features_.push_back(std::make_unique<rp::features::Freight>(*tasks_, *supply_, vehicles_, pickups_, labels_,
                                                                     *interaction, *hud, *gps));
         auto cars = std::make_unique<rp::features::Vehicles>(*tasks_, *vehicleGateway_, vehicles_, *hud);
