@@ -2,7 +2,7 @@ import { PoolClient } from 'pg';
 import { Note, NoteKind } from '../common/progress';
 import { reward } from '../economy/ledger';
 import { levelFor } from '../facts/level.rules';
-import { cityDay } from '../missions/missions.rules';
+import { cityDay } from '../common/city-day';
 import { PAYDAYS_PER_DAY, PAYDAY_SECONDS, paydayAmount } from './payday.rules';
 
 export interface Payday {

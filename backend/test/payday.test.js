@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { characters, economy, call, player, sql } = require('./support');
-const { cityDay } = require('../dist/missions/missions.rules');
+const { cityDay } = require('../dist/common/city-day');
 const {
   MAX_CREDIT_SECONDS, PAYDAYS_PER_DAY, PAYDAY_SECONDS, activeCredit, paydayAmount,
 } = require('../dist/payday/payday.rules');

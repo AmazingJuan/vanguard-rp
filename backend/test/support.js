@@ -62,9 +62,12 @@ async function newCharacter(session) {
 module.exports = { grpc, auth, admin, economy, world, inventory, jobs, vehicles, scenery, characters, guide, board, supply, moderation, ops, call, letters, newAccount, newCharacter };
 
 /// A logged-in person with a character, ready to use as a request's caller fields.
+/// Without errands for the day, which would pay at unexpected moments: see `errands`.
 async function player() {
   const { session } = await newAccount();
-  return { ...session, characterId: await newCharacter(session) };
+  const who = { ...session, characterId: await newCharacter(session) };
+  if (process.env.DATABASE_URL) await module.exports.quiet(who);
+  return who;
 }
 
 /// Runs a query against the database, when the tests can reach it.
@@ -88,16 +91,17 @@ module.exports.player = player;
 module.exports.staffPlayer = staffPlayer;
 module.exports.sql = sql;
 
-/// Pays today's missions to nobody, so that tests counting money are not
-/// surprised by one being completed on the way.
-async function quiet(who) {
-  const { MISSIONS, BONUS_CLAIM, cityDay } = require('../dist/missions/missions.rules');
+/// Gives the person these errands today (none by default), so that tests counting
+/// money are not surprised by one being completed on the way.
+async function errands(who, ids = []) {
+  const { cityDay } = require('../dist/common/city-day');
   await sql(
-    `INSERT INTO mission_claims (character_id, day, mission, paid)
-     SELECT $1, $2::date, m, 1 FROM unnest($3::text[]) AS m`,
-    [who.characterId, cityDay(), [...MISSIONS.map((m) => m.id), BONUS_CLAIM]],
+    `INSERT INTO errand_days (character_id, day, errands) VALUES ($1, $2, $3)
+     ON CONFLICT (character_id, day) DO UPDATE SET errands = EXCLUDED.errands`,
+    [who.characterId, cityDay(), ids],
   );
   return who;
 }
 
-module.exports.quiet = quiet;
+module.exports.errands = errands;
+module.exports.quiet = (who) => errands(who);

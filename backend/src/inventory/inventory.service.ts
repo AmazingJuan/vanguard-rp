@@ -184,10 +184,14 @@ export class InventoryService {
       'INSERT INTO wardrobe (character_id, skin_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
       [characterId, outfit.skin],
     );
-    if (owned.rowCount === 1) await charge(client, characterId, outfit.price, 'clothes');
+    let progress;
+    if (owned.rowCount === 1) {
+      await charge(client, characterId, outfit.price, 'clothes');
+      progress = await record(client, characterId, 'clothes');
+    }
     await client.query('UPDATE characters SET skin_id = $2 WHERE id = $1', [characterId, outfit.skin]);
     const { cash } = await lockBalances(client, characterId);
-    return { cash, itemName: outfit.name, skin: outfit.skin };
+    return { cash, itemName: outfit.name, skin: outfit.skin, progress };
   }
 
   /// Price 0 marks what is already in the wardrobe.

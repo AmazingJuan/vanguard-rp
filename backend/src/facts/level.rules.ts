@@ -11,6 +11,10 @@ export const XP_PER_UNIT: Record<FactKind, number> = {
   fish: 3,
   fish_sold: 0,
   food_bought: 0,
+  refuel: 0,
+  repair: 0,
+  clothes: 0,
+  parcel_late: 0,
 };
 
 /// Experience needed to be level `n`: 0, 100, 300, 600, 1000...

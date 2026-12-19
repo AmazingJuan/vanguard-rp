@@ -1,12 +1,14 @@
 import { PoolClient } from 'pg';
 import { skyAt } from '../world/clock.rules';
-import { settle } from '../missions/missions';
+import { settle } from '../errands/errands';
 import { NoteKind, Progress } from '../common/progress';
 import { levelFor, levelProgress, unlocksAt, XP_PER_UNIT } from './level.rules';
 
 /// Things a character has done. Levels, missions and the board are built on them.
 export type { Progress } from '../common/progress';
-export type FactKind = 'delivery' | 'freight' | 'packing' | 'fish' | 'fish_sold' | 'food_bought';
+export type FactKind =
+  | 'delivery' | 'freight' | 'packing' | 'fish' | 'fish_sold' | 'food_bought'
+  | 'refuel' | 'repair' | 'clothes' | 'parcel_late';
 
 export interface FactDetails {
   /// Units done (fish, crates), not money.
@@ -55,6 +57,6 @@ export async function record(
       });
     }
   }
-  await settle(client, characterId, kind, progress);
+  await settle(client, characterId, progress);
   return progress;
 }

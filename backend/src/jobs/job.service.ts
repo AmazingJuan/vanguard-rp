@@ -51,6 +51,7 @@ export class JobService {
       this.requireAt(req, DEPOT, REACH, 'Tienes que estar en la central de reparto');
       const current = await this.delivery(client, me);
       if (current && !current.expired) throw new Rejected(Status.ALREADY_EXISTS, 'Ya llevas un paquete');
+      if (current) await record(client, me, 'parcel_late', { at: req.at }); // the old one expired
 
       const freight = await client.query('SELECT 1 FROM freights WHERE character_id = $1', [me]);
       if (freight.rows.length) throw new Rejected(Status.VALIDATION_ERROR, 'Primero entrega o deja tu cargamento');
@@ -85,6 +86,7 @@ export class JobService {
       if (!current) throw new Rejected(Status.NOT_FOUND, 'No llevas ningún paquete');
       if (current.expired) {
         await client.query('DELETE FROM deliveries WHERE character_id = $1', [me]);
+        await record(client, me, 'parcel_late', { at: req.at });
         return { status: Status.VALIDATION_ERROR, message: 'Tardaste demasiado: el pedido se canceló' };
       }
       this.requireAt(req, current, REACH, 'No es aquí');

@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import * as argon2 from 'argon2';
-import { CITY_TIMEZONE, cityDay, missionsFor } from '../missions/missions.rules';
+import { cityDay } from '../common/city-day';
 import { INTERIORS } from '../world/interiors';
 import { DatabaseService } from './database.service';
 
@@ -75,8 +75,6 @@ export class TestUserSeeder implements OnApplicationBootstrap {
       );
     }
 
-    await this.halfDoneMission();
-
     for (const door of TEST_DOORS) {
       const inside = INTERIORS[door.interior];
       await this.db.query(
@@ -93,22 +91,34 @@ export class TestUserSeeder implements OnApplicationBootstrap {
        ON CONFLICT (door_id) DO UPDATE SET units = 6, updated_at = NOW()`,
       [TEST_DOORS[2].name],
     );
+
+    await this.errandInProgress();
   }
 
-  /// The first one comes in with one of the day's missions half done, to see the board
-  /// with some progress. Nothing is added to a day on which they have already done something.
-  private async halfDoneMission() {
-    const res = await this.db.query<{ id: string }>('SELECT id FROM characters WHERE name = $1', [TEST_USERS[0].character]);
-    const id = res.rows[0]?.id;
-    if (!id) return;
+  /// The first one comes in with an errand on its second step (the fish are caught,
+  /// they are still to be sold) and a streak of two days. Once a day, never over what is done.
+  private async errandInProgress() {
     const day = cityDay();
-    const mission = missionsFor(id, day).find((m) => m.target > 1);
-    if (!mission) return;
+    const [first] = (await this.db.query<{ id: string }>('SELECT id FROM characters WHERE name = $1', [TEST_USERS[0].character])).rows;
+    const made = await this.db.query(
+      `INSERT INTO errand_days (character_id, day, errands) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+      [first.id, day, ['ivan_ahorro', 'chucho_primero', 'aurelio_mercado']],
+    );
+    if (made.rowCount !== 1) return;
     await this.db.query(
-      `INSERT INTO facts (character_id, kind, amount)
-       SELECT $1, $2, $3 WHERE NOT EXISTS (
-         SELECT 1 FROM facts WHERE character_id = $1 AND created_at >= $4::date::timestamp AT TIME ZONE $5)`,
-      [id, mission.kind, Math.floor(mission.target / 2), day, CITY_TIMEZONE],
+      `INSERT INTO facts (character_id, kind, amount, night, weather) VALUES ($1, 'fish', 2, false, 'clear')`,
+      [first.id],
+    );
+    await this.db.query(
+      `INSERT INTO inventory_items (character_id, item, quantity) VALUES ($1, 'fish', 2)
+       ON CONFLICT (character_id, item) DO UPDATE SET quantity = GREATEST(inventory_items.quantity, 2)`,
+      [first.id],
+    );
+    await this.db.query(
+      `INSERT INTO errand_streaks (character_id, days, last_day) VALUES ($1, 2, ($2::date - 1))
+       ON CONFLICT (character_id) DO UPDATE SET days = 2, last_day = ($2::date - 1)
+       WHERE errand_streaks.last_day < $2::date`,
+      [first.id, day],
     );
   }
 
