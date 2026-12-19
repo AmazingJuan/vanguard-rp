@@ -41,8 +41,9 @@ public:
     bool onPlayerCommandText(IPlayer& player, StringView message) override {
         const std::string_view input{message.data(), message.size()};
         if (input == "/ayuda") {
+            PlayerTasks::say(player, "Pulsa Y para ver lo que puedes hacer donde estás.");
             PlayerTasks::say(player, "Chat: /me /do /b (fuera de rol) /g (gritar) /s (susurrar)");
-            PlayerTasks::say(player, "Dinero: /dinero, /pagar id cantidad");
+            PlayerTasks::say(player, "Dinero: /dinero, /pagar id cantidad. Sitios: /gps");
             return true;
         }
         const auto line = rp::domain::parseChatCommand(input);

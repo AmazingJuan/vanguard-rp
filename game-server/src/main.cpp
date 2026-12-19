@@ -9,7 +9,10 @@
 #include "core/session_registry.hpp"
 #include "features/dialogs.hpp"
 #include "features/entry_flow.hpp"
+#include "features/gps.hpp"
+#include "features/hud.hpp"
 #include "features/interaction.hpp"
+#include "features/landmarks.hpp"
 #include "features/money.hpp"
 #include "features/persistence.hpp"
 #include "features/roleplay_chat.hpp"
@@ -39,6 +42,7 @@ public:
     void onInit(IComponentList* components) override {
         dialogs_ = components->queryComponent<IDialogsComponent>();
         classes_ = components->queryComponent<IClassesComponent>();
+        checkpoints_ = components->queryComponent<ICheckpointsComponent>();
         io_ = std::make_unique<rp::core::AsyncDispatcher>(4);
         io_->onError([this](const char* what) { core_->printLn("[rp] %s", what); });
         tasks_ = std::make_unique<rp::features::PlayerTasks>(*core_, sessions_, *io_);
@@ -65,7 +69,12 @@ public:
         features_.push_back(std::make_unique<rp::features::StaffCommands>(*tasks_, *admin_));
 
         features_.push_back(std::make_unique<rp::features::Social>(*tasks_, *interaction));
+        auto hud = std::make_unique<rp::features::Hud>(*tasks_);
+        auto gps = std::make_unique<rp::features::Gps>(*tasks_, checkpoints_, *dialogs, *hud, *interaction);
+        rp::features::addLandmarks(*gps);
         features_.push_back(std::make_unique<rp::features::Money>(*tasks_, *economy_, *interaction, *dialogs));
+        features_.push_back(std::move(gps));  // after the others: it closes the Y menu
+        features_.push_back(std::move(hud));
         features_.push_back(std::move(dialogs));
         features_.push_back(std::move(interaction));
 
@@ -78,6 +87,7 @@ public:
     void onFree(IComponent* component) override {
         if (component == dialogs_) dialogs_ = nullptr;
         if (component == classes_) classes_ = nullptr;
+        if (component == checkpoints_) checkpoints_ = nullptr;
     }
 
     void onTick(Microseconds, TimePoint now) override {
@@ -113,6 +123,7 @@ private:
     ICore* core_ = nullptr;
     IDialogsComponent* dialogs_ = nullptr;
     IClassesComponent* classes_ = nullptr;
+    ICheckpointsComponent* checkpoints_ = nullptr;
     rp::core::SessionRegistry sessions_;
     std::unique_ptr<rp::infrastructure::Rpc> rpc_;
     std::unique_ptr<rp::infrastructure::AccountGateway> accounts_;
