@@ -20,6 +20,7 @@ import {
   catchFor,
   deliveryPay,
   distance,
+  firstDestination,
   levelFor,
 } from './job.rules';
 
@@ -50,9 +51,10 @@ export class JobService {
       const current = await this.delivery(client, me);
       if (current && !current.expired) throw new Rejected(Status.ALREADY_EXISTS, 'Ya llevas un paquete');
 
-      const to = DESTINATIONS[randomInt(DESTINATIONS.length)];
+      const { completed } = await this.progress(client, me, 'delivery');
+      const to = completed ? DESTINATIONS[randomInt(DESTINATIONS.length)] : firstDestination();
       const metres = distance(DEPOT, to);
-      const pay = deliveryPay(metres, levelFor((await this.progress(client, me, 'delivery')).completed));
+      const pay = deliveryPay(metres, levelFor(completed));
       await client.query(
         `INSERT INTO deliveries (character_id, destination, x, y, z, pay, not_before)
          VALUES ($1, $2, $3, $4, $5, $6, NOW() + make_interval(secs => $7))
