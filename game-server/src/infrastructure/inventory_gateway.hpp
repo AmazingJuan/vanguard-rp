@@ -76,7 +76,8 @@ public:
     std::vector<rp::domain::GroundItem> ground() {
         rp::inventory::ListGroundRequest request;
         rp::inventory::ListGroundResponse response;
-        rpc_.call(*stub_, &Stub::ListGround, request, response);
+        // Also the first call after starting, when the backend may not be up yet.
+        rpc_.call(*stub_, &Stub::ListGround, request, response, Rpc::kStartupDeadline);
         std::vector<rp::domain::GroundItem> out;
         for (const auto& g : response.items()) {
             const auto& p = g.at().position();

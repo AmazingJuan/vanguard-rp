@@ -100,7 +100,10 @@ private:
             [this, starting](IPlayer& p, rp::core::SessionTicket t, rp::jobs::DeliveryResponse order) {
                 if (order.status() != rp::common::STATUS_CODE_OK) {
                     PlayerTasks::say(p, order.message() + ".");
-                    if (!starting) park(p.getID());  // the order expired
+                    if (!starting) {  // the order expired
+                        park(p.getID());
+                        gps_.clear(p);
+                    }
                     // A package from before reconnecting: pick it up where it was left.
                     if (order.status() == rp::common::STATUS_CODE_ALREADY_EXISTS) {
                         lend(p);
