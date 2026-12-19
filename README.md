@@ -189,13 +189,31 @@ raciones le quedan. El Súper del Aeropuerto arranca casi vacío para probarlo.
 
 ## Tests
 
-Los tests C++ se ejecutan al construir la imagen `game`.
-Los de integración del backend se ejecutan contra el entorno levantado (desde la raíz del repo):
+Los tests C++ se ejecutan al construir la imagen `game`:
 
 ```bash
-(cd backend && npm ci)
-set -a; . infra/.env; set +a
-docker run --rm --network infra_default --security-opt label=disable \
-  -e GRPC_SHARED_SECRET -e BACKEND_ADDRESS=backend:50051 \
-  -v "$PWD:/repo:ro" -w /repo/backend node:24-bookworm-slim node --test 'test/*.test.js'
+docker build -f game-server/docker/Dockerfile -t rp-game .
 ```
+
+Los del backend **crean y borran datos** (puertas, tiendas, personajes, hechos). **Nunca se ejecutan contra
+la base de desarrollo** ni contra el entorno de `infra/`: se usa un Postgres desechable y un backend propio.
+Desde la raíz del repo:
+
+```bash
+# 1. Postgres desechable (se borra al pararlo)
+docker run -d --rm --name rp-test-pg -e POSTGRES_USER=rp_user -e POSTGRES_PASSWORD=ci \
+  -e POSTGRES_DB=rp_db -p 127.0.0.1:55432:5432 postgres:16-alpine
+
+# 2. Backend contra esa base (aplica las migraciones solo) y los tests
+cd backend && npm ci && npm run build
+export DATABASE_URL=postgresql://rp_user:ci@127.0.0.1:55432/rp_db \
+       GRPC_SHARED_SECRET=ci-only-secret-0123456789 SEED_TEST_USER=true
+node dist/main &            # espera a que escuche en 127.0.0.1:50051
+node --test 'test/*.test.js'
+
+# 3. Limpieza
+kill %1 && docker stop rp-test-pg
+```
+
+Los tests parten de una base vacía: si el backend o `DATABASE_URL` apuntan a otra cosa (por ejemplo la
+base de `infra/`), los resultados no valen y se ensucia esa base.
