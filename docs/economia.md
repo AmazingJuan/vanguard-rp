@@ -13,6 +13,8 @@ y el saldo de un personaje es siempre la suma de sus movimientos (hay una prueba
 | Venta de un vehículo al concesionario (la mitad del precio) | Hecho |
 | Reparto: $20 + $0,04 por metro, +10 % por nivel (hasta +50 %) | Hecho |
 | Pesca: $8 el pescado y $35 el grande, al venderlos | Hecho |
+| Preparar cajas de comida: $8 cada una, una cada 8 s, hasta llenar el almacén (60) | Hecho |
+| Transporte de comida: $30 + $0,04 por metro, +$3 por caja preparada por jugadores, +$1 por importada | Hecho |
 | Otros trabajos (#32, #33) | Pendiente |
 
 ## Por dónde sale
@@ -25,6 +27,12 @@ y el saldo de un personaje es siempre la suma de sus movimientos (hay una prueba
 | Vehículos ($600 a $12000) | Hecho |
 | Combustible ($3 el litro), reparaciones y grúa ($150) | Hecho |
 | Alquiler e impuestos | Pendiente |
+
+## Cadena de comida (#22)
+Almacén → camión → estantería de la tienda → cliente. Cada bocadillo, refresco o pizza vendido
+gasta una ración; la tienda admite 30. Sin transportistas se repone sola hasta 5, a una cada dos
+minutos, así que con poca gente nunca queda cerrada del todo. El pescado vendido a un 24/7 también
+suma una ración.
 
 ## Ritmo esperado
 Estimado sobre el papel, sin medir: un reparto deja $40–80 en uno o dos minutos y la pesca unos

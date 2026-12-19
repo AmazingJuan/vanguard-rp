@@ -51,6 +51,9 @@ export class JobService {
       const current = await this.delivery(client, me);
       if (current && !current.expired) throw new Rejected(Status.ALREADY_EXISTS, 'Ya llevas un paquete');
 
+      const freight = await client.query('SELECT 1 FROM freights WHERE character_id = $1', [me]);
+      if (freight.rows.length) throw new Rejected(Status.VALIDATION_ERROR, 'Primero entrega o deja tu cargamento');
+
       const { completed } = await this.progress(client, me, 'delivery');
       const to = completed ? DESTINATIONS[randomInt(DESTINATIONS.length)] : firstDestination();
       const metres = distance(DEPOT, to);

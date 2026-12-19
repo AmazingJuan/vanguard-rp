@@ -80,5 +80,12 @@ export class TestUserSeeder implements OnApplicationBootstrap {
         [door.name, door.x, inside.x, inside.y, inside.z, inside.angle, inside.interior, door.price, door.interior],
       );
     }
+
+    // The airport shop starts nearly empty, so there is a truckload to take to it.
+    await this.db.query(
+      `INSERT INTO shop_stock (door_id, units) SELECT id, 6 FROM doors WHERE name = $1
+       ON CONFLICT (door_id) DO UPDATE SET units = 6, updated_at = NOW()`,
+      [TEST_DOORS[2].name],
+    );
   }
 }

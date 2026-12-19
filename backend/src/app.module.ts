@@ -20,12 +20,14 @@ import { InventoryController } from './inventory/inventory.controller';
 import { InventoryService } from './inventory/inventory.service';
 import { VehicleController } from './vehicles/vehicle.controller';
 import { VehicleService } from './vehicles/vehicle.service';
+import { SupplyController } from './supply/supply.controller';
+import { SupplyService } from './supply/supply.service';
 import { DatabaseService } from './infrastructure/database.service';
 import { SessionService } from './auth/session.service';
 import { TestUserSeeder } from './infrastructure/test-user.seeder';
 
 @Module({
-  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController, SceneryController, GuideController],
-  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService, SceneryService, GuideService],
+  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController, SceneryController, GuideController, SupplyController],
+  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService, SceneryService, GuideService, SupplyService],
 })
 export class AppModule {}

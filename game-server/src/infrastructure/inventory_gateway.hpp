@@ -25,6 +25,7 @@ struct Shop {
     std::string message;  // set when refused
     std::vector<rp::domain::Item> forSale;
     std::vector<rp::domain::Item> wanted;
+    int food = -1;  // portions left, -1 when the shop sells none
 };
 
 /// Pockets, things on the ground and shops. The backend owns all of it.
@@ -95,7 +96,8 @@ public:
         rp::inventory::ShopResponse response;
         rpc_.call(*stub_, &Stub::GetShop, request, response);
         if (response.status() != rp::common::STATUS_CODE_OK) return {response.message(), {}, {}};
-        return {{}, items(response.for_sale()), items(response.wanted())};
+        return {{}, items(response.for_sale()), items(response.wanted()),
+                response.sells_food() ? response.food() : -1};
     }
 
     ItemResult trade(bool buying, const rp::domain::Credentials& who, const std::string& characterId,

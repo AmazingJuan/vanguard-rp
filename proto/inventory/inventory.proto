@@ -94,6 +94,9 @@ message ShopResponse {
   repeated Item for_sale = 3;
   // What this person carries that the shop buys, with what it pays.
   repeated Item wanted = 4;
+  // Set when the shop sells food: how many portions are left.
+  bool sells_food = 5;
+  int32 food = 6;
 }
 
 message TradeRequest {

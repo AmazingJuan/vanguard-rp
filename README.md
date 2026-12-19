@@ -107,6 +107,12 @@ Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
 - **Pesca:** con una caña (24/7), en el muelle, **Y** → Pescar. Cuando pique, **espacio**. El pescado
   se vende en los 24/7.
 
+### Cadena de comida
+
+Las tiendas se quedan sin comida. En el **almacén de alimentos** (`/gps`), **Y** → preparar cajas
+(o `/caja`), o llevar un camión cargado a la tienda que más lo necesite. La tienda muestra cuántas
+raciones le quedan. El Súper del Aeropuerto arranca casi vacío para probarlo.
+
 | Comando | Qué hace |
 |---|---|
 | texto normal | Hablar (20 m) |
@@ -119,6 +125,7 @@ Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
 | `/gps` | Marcar un sitio en el radar |
 | `/motor` | Encender o apagar el motor |
 | `/pescar` | Lanzar el sedal en el muelle |
+| `/caja` | Preparar una caja en el almacén de alimentos |
 | `/inv` | Abrir la mochila |
 | `/puerta` | Staff: crear una puerta donde estás |
 | `/mapas` | Staff: volver a leer los archivos de `maps/` |
