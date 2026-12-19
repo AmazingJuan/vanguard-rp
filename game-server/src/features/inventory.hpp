@@ -243,7 +243,7 @@ private:
         const std::vector<rp::domain::Item> items(all.begin() + page.from, all.begin() + page.to);
         const int first = static_cast<int>(page.from);
         panels_.show(player, [&](Panels::Canvas& canvas) {
-            canvas.window({kLeft, kTop, kWidth, 236.0f}, "TIENDA",
+            canvas.window({kLeft, kTop, kWidth, 236.0f}, shop.food < 0 ? std::string("TIENDA") : "TIENDA - comida: " + std::to_string(shop.food),
                           [this](IPlayer& p, rp::core::SessionTicket) { panels_.close(p); });
             const auto tab = [&](float x, const std::string& label, bool sells) {
                 const bool current = sells == selling;

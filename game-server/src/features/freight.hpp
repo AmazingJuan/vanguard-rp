@@ -1,0 +1,228 @@
+#pragma once
+
+#include <sdk.hpp>
+
+#include <Server/Components/Pickups/pickups.hpp>
+#include <Server/Components/TextLabels/textlabels.hpp>
+#include <Server/Components/Vehicles/vehicles.hpp>
+
+#include <string>
+#include <unordered_map>
+
+#include "domain/text_encoding.hpp"
+#include "features/feature.hpp"
+#include "features/gps.hpp"
+#include "features/hud.hpp"
+#include "features/interaction.hpp"
+#include "features/proximity.hpp"
+#include "infrastructure/supply_gateway.hpp"
+
+namespace rp::features {
+
+/// The food warehouse: pack crates, or drive a truckload to the shop that needs it.
+class Freight final : public Feature, public PlayerTextEventHandler {
+public:
+    Freight(PlayerTasks& tasks, rp::infrastructure::SupplyGateway& supply, IVehiclesComponent*& vehicles,
+            IPickupsComponent*& pickups, ITextLabelsComponent*& labels, Interaction& interaction, Hud& hud,
+            Gps& gps)
+        : tasks_(tasks), supply_(supply), vehicles_(vehicles), pickups_(pickups), labels_(labels),
+          interaction_(interaction), hud_(hud), gps_(gps) {}
+
+    void attach() override {
+        tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
+        interaction_.add([this](IPlayer& player, rp::core::SessionTicket, std::vector<Option>& options) {
+            const bool driving = trucks_.count(player.getID());
+            if (atWarehouse(player)) {
+                options.push_back({"Preparar una caja de comida",
+                                   [this](IPlayer& p, rp::core::SessionTicket t) { pack(p, t); }});
+                if (!driving) {
+                    options.push_back({"Llevar comida a una tienda",
+                                       [this](IPlayer& p, rp::core::SessionTicket t) { start(p, t); }});
+                }
+            }
+            if (driving) {
+                options.push_back({"Cargamento: marcar la tienda", [this](IPlayer&, rp::core::SessionTicket t) {
+                                       ask(t, false, {});
+                                   }});
+                options.push_back({"Cargamento: dejarlo", [this](IPlayer& p, rp::core::SessionTicket t) {
+                                       cancel(p, t);
+                                   }});
+            }
+        });
+        gps_.add([](std::vector<Place>& places) { places.push_back({"Almacén de alimentos", kWarehouse}); });
+    }
+
+    void detach() override {
+        tasks_.core.getPlayers().getPlayerTextDispatcher().removeEventHandler(this);
+    }
+
+    bool onPlayerCommandText(IPlayer& player, StringView message) override {
+        if (std::string_view(message.data(), message.size()) != "/caja") return false;
+        const auto ticket = tasks_.inWorld(player.getID());
+        if (ticket) pack(player, *ticket);
+        return true;
+    }
+
+    void onTick(TimePoint) override {
+        if (signed_ || !pickups_ || !labels_) return;
+        signed_ = true;
+        pickups_->create(1239, 1, kWarehouse, 0, true);
+        const auto text = rp::domain::utf8ToClient(
+            "{F2B134}Almacén de alimentos\n{97A2B6}[Y] Preparar cajas o llevar comida");
+        labels_->create(StringView(text.data(), text.size()), Colour::White(),
+                        {kWarehouse.x, kWarehouse.y, kWarehouse.z + 0.6f}, 20.0f, 0, true);
+    }
+
+    void onLeave(IPlayer& player, const rp::core::PlayerSession&) override { park(player.getID()); }
+
+private:
+    // Must match WAREHOUSE in the backend, which is what really checks it.
+    inline static const Vector3 kWarehouse{2786.0f, -2417.5f, 13.6f};
+    static constexpr int kTruck = 414;  // Mule
+
+    static bool atWarehouse(IPlayer& player) {
+        return !player.getInterior() && !player.getVirtualWorld() && within(player.getPosition(), kWarehouse, 6.0f) &&
+               player.getState() == PlayerState_OnFoot;
+    }
+
+    static rp::infrastructure::Position positionOf(IPlayer& player) {
+        const Vector3 at = player.getPosition();
+        return {at.x, at.y, at.z};
+    }
+
+    rp::domain::Credentials credentials(rp::core::SessionTicket ticket) {
+        const auto* s = tasks_.sessions.find(ticket);
+        return {s->accountId(), s->sessionToken()};
+    }
+
+    std::string characterOf(rp::core::SessionTicket ticket) {
+        return tasks_.sessions.find(ticket)->characterId();
+    }
+
+    static void showCash(IPlayer& player, long long cash) {
+        player.resetMoney();
+        player.giveMoney(static_cast<int>(cash));
+    }
+
+    void pack(IPlayer& player, rp::core::SessionTicket ticket) {
+        if (!atWarehouse(player)) {
+            PlayerTasks::fail(player, "Las cajas se preparan a pie en el almacén de alimentos (/gps).");
+            return;
+        }
+        tasks_.run(ticket,
+            [this, who = credentials(ticket), character = characterOf(ticket), at = positionOf(player)] {
+                return supply_.harvest(who, character, at);
+            },
+            [this](IPlayer& p, rp::core::SessionTicket, rp::supply::HarvestResponse packed) {
+                if (packed.status() != rp::common::STATUS_CODE_OK) {
+                    PlayerTasks::fail(p, packed.message() + ".");
+                    return;
+                }
+                showCash(p, packed.cash());
+                hud_.notice(p, "Caja lista: +$" + std::to_string(packed.paid()) + " (hay " +
+                                   std::to_string(packed.stock()) + " en el almacén)");
+            });
+    }
+
+    void start(IPlayer& player, rp::core::SessionTicket ticket) {
+        if (!atWarehouse(player)) {
+            PlayerTasks::fail(player, "Tienes que estar en el almacén de alimentos.");
+            return;
+        }
+        ask(ticket, true, positionOf(player));
+    }
+
+    /// Takes a new load, or asks again where the current one goes.
+    void ask(rp::core::SessionTicket ticket, bool starting, rp::infrastructure::Position at) {
+        tasks_.run(ticket,
+            [this, starting, who = credentials(ticket), character = characterOf(ticket), at] {
+                return supply_.freight(starting, who, character, at);
+            },
+            [this, starting](IPlayer& p, rp::core::SessionTicket t, rp::supply::FreightResponse order) {
+                if (order.status() != rp::common::STATUS_CODE_OK) {
+                    PlayerTasks::fail(p, order.message() + ".");
+                    if (!starting) {  // it expired
+                        park(p.getID());
+                        gps_.clear(p);
+                    }
+                    // A load from before reconnecting: pick it up where it was left.
+                    if (order.status() == rp::common::STATUS_CODE_ALREADY_EXISTS) {
+                        lend(p);
+                        ask(t, false, {});
+                    }
+                    return;
+                }
+                if (starting) lend(p);
+                PlayerTasks::say(p, "Lleva " + std::to_string(order.units()) + " raciones a " + order.destination() +
+                                        ": pagan $" + std::to_string(order.pay()) + ".");
+                const auto& to = order.position();
+                gps_.guideTo(p, {order.destination(), {to.x(), to.y(), to.z()}},
+                             [this, t](IPlayer& arrived) { finish(arrived, t); });
+            });
+    }
+
+    void finish(IPlayer& player, rp::core::SessionTicket ticket) {
+        if (!tasks_.sessions.find(ticket)) return;
+        tasks_.run(ticket,
+            [this, who = credentials(ticket), character = characterOf(ticket), at = positionOf(player)] {
+                return supply_.endFreight(true, who, character, at);
+            },
+            [this](IPlayer& p, rp::core::SessionTicket, rp::supply::FreightPayResponse paid) {
+                if (paid.status() != rp::common::STATUS_CODE_OK) {
+                    PlayerTasks::fail(p, paid.message() + ". Usa Y para volver a marcar la tienda.");
+                    return;
+                }
+                park(p.getID());
+                showCash(p, paid.cash());
+                hud_.notice(p, "Tienda abastecida: +$" + std::to_string(paid.paid()));
+                PlayerTasks::say(p, "Nivel de transportista: " + std::to_string(paid.level()) + ".");
+            });
+    }
+
+    void cancel(IPlayer& player, rp::core::SessionTicket ticket) {
+        tasks_.run(ticket,
+            [this, who = credentials(ticket), character = characterOf(ticket), at = positionOf(player)] {
+                return supply_.endFreight(false, who, character, at);
+            },
+            [this](IPlayer& p, rp::core::SessionTicket, rp::supply::FreightPayResponse) {
+                park(p.getID());
+                gps_.clear(p);
+                PlayerTasks::say(p, "Dejaste el cargamento.");
+            });
+    }
+
+    /// The truck is only lent for the length of a trip.
+    void lend(IPlayer& player) {
+        park(player.getID());
+        if (!vehicles_) return;
+        Vector3 at = player.getPosition();
+        at.x += 4.0f;
+        IVehicle* truck = vehicles_->create(false, kTruck, at, player.getRotation().ToEuler().z, 1, 1);
+        trucks_[player.getID()] = truck ? truck->getID() : -1;
+        if (!truck) return;
+        VehicleParams params;
+        params.engine = 1;  // engines are started by hand on this server
+        truck->setParams(params);
+        truck->putPlayer(player, 0);
+    }
+
+    void park(int playerId) {
+        const auto it = trucks_.find(playerId);
+        if (it == trucks_.end()) return;
+        if (vehicles_ && it->second >= 0) vehicles_->release(it->second);
+        trucks_.erase(it);
+    }
+
+    PlayerTasks& tasks_;
+    rp::infrastructure::SupplyGateway& supply_;
+    IVehiclesComponent*& vehicles_;
+    IPickupsComponent*& pickups_;
+    ITextLabelsComponent*& labels_;
+    Interaction& interaction_;
+    Hud& hud_;
+    Gps& gps_;
+    std::unordered_map<int, int> trucks_;  // player -> vehicle, while driving a load
+    bool signed_ = false;
+};
+
+}  // namespace rp::features

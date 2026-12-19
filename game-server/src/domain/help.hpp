@@ -20,6 +20,7 @@ inline std::string_view tipFor(const Surroundings& at) {
     if (at.indoors) return "Estás dentro: pulsa F junto a la puerta para salir.";
     if (at.driving) return "Al volante: /motor enciende o apaga. Baja y pulsa Y junto al vehículo.";
     if (starts("Central de reparto")) return "Aquí se reparte: pulsa Y y elige Repartir un paquete.";
+    if (starts("Almacén")) return "Aquí se preparan cajas de comida y salen los camiones: pulsa Y.";
     if (starts("Muelle")) return "Con una caña (24/7) puedes pescar: pulsa Y. Cuando pique, espacio.";
     if (starts("Concesionario")) return "Aquí se compran vehículos: pulsa Y.";
     if (starts("Depósito")) return "Aquí recuperas un vehículo destrozado o lejano: pulsa Y.";

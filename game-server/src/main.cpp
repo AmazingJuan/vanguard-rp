@@ -12,6 +12,7 @@
 #include "features/doors.hpp"
 #include "features/entry_flow.hpp"
 #include "features/fishing.hpp"
+#include "features/freight.hpp"
 #include "features/gps.hpp"
 #include "features/guide.hpp"
 #include "features/help.hpp"
@@ -75,6 +76,8 @@ public:
 
         jobs_ = std::make_unique<rp::infrastructure::JobGateway>(*rpc_);
 
+        supply_ = std::make_unique<rp::infrastructure::SupplyGateway>(*rpc_);
+
         vehicleGateway_ = std::make_unique<rp::infrastructure::VehicleGateway>(*rpc_);
 
         sceneryGateway_ = std::make_unique<rp::infrastructure::SceneryGateway>(*rpc_);
@@ -121,6 +124,8 @@ public:
         features_.push_back(std::move(delivery));
         features_.push_back(std::move(guide));
         features_.push_back(std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps));
+        features_.push_back(std::make_unique<rp::features::Freight>(*tasks_, *supply_, vehicles_, pickups_, labels_,
+                                                                    *interaction, *hud, *gps));
         auto cars = std::make_unique<rp::features::Vehicles>(*tasks_, *vehicleGateway_, vehicles_, *hud);
         features_.push_back(std::make_unique<rp::features::VehicleMenu>(*tasks_, *vehicleGateway_, *cars, pickups_,
                                                                         labels_, *dialogs, *interaction, *hud, *gps));
@@ -203,6 +208,7 @@ private:
     std::unique_ptr<rp::infrastructure::WorldGateway> world_;
     std::unique_ptr<rp::infrastructure::InventoryGateway> inventory_;
     std::unique_ptr<rp::infrastructure::JobGateway> jobs_;
+    std::unique_ptr<rp::infrastructure::SupplyGateway> supply_;
     std::unique_ptr<rp::infrastructure::VehicleGateway> vehicleGateway_;
     std::unique_ptr<rp::core::AsyncDispatcher> io_;
     std::unique_ptr<rp::features::PlayerTasks> tasks_;
