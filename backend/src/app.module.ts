@@ -8,12 +8,14 @@ import { CharacterController } from './character/character.controller';
 import { CharacterService } from './character/character.service';
 import { EconomyController } from './economy/economy.controller';
 import { EconomyService } from './economy/economy.service';
+import { DoorController } from './world/door.controller';
+import { DoorService } from './world/door.service';
 import { DatabaseService } from './infrastructure/database.service';
 import { SessionService } from './auth/session.service';
 import { TestUserSeeder } from './infrastructure/test-user.seeder';
 
 @Module({
-  controllers: [AuthController, CharacterController, AdminController, EconomyController],
-  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService],
+  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController],
+  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService],
 })
 export class AppModule {}

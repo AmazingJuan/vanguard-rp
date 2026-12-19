@@ -4,10 +4,11 @@ const { join } = require('node:path');
 const { randomBytes } = require('node:crypto');
 const grpc = require('@grpc/grpc-js');
 const protoLoader = require('@grpc/proto-loader');
+const { Client } = require('pg');
 
 const root = process.env.PROTO_DIR ?? join(__dirname, '..', '..', 'proto');
 const pkg = grpc.loadPackageDefinition(
-  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto', 'admin/admin.proto', 'economy/economy.proto'], {
+  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto', 'admin/admin.proto', 'economy/economy.proto', 'world/world.proto'], {
     includeDirs: [root],
     defaults: true,
   }),
@@ -18,6 +19,7 @@ const creds = grpc.credentials.createInsecure();
 const auth = new pkg.auth.AuthService(address, creds);
 const admin = new pkg.admin.AdminService(address, creds);
 const economy = new pkg.economy.EconomyService(address, creds);
+const world = new pkg.world.WorldService(address, creds);
 const characters = new pkg.character.CharacterService(address, creds);
 
 function call(client, method, request, secret = process.env.GRPC_SHARED_SECRET) {
@@ -48,4 +50,31 @@ async function newCharacter(session) {
   return res.character.id;
 }
 
-module.exports = { grpc, auth, admin, economy, characters, call, letters, newAccount, newCharacter };
+module.exports = { grpc, auth, admin, economy, world, characters, call, letters, newAccount, newCharacter };
+
+/// A logged-in person with a character, ready to use as a request's caller fields.
+async function player() {
+  const { session } = await newAccount();
+  return { ...session, characterId: await newCharacter(session) };
+}
+
+/// Runs a query against the database, when the tests can reach it.
+async function sql(text, params) {
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    return (await db.query(text, params)).rows;
+  } finally {
+    await db.end();
+  }
+}
+
+async function staffPlayer(level) {
+  const p = await player();
+  await sql('UPDATE accounts SET staff_level = $2 WHERE id = $1', [p.accountId, level]);
+  return p;
+}
+
+module.exports.player = player;
+module.exports.staffPlayer = staffPlayer;
+module.exports.sql = sql;

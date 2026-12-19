@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package rp.world;
+
+import "common/types.proto";
+
+// Things of the world that staff create from inside the game.
+service WorldService {
+  rpc ListDoors (ListDoorsRequest) returns (ListDoorsResponse);
+  // What this person can do with a door right now.
+  rpc DescribeDoor (DoorRequest) returns (DescribeDoorResponse);
+  rpc CreateDoor (CreateDoorRequest) returns (DoorResult);
+  rpc UseDoor (UseDoorRequest) returns (DoorResult);
+}
+
+enum DoorAction {
+  DOOR_ACTION_UNSPECIFIED = 0;
+  DOOR_ACTION_ENTER = 1;
+  DOOR_ACTION_LOCK = 2;
+  DOOR_ACTION_UNLOCK = 3;
+  DOOR_ACTION_BUY = 4;
+  DOOR_ACTION_SELL = 5;
+  DOOR_ACTION_GIVE_KEY = 6;
+  DOOR_ACTION_CHANGE_LOCKS = 7;
+  DOOR_ACTION_SET_PRICE = 8;
+  DOOR_ACTION_DELETE = 9;
+}
+
+message Door {
+  int32 id = 1;
+  string name = 2;
+  rp.common.Transform outside = 3;
+  rp.common.Transform inside = 4;
+  // Price while nobody owns it; 0 means it is not for sale.
+  int64 price = 5;
+  bool owned = 6;
+}
+
+message ListDoorsRequest {}
+
+message ListDoorsResponse {
+  repeated Door doors = 1;
+  // Interiors a new door can lead to, in the order to show them.
+  repeated string interiors = 2;
+}
+
+message DoorRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  int32 door_id = 4;
+}
+
+message DoorOption {
+  DoorAction action = 1;
+  // Price or refund, when the action moves money.
+  int64 amount = 2;
+}
+
+message DescribeDoorResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  string title = 3;
+  repeated DoorOption options = 4;
+}
+
+message CreateDoorRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  string name = 4;
+  string interior = 5;
+  // Where the person is standing: the street side of the door.
+  rp.common.Transform outside = 6;
+}
+
+message UseDoorRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  int32 door_id = 4;
+  DoorAction action = 5;
+  string target_character_id = 6;  // GIVE_KEY
+  int64 amount = 7;                // SET_PRICE; for BUY, the price the person saw
+}
+
+message DoorResult {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  // Doors changed: the game server must list them again.
+  bool changed = 3;
+  int64 cash = 4;
+}
