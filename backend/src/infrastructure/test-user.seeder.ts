@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import * as argon2 from 'argon2';
+import { CITY_TIMEZONE, cityDay, missionsFor } from '../missions/missions.rules';
 import { INTERIORS } from '../world/interiors';
 import { DatabaseService } from './database.service';
 
@@ -74,6 +75,8 @@ export class TestUserSeeder implements OnApplicationBootstrap {
       );
     }
 
+    await this.halfDoneMission();
+
     for (const door of TEST_DOORS) {
       const inside = INTERIORS[door.interior];
       await this.db.query(
@@ -89,6 +92,23 @@ export class TestUserSeeder implements OnApplicationBootstrap {
       `INSERT INTO shop_stock (door_id, units) SELECT id, 6 FROM doors WHERE name = $1
        ON CONFLICT (door_id) DO UPDATE SET units = 6, updated_at = NOW()`,
       [TEST_DOORS[2].name],
+    );
+  }
+
+  /// The first one comes in with one of the day's missions half done, to see the board
+  /// with some progress. Nothing is added to a day on which they have already done something.
+  private async halfDoneMission() {
+    const res = await this.db.query<{ id: string }>('SELECT id FROM characters WHERE name = $1', [TEST_USERS[0].character]);
+    const id = res.rows[0]?.id;
+    if (!id) return;
+    const day = cityDay();
+    const mission = missionsFor(id, day).find((m) => m.target > 1);
+    if (!mission) return;
+    await this.db.query(
+      `INSERT INTO facts (character_id, kind, amount)
+       SELECT $1, $2, $3 WHERE NOT EXISTS (
+         SELECT 1 FROM facts WHERE character_id = $1 AND created_at >= $4::date::timestamp AT TIME ZONE $5)`,
+      [id, mission.kind, Math.floor(mission.target / 2), day, CITY_TIMEZONE],
     );
   }
 

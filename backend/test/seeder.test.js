@@ -1,0 +1,23 @@
+// Needs a running backend with SEED_TEST_USER=true, and DATABASE_URL.
+const test = require('node:test');
+const assert = require('node:assert');
+const { auth, characters, board, call, sql } = require('./support');
+
+const skip = !process.env.DATABASE_URL || process.env.SEED_TEST_USER !== 'true';
+
+test('the test user comes in with a mission half done', { skip }, async (t) => {
+  const login = await call(auth, 'Login', { username: 'Prueba', password: 'prueba123', serverId: 'test-seeder' });
+  if (login.status === 4) return t.skip('Prueba está jugando ahora mismo');
+  assert.equal(login.status, 1, login.message);
+  const session = { accountId: login.accountId, sessionToken: login.sessionToken };
+  try {
+    const list = await call(characters, 'ListCharacters', session);
+    const characterId = list.characters.find((c) => c.name === 'Carlos_Prueba').id;
+    const today = await call(board, 'Get', { ...session, characterId });
+    assert.equal(today.status, 1);
+    assert.ok(today.missions.some((m) => m.done > 0 && m.done < m.target && !m.paid), 'one is half done');
+    assert.equal((await sql('SELECT 1 FROM mission_claims WHERE character_id = $1', [characterId])).length, 0);
+  } finally {
+    await call(auth, 'Logout', session);
+  }
+});
