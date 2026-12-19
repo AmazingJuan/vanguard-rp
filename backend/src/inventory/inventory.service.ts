@@ -4,12 +4,15 @@ import { Caller, CallerService } from '../auth/caller.service';
 import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { charge, lockBalances, reward } from '../economy/ledger';
+import { record } from '../facts/facts';
 import { DatabaseService } from '../infrastructure/database.service';
 import { CLOTHES_SHOP, OUTFIT_PREFIX, OUTFITS, outfitOf } from './clothes';
 import { GROUND_TTL_MINUTES, itemType, shopOf } from './items';
 import { add, known, lockPockets, remove } from './pockets';
 import { foodAt, stockShop, takeFood } from '../supply/stock';
 import { FOOD } from '../supply/supply.rules';
+
+const FISH = ['fish', 'big_fish'];
 
 export interface ItemRequest extends Caller {
   item: string;
@@ -135,6 +138,7 @@ export class InventoryService {
       if (FOOD.includes(req.item)) await takeFood(client, req.doorId);
       await add(client, me, req.item);
       const balances = await charge(client, me, price, 'shop_purchase');
+      if (FOOD.includes(req.item)) await record(client, me, 'food_bought');
       return { cash: balances.cash, itemName: known(req.item).name };
     });
   }
@@ -147,6 +151,7 @@ export class InventoryService {
       // What the shop buys is food for its shelves: fishing feeds the same chain.
       await stockShop(client, req.doorId, 1);
       const balances = await reward(client, me, price, 'shop_sale');
+      if (FISH.includes(req.item)) await record(client, me, 'fish_sold');
       return { cash: balances.cash, itemName: known(req.item).name };
     });
   }

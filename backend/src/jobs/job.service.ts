@@ -5,6 +5,7 @@ import { Caller, CallerService } from '../auth/caller.service';
 import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { lockBalances, reward } from '../economy/ledger';
+import { record } from '../facts/facts';
 import { DatabaseService } from '../infrastructure/database.service';
 import { add, known, lockPockets } from '../inventory/pockets';
 import {
@@ -91,6 +92,7 @@ export class JobService {
 
       await client.query('DELETE FROM deliveries WHERE character_id = $1', [me]);
       const completed = await this.advance(client, me, 'delivery');
+      await record(client, me, 'delivery', { at: req.at });
       const paid = Number(current.pay);
       const { cash } = await reward(client, me, paid, 'job_delivery');
       return { paid, cash, level: levelFor(completed) };
@@ -115,6 +117,7 @@ export class JobService {
       const caught = catchFor(randomInt(1000) / 1000, levelFor(progress.completed));
       if (caught) await add(client, me, caught, 'La mochila está llena de pescado: ve a venderlo');
       const completed = await this.advance(client, me, 'fishing', caught ? 1 : 0);
+      if (caught) await record(client, me, 'fish', { at: req.at });
       return { itemName: caught ? known(caught).name : '', level: levelFor(completed) };
     });
   }
