@@ -22,7 +22,7 @@ async function bootstrap() {
       },
       url: process.env.GRPC_BIND_ADDRESS ?? '127.0.0.1:50051',
     },
-  });
+  }, { inheritAppConfig: true }); // so the metrics interceptor sees gRPC calls
 
   await app.startAllMicroservices();
   await app.listen(

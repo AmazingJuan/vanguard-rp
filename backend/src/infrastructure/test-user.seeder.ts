@@ -25,6 +25,9 @@ export class TestUserSeeder implements OnApplicationBootstrap {
   constructor(private readonly db: DatabaseService) {}
 
   async onApplicationBootstrap() {
+    // Their password is public, so in production they are shut, even if a copied
+    // development database brought them along.
+    if (process.env.RP_ENV === 'production') return this.disableTestUsers();
     if (process.env.SEED_TEST_USER !== 'true') return;
 
     for (const user of TEST_USERS) {
@@ -87,5 +90,18 @@ export class TestUserSeeder implements OnApplicationBootstrap {
        ON CONFLICT (door_id) DO UPDATE SET units = 6, updated_at = NOW()`,
       [TEST_DOORS[2].name],
     );
+  }
+
+  private async disableTestUsers() {
+    for (const user of TEST_USERS) {
+      const res = await this.db.query<{ id: string; password_hash: string }>(
+        'SELECT id, password_hash FROM accounts WHERE lower(username) = lower($1)',
+        [user.username],
+      );
+      const account = res.rows[0];
+      if (!account || !(await argon2.verify(account.password_hash, user.password))) continue;
+      await this.db.query("UPDATE accounts SET ban_until = 'infinity', staff_level = 0 WHERE id = $1", [account.id]);
+      this.logger.warn(`Test user disabled in production: ${user.username}`);
+    }
   }
 }

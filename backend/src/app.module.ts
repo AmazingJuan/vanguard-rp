@@ -1,4 +1,8 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { MetricsInterceptor } from './ops/metrics.interceptor';
+import { OpsController, StatusController } from './ops/ops.controller';
+import { OpsService } from './ops/ops.service';
 import { AdminController } from './admin/admin.controller';
 import { AdminService } from './admin/admin.service';
 import { CallerService } from './auth/caller.service';
@@ -29,7 +33,7 @@ import { SessionService } from './auth/session.service';
 import { TestUserSeeder } from './infrastructure/test-user.seeder';
 
 @Module({
-  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController, SceneryController, GuideController, SupplyController, ModerationController],
-  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService, SceneryService, GuideService, SupplyService, ModerationService],
+  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController, SceneryController, GuideController, SupplyController, ModerationController, OpsController, StatusController],
+  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService, SceneryService, GuideService, SupplyService, ModerationService, OpsService, { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor }],
 })
 export class AppModule {}

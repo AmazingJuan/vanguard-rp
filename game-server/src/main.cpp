@@ -32,6 +32,7 @@
 #include "features/social.hpp"
 #include "features/spectator.hpp"
 #include "features/staff_commands.hpp"
+#include "features/telemetry.hpp"
 #include "features/teleport.hpp"
 #include "features/vehicle_menu.hpp"
 #include "features/vehicles.hpp"
@@ -97,6 +98,7 @@ public:
         features_.push_back(std::make_unique<rp::features::SessionKeeper>(*tasks_, *accounts_));
         features_.push_back(std::make_unique<rp::features::Persistence>(*tasks_, *accounts_, *characters_));
         features_.push_back(std::make_unique<rp::features::Anticheat>(*tasks_, *admin_));
+        features_.push_back(std::make_unique<rp::features::Telemetry>(*tasks_, *rpc_));
         auto panels = std::make_unique<rp::features::Panels>(*tasks_, textDraws_, dialogs_);
         auto dialogs = std::make_unique<rp::features::Dialogs>(*tasks_, dialogs_, *panels);
         auto interaction = std::make_unique<rp::features::Interaction>(*tasks_, *dialogs);

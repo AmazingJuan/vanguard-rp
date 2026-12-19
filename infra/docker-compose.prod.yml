@@ -1,0 +1,48 @@
+# Production, on top of docker-compose.yml:
+#   docker compose -p vanguard -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# (or just ./deploy.sh). See docs/produccion.md.
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  postgres:
+    <<: *logging
+
+  backend:
+    <<: *logging
+    environment:
+      RP_ENV: production
+      SEED_TEST_USER: "false"
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      BACKUP_DIR: /backups
+    volumes:
+      - ./backups:/backups:ro,z
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      retries: 5
+
+  game:
+    <<: *logging
+    volumes:
+      - ./prod/config.json:/opt/Server/config.json:ro,z
+
+  backup:
+    <<: *logging
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint: ["sh", "/scripts/backup-loop.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: rp_user
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: rp_db
+      BACKUP_HOURS: ${BACKUP_HOURS:-6}
+      BACKUP_KEEP: ${BACKUP_KEEP:-28}
+    volumes:
+      - ./backups:/backups:z
+      - ./scripts:/scripts:ro,z
+    depends_on:
+      postgres: { condition: service_healthy }
