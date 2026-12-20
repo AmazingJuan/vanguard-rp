@@ -3,6 +3,7 @@
 #include <Server/Components/Objects/objects.hpp>
 
 #include "core/player_session.hpp"
+#include "domain/lying.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
 #include "features/hand.hpp"
@@ -60,7 +61,18 @@ void Weapons::sync(rp::core::SessionTicket ticket, Then then) {
             return inventory_.syncWeapons(who, character, left);
         },
         [this, then = std::move(then)](IPlayer& p, rp::core::SessionTicket t, std::vector<rp::domain::Weapon> weapons) {
-            if (carried_[p.getID()].arsenal.sync(std::move(weapons), Time::now())) restore(p);
+            using Change = rp::domain::Arsenal::Change;
+            auto& carried = carried_[p.getID()];
+            const auto change = carried.arsenal.sync(std::move(weapons), Time::now());
+            if (change == Change::Weapons) restore(p);
+            if (change == Change::Bullets && !carried.suspended) {
+                // Giving the weapons again would interrupt whatever they are doing with them.
+                for (const int id : carried.arsenal.changed()) {
+                    const auto bullets = static_cast<uint32_t>(carried.arsenal.byGameId(id)->bullets());
+                    p.setWeaponAmmo(WeaponSlotData(static_cast<uint8_t>(id), bullets));
+                }
+                carried.arsenal.given(Time::now(), rp::domain::Arsenal::kShortGrace);
+            }
             if (then) then(p, t);
         });
 }
@@ -78,9 +90,17 @@ void Weapons::restore(IPlayer& player) {
     if (it == carried_.end()) return;
     auto& arsenal = it->second.arsenal;
     const auto* before = arsenal.byGameId(out(player));
+    // At full skill (999) the game puts one of these in each hand.
+    for (const auto skill : {PlayerWeaponSkill_Pistol, PlayerWeaponSkill_SawnOff, PlayerWeaponSkill_Uzi}) {
+        player.setSkillLevel(skill, 998);
+    }
     player.resetWeapons();
+    if (it->second.suspended) {
+        choose(player, 0);
+        return;
+    }
     for (const auto& w : arsenal.all()) {
-        if (w.rounds > 0) player.giveWeapon(WeaponSlotData(static_cast<uint8_t>(w.gameId), static_cast<uint32_t>(w.rounds)));
+        if (w.bullets() > 0) player.giveWeapon(WeaponSlotData(static_cast<uint8_t>(w.gameId), static_cast<uint32_t>(w.bullets())));
     }
     arsenal.given(Time::now());
     // Being given a weapon takes it out: back to what they had in their hands.
@@ -102,10 +122,18 @@ void Weapons::choose(IPlayer& player, int gameId) {
     showBack(player);
 }
 
+void Weapons::suspend(IPlayer& player, bool suspended) {
+    auto& carried = carried_[player.getID()];
+    if (carried.suspended == suspended) return;
+    if (suspended) count(player, carried, Time::now());  // the last shots
+    carried.suspended = suspended;
+    restore(player);
+}
+
 void Weapons::arm(IPlayer& player, const std::string& key) {
     const auto it = carried_.find(player.getID());
     const auto* weapon = it == carried_.end() ? nullptr : it->second.arsenal.byKey(key);
-    if (weapon && weapon->rounds > 0) choose(player, weapon->gameId);
+    if (weapon && weapon->rounds > 0 && !it->second.suspended) choose(player, weapon->gameId);
 }
 
 void Weapons::putAway(IPlayer& player) {
@@ -144,7 +172,7 @@ bool Weapons::onPlayerUpdate(IPlayer& player, TimePoint now) {
         hand_.weaponOut(player, weapon != 0);
         showBack(player);
     }
-    if (now >= carried.nextCount) {
+    if (!carried.suspended && now >= carried.nextCount) {
         carried.nextCount = now + std::chrono::milliseconds(250);
         count(player, carried, now);
     }
@@ -153,7 +181,7 @@ bool Weapons::onPlayerUpdate(IPlayer& player, TimePoint now) {
 
 void Weapons::count(IPlayer& player, Carried& carried, TimePoint now) {
     using rp::domain::Arsenal;
-    bool tooMany = false;
+    bool used = false, again = false;
     // A copy: reporting changes what is being looked at.
     for (const auto& weapon : std::vector<rp::domain::Weapon>(carried.arsenal.all())) {
         std::optional<int> bullets;
@@ -161,10 +189,17 @@ void Weapons::count(IPlayer& player, Carried& carried, TimePoint now) {
             if (slot.id == weapon.gameId) bullets = static_cast<int>(slot.ammo);
         }
         const auto seen = carried.arsenal.report(weapon.gameId, bullets, now);
-        if (seen == Arsenal::Seen::Empty) hud_.notice(player, "Sin balas. Pulsa N y toca un cargador");
-        tooMany = tooMany || seen == Arsenal::Seen::TooMany;
+        if (seen == Arsenal::Seen::Empty) {
+            hud_.notice(player, "Sin balas ni cargadores");
+            showBack(player);
+        }
+        used = used || seen == Arsenal::Seen::Loaded || seen == Arsenal::Seen::Empty;
+        again = again || seen == Arsenal::Seen::TooMany || seen == Arsenal::Seen::Lost;
     }
-    if (tooMany) restore(player);
+    if (again) restore(player);
+    if (!used) return;
+    // The magazine leaves the bag now, not at the next save.
+    if (const auto ticket = tasks_.inWorld(player.getID())) sync(*ticket);
 }
 
 void Weapons::onPlayerSpawn(IPlayer& player) {
@@ -184,8 +219,7 @@ void Weapons::onPlayerDeath(IPlayer& player, IPlayer*, int) {
     const auto* weapon = it->second.arsenal.byGameId(it->second.seen);
     if (!weapon) return;
     const auto* session = tasks_.sessions.find(*ticket);
-    auto at = Doors::spotOf(player);
-    at.z -= 0.6f;
+    const auto at = rp::domain::atFeet(Doors::spotOf(player));
     tasks_.run(*ticket,
         [this, save = saver(player, *session), who = credentialsOf(*session), character = session->characterId(),
          key = weapon->key, at] {
@@ -236,14 +270,29 @@ void Weapons::openWorkshop(rp::core::SessionTicket ticket) {
                 PlayerTasks::fail(p, made.message + ".");
                 return;
             }
-            std::vector<std::string> rows;
-            for (const auto& item : made.forSale) rows.push_back(item.name);
-            dialogs_.list(p, "Crear para tu mochila", rows,
-                          [this, items = made.forSale](IPlayer&, rp::core::SessionTicket t, const DialogReply& reply) {
-                              if (reply.item < 0 || static_cast<std::size_t>(reply.item) >= items.size()) return;
-                              make(t, items[reply.item].key);
+            static const std::vector<std::string> kLists{"Armas y cargadores", "Cajas llenas", "Cajas vacías"};
+            dialogs_.list(p, "Crear", kLists,
+                          [this, items = std::move(made.forSale)](IPlayer& q, rp::core::SessionTicket, const DialogReply& reply) {
+                              if (reply.item < 0 || static_cast<std::size_t>(reply.item) >= kLists.size()) return;
+                              openWorkshop(q, items, static_cast<rp::domain::Made>(reply.item));
                           });
         });
+}
+
+void Weapons::openWorkshop(IPlayer& player, const std::vector<rp::domain::Item>& made, rp::domain::Made which) {
+    std::vector<std::string> rows, keys;
+    for (const auto& item : made) {
+        if (rp::domain::madeOf(item.key) != which) continue;
+        rows.push_back(item.name);
+        keys.push_back(item.key);
+    }
+    dialogs_.list(player, which == rp::domain::Made::Loose ? "Crear para tu mochila" : "Crear en tus brazos", rows,
+                  [this, keys](IPlayer&, rp::core::SessionTicket t, const DialogReply& reply) {
+                      if (reply.item < 0 || static_cast<std::size_t>(reply.item) >= keys.size()) return;
+                      make(t, keys[reply.item]);
+                  },
+                  // Several magazines are several clicks; of crates there is room for one.
+                  which == rp::domain::Made::Loose ? "workshop" : "");
 }
 
 void Weapons::make(rp::core::SessionTicket ticket, const std::string& key) {
@@ -258,9 +307,9 @@ void Weapons::make(rp::core::SessionTicket ticket, const std::string& key) {
                 PlayerTasks::fail(p, result.message + ".");
                 return;
             }
+            hand_.hold(p, result.handModel);
             hud_.notice(p, "Creaste: " + result.itemName);
             sync(t);
-            openWorkshop(t);  // several magazines are several clicks
         });
 }
 

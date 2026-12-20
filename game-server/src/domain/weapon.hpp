@@ -18,9 +18,26 @@ struct Weapon {
     int gameId = 0;
     int model = 0;
     bool isLong = false;
-    int rounds = 0;
+    int rounds = 0;    // in it
     int loads = 0;     // magazines loaded since it was made
     int magazine = 0;  // bullets each one adds
+    int spare = 0;     // magazines for it in the bag
+
+    /// What the game is given: with the magazines of the bag counted in, it reloads by itself as it always does.
+    int bullets() const { return rounds + spare * magazine; }
+
+    /// Bullets shot. A magazine leaves the bag when the one before it is empty; says whether any did.
+    bool spend(int shot) {
+        const int before = loads;
+        rounds -= shot;
+        while (rounds <= 0 && spare > 0) {
+            rounds += magazine;
+            --spare;
+            ++loads;
+        }
+        rounds = std::max(rounds, 0);
+        return loads != before;
+    }
 };
 
 inline bool isWeapon(std::string_view key) { return key.substr(0, 7) == "weapon:"; }
@@ -42,7 +59,14 @@ public:
     /// A weapon the client stopped mentioning is empty only if it stays that way.
     static constexpr std::chrono::milliseconds kEmptyAfter{2000};
 
-    enum class Seen { Same, Spent, Empty, TooMany };
+    /// The same after only changing its bullets.
+    static constexpr std::chrono::milliseconds kShortGrace{1000};
+
+    /// Loaded: a magazine left the bag. Lost: the client dropped a weapon that could not be empty yet.
+    enum class Seen { Same, Spent, Loaded, Empty, Lost, TooMany };
+
+    /// What the client has to be told: nothing, only how many bullets it has, or its weapons again.
+    enum class Change { None, Bullets, Weapons };
 
     const std::vector<Weapon>& all() const { return weapons_; }
 
@@ -55,20 +79,29 @@ public:
         return nullptr;
     }
 
-    /// What the backend says they carry. The bullets spent since it was asked are kept; each magazine it
-    /// knows of and we did not adds its own. True when the client has to be given its weapons again.
-    bool sync(std::vector<Weapon> now, Time at) {
-        bool changed = now.size() != weapons_.size();
+    /// What the backend says they carry. It may not know yet of the last shots and magazines, which are kept.
+    Change sync(std::vector<Weapon> now, Time at) {
+        Change change = now.size() != weapons_.size() ? Change::Weapons : Change::None;
+        changed_.clear();
         for (auto& w : now) {
             const Weapon* known = byKey(w.key);
             if (!known) {
-                changed = true;
+                change = Change::Weapons;
                 continue;
             }
-            const int loaded = w.loads - known->loads;
-            if (loaded > 0) changed = true;
-            w.rounds = loaded >= 0 ? known->rounds + loaded * w.magazine : known->rounds;
-            w.loads = std::max(w.loads, known->loads);
+            const int ahead = known->loads - w.loads;
+            if (ahead >= 0) {
+                w.rounds = ahead ? known->rounds : std::min(known->rounds, w.rounds);
+                w.spare = std::max(0, w.spare - ahead);
+                w.loads = known->loads;
+            } else {
+                w.rounds = known->rounds - ahead * w.magazine;
+            }
+            if (w.bullets() == known->bullets()) continue;
+            changed_.push_back(w.gameId);
+            // An empty one is not in the client any more.
+            if (known->bullets() == 0) change = Change::Weapons;
+            else if (change == Change::None) change = Change::Bullets;
         }
         gone_.erase(std::remove_if(gone_.begin(), gone_.end(), [&](const auto& g) { return g.second <= at; }), gone_.end());
         for (const auto& old : weapons_) {
@@ -76,12 +109,15 @@ public:
             if (!stays) gone_.emplace_back(old.gameId, at + kGrace);
         }
         weapons_ = std::move(now);
-        return changed;
+        return change;
     }
 
-    /// The client has just been given its weapons.
-    void given(Time now) {
-        quietUntil_ = now + kGrace;
+    /// The weapons whose bullets changed in the last sync.
+    const std::vector<int>& changed() const { return changed_; }
+
+    /// The client has just been given its weapons, or their bullets.
+    void given(Time now, std::chrono::milliseconds grace = kGrace) {
+        quietUntil_ = now + grace;
         missing_.clear();
     }
 
@@ -94,7 +130,7 @@ public:
     /// The bullets the client says it has for a weapon; nothing when it does not mention it.
     Seen report(int gameId, std::optional<int> bullets, Time now) {
         auto it = std::find_if(weapons_.begin(), weapons_.end(), [&](const Weapon& w) { return w.gameId == gameId; });
-        if (it == weapons_.end() || it->rounds == 0 || now < quietUntil_) return Seen::Same;
+        if (it == weapons_.end() || it->bullets() == 0 || now < quietUntil_) return Seen::Same;
         const auto since = std::find_if(missing_.begin(), missing_.end(), [&](const auto& m) { return m.first == gameId; });
         if (bullets.value_or(0) <= 0) {
             if (since == missing_.end()) {
@@ -103,16 +139,17 @@ public:
             }
             if (now - since->second < kEmptyAfter) return Seen::Same;
             missing_.erase(since);
-            it->rounds = 0;
+            if (it->bullets() > it->magazine) return Seen::Lost;  // nobody shoots that many unseen
+            it->spend(it->bullets());
             unsaved_ = true;
             return Seen::Empty;
         }
         if (since != missing_.end()) missing_.erase(since);
-        if (*bullets > it->rounds) return Seen::TooMany;
-        if (*bullets == it->rounds) return Seen::Same;
-        it->rounds = *bullets;
+        const int shot = it->bullets() - *bullets;
+        if (shot < 0) return Seen::TooMany;
+        if (shot == 0) return Seen::Same;
         unsaved_ = true;
-        return Seen::Spent;
+        return it->spend(shot) ? Seen::Loaded : Seen::Spent;
     }
 
     /// Whether bullets were spent since the last time this was asked.
@@ -122,6 +159,7 @@ private:
     std::vector<Weapon> weapons_;
     std::vector<std::pair<int, Time>> gone_;     // taken away, forgiven until
     std::vector<std::pair<int, Time>> missing_;  // not mentioned, since
+    std::vector<int> changed_;
     Time quietUntil_{};
     bool unsaved_ = false;
 };

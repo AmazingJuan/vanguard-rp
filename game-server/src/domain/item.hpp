@@ -52,6 +52,8 @@ struct GroundItem {
     std::string name;
     int model;
     Spot at;
+    int count = 0;     // of a crate: how many things inside
+    int capacity = 0;  // 0 when it is not a crate
 };
 
 /// The closest thing lying within reach of where someone stands, or nullptr.

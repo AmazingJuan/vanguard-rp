@@ -48,7 +48,7 @@ bool Spots::busy(IPlayer& player) {
 }
 
 std::string Spots::keyOf(const Def& def) {
-    std::string key = def.label;
+    std::string key;
     for (const float part : {def.position.x, def.position.y, def.position.z, def.labelRange}) {
         key += '|' + std::to_string(part);
     }
@@ -56,10 +56,12 @@ std::string Spots::keyOf(const Def& def) {
 }
 
 Spots::Marker Spots::putUp(const Def& def) {
-    Marker marker{keyOf(def)};
+    Marker marker{keyOf(def), def.label};
     // Type 1 shows the model and nothing happens on touching it. Not "static":
     // open.mp never releases static pickups.
-    if (IPickup* p = pickups_->create(def.model, 1, def.position, def.world, false)) marker.pickup = p->getID();
+    if (def.model) {
+        if (IPickup* p = pickups_->create(def.model, 1, def.position, def.world, false)) marker.pickup = p->getID();
+    }
     const auto text = rp::domain::utf8ToClient(def.label);
     if (ITextLabel* l = labels_->create(StringView(text.data(), text.size()), Colour::White(),
                                         {def.position.x, def.position.y, def.position.z + 0.6f},
@@ -87,7 +89,13 @@ void Spots::build() {
         }
         std::vector<Marker> markers;
         for (std::size_t i = 0; i < kept.size(); ++i) {
-            markers.push_back(kept[i] >= 0 ? group.markers[kept[i]] : putUp(group.defs[i]));
+            const Def& def = group.defs[i];
+            markers.push_back(kept[i] >= 0 ? group.markers[kept[i]] : putUp(def));
+            Marker& marker = markers.back();
+            if (marker.text == def.label) continue;
+            marker.text = def.label;
+            const auto text = rp::domain::utf8ToClient(def.label);
+            if (ITextLabel* label = labels_->get(marker.label)) label->setText(StringView(text.data(), text.size()));
         }
         group.markers = std::move(markers);
     }

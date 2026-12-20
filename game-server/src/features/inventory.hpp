@@ -21,11 +21,13 @@
 
 namespace rp::features {
 
+class Crates;
 class Dialogs;
 class Doors;
 class Hand;
 class Hud;
 class Interaction;
+class LyingObjects;
 class Neighbour;
 class Panels;
 class PersonalWindow;
@@ -40,7 +42,7 @@ class Inventory final : public Feature, public PlayerChangeEventHandler, public 
 public:
     Inventory(PlayerTasks& tasks, rp::infrastructure::InventoryGateway& inventory, Spots& spots, Dialogs& dialogs,
               Panels& panels, Interaction& interaction, Hud& hud, Doors& doors, Respawn& respawn, RoleplayChat& chat,
-              PersonalWindow& personal, Hand& hand, Weapons& weapons);
+              PersonalWindow& personal, Hand& hand, Weapons& weapons, Crates& crates, LyingObjects& lying);
     void attach() override;
     void detach() override;
 
@@ -77,6 +79,8 @@ private:
     void drop(IPlayer& player, rp::core::SessionTicket ticket, const std::string& key, std::size_t page);
     /// What to run before moving this item: the bullets spent are written down first.
     std::function<void()> before(IPlayer& player, rp::core::SessionTicket ticket, const std::string& key);
+    /// That thing on the ground, if it is still there and within reach.
+    const rp::domain::GroundItem* within(IPlayer& player, int groundId) const;
     void pickUp(IPlayer& player, rp::core::SessionTicket ticket, int groundId);
     void openShop(rp::core::SessionTicket ticket, int doorId, bool selling = false, int chosen = 0);
     void showShop(IPlayer& player, int doorId, rp::infrastructure::Shop shop, bool selling, int chosen);
@@ -103,6 +107,8 @@ private:
     PersonalWindow& personal_;
     Hand& hand_;
     Weapons& weapons_;
+    Crates& crates_;
+    LyingObjects& lying_;
     std::vector<rp::domain::GroundItem> ground_;
     unsigned shopsSeen_ = 0;
     TimePoint nextRefresh_{};

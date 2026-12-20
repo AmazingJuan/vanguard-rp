@@ -424,10 +424,12 @@ void VehicleMenu::trunk(IPlayer& player, rp::core::SessionTicket ticket, int id,
         [this, t = target(player, ticket, id)] { return gateway_.trunk(t); },
         [this, id, opening](IPlayer& p, rp::core::SessionTicket, rp::vehicles::TrunkResponse trunk) {
             if (trunk.status() != rp::common::STATUS_CODE_OK) {
+                dialogs_.finish(p, "trunk");
                 PlayerTasks::fail(p, trunk.message() + ".");
                 return;
             }
             hand_.hold(p, trunk.hand_model());  // storing the last one empties it
+            if (!opening && !dialogs_.staying(p, "trunk")) return;  // closed meanwhile
             if (opening) chat_.act(p, "abre el maletero");
             std::vector<std::pair<std::string, bool>> moves;  // item, into the trunk
             std::vector<std::string> rows;
@@ -442,6 +444,7 @@ void VehicleMenu::trunk(IPlayer& player, rp::core::SessionTicket ticket, int id,
                 rows.push_back("Guardar: " + item.name() + " x" + std::to_string(item.quantity()));
             }
             if (rows.empty()) {
+                dialogs_.finish(p, "trunk");
                 PlayerTasks::say(p, "El maletero está vacío y no llevas nada.");
                 return;
             }
@@ -451,7 +454,7 @@ void VehicleMenu::trunk(IPlayer& player, rp::core::SessionTicket ticket, int id,
                           [this, id, moves](IPlayer& chooser, rp::core::SessionTicket t, const DialogReply& reply) {
                               if (reply.item < 0 || static_cast<std::size_t>(reply.item) >= moves.size()) return;
                               move(chooser, t, id, moves[reply.item].first, moves[reply.item].second);
-                          });
+                          }, "trunk");
         });
 }
 
@@ -459,13 +462,13 @@ void VehicleMenu::move(IPlayer& player, rp::core::SessionTicket ticket, int id, 
     tasks_.run(ticket,
         // The bullets spent are written down before the weapon leaves their hands.
         [this, t = target(player, ticket, id), item, intoTrunk,
-         save = rp::domain::isWeapon(item) ? weapons_.saver(player, *tasks_.sessions.find(ticket)) : std::function<void()>()] {
+         save = rp::domain::touchesWeapons(item) ? weapons_.saver(player, *tasks_.sessions.find(ticket)) : std::function<void()>()] {
             if (save) save();
             return gateway_.moveTrunk(t, item, intoTrunk);
         },
         [this, id, item](IPlayer& p, rp::core::SessionTicket t, rp::vehicles::VehicleResult result) {
             settle(p, result, false);
-            if (rp::domain::isWeapon(item)) weapons_.sync(t);
+            if (rp::domain::touchesWeapons(item)) weapons_.sync(t);
             if (result.status() == rp::common::STATUS_CODE_OK) trunk(p, t, id, false);  // keep it open
         });
 }

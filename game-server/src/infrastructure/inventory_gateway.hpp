@@ -5,6 +5,7 @@
 
 #include "common/types.pb.h"
 #include "domain/character.hpp"
+#include "domain/crate.hpp"
 #include "domain/door.hpp"
 #include "domain/item.hpp"
 #include "domain/weapon.hpp"
@@ -43,10 +44,15 @@ public:
                    const std::string& item, float health, float armour);
     ItemResult give(const rp::domain::Credentials& who, const std::string& characterId,
                     const std::string& item, const std::string& targetId);
+    /// An empty `item` is what is in the hands.
     ItemResult drop(const rp::domain::Credentials& who, const std::string& characterId,
                     const std::string& item, const rp::domain::Spot& at);
     ItemResult pickUp(const rp::domain::Credentials& who, const std::string& characterId, int groundId);
     std::vector<rp::domain::GroundItem> ground();
+    /// A crate on the ground; and taking out of it, or putting in, up to `quantity` (0 puts in everything).
+    rp::domain::Crate crate(const rp::domain::Credentials& who, const std::string& characterId, int groundId);
+    rp::domain::Crate moveCrate(const rp::domain::Credentials& who, const std::string& characterId, int groundId,
+                                bool into, int quantity);
     Shop shop(const rp::domain::Credentials& who, const std::string& characterId, int doorId);
     ItemResult trade(bool buying, const rp::domain::Credentials& who, const std::string& characterId,
                      int doorId, const std::string& item);

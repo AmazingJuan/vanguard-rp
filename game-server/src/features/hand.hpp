@@ -2,8 +2,10 @@
 
 #include <sdk.hpp>
 
+#include <functional>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 #include "features/feature.hpp"
 
@@ -25,6 +27,9 @@ public:
     /// what is seen here is always what the bag says.
     void hold(IPlayer& player, int model);
 
+    /// Told whenever what is in the hand changes, with its model.
+    void onChange(std::function<void(IPlayer&, int)> changed) { changed_ = std::move(changed); }
+
     /// A weapon is out: what was in the hand is not seen until it is put away.
     void weaponOut(IPlayer& player, bool out);
 
@@ -42,6 +47,7 @@ private:
     PlayerTasks& tasks_;
     std::unordered_map<int, int> held_;  // model, by player
     std::unordered_set<int> armed_;      // with a weapon out
+    std::function<void(IPlayer&, int)> changed_;
 };
 
 }  // namespace rp::features

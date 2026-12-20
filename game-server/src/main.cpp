@@ -18,6 +18,7 @@
 #include "core/session_registry.hpp"
 #include "features/anticheat.hpp"
 #include "features/board.hpp"
+#include "features/crates.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
 #include "features/entry_flow.hpp"
@@ -32,6 +33,7 @@
 #include "features/inventory.hpp"
 #include "features/key_hints.hpp"
 #include "features/landmarks.hpp"
+#include "features/lying_objects.hpp"
 #include "features/medical.hpp"
 #include "features/moderation.hpp"
 #include "features/money.hpp"
@@ -176,12 +178,25 @@ public:
         features_.push_back(std::move(hand));
         auto weapons = std::make_unique<rp::features::Weapons>(*tasks_, *inventory_, holding, *hud, *dialogs);
         auto& armed = *weapons;
-        saving.alsoSave([&armed](IPlayer& p, const rp::core::PlayerSession& s) { return armed.saver(p, s); });
         watching.weapons([&armed](IPlayer& p, int weapon, TimePoint now) { return armed.allows(p, weapon, now); },
                          [&armed](IPlayer& p) { armed.restore(p); });
         features_.push_back(std::move(weapons));
+        auto crates = std::make_unique<rp::features::Crates>(*tasks_, *inventory_, vehicles_, holding, armed, *interaction,
+                                                             *panels, *hud, talking, *doors);
+        auto& loading = *crates;
+        placing.blockWhen([&loading](IPlayer& p) { return loading.carrying(p); });
+        features_.push_back(std::move(crates));
+        saving.alsoSave([&armed, &loading](IPlayer& p, const rp::core::PlayerSession& s) {
+            return [save = armed.saver(p, s), leave = loading.leaver(p, s)] {
+                save();
+                leave();
+            };
+        });
+        auto lying = std::make_unique<rp::features::LyingObjects>(*tasks_);
+        auto& still = *lying;
+        features_.push_back(std::move(lying));
         auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, placing, *dialogs, *panels,
-                                                                   *interaction, *hud, *doors, wardrobe, talking, *personal, holding, armed);
+                                                                   *interaction, *hud, *doors, wardrobe, talking, *personal, holding, armed, loading, still);
         auto work = std::make_unique<rp::features::Work>(*tasks_, *work_, vehicles_, placing, *interaction, *dialogs,
                                                          *hud, *gps, *panels, talking);
         auto& working = *work;

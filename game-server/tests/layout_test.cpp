@@ -46,6 +46,25 @@ TEST(Layout, TheConversationLeavesRoomForTheGameAndForTheFeed) {
     EXPECT_TRUE(inside(kTalk, Rect{0, 0, 640, 448}));
 }
 
+TEST(Layout, TheCrateWindowHoldsItsPartsAndLeavesTheGameAlone) {
+    for (const auto& other : std::vector<Named>{{"chat", kChat}, {"native", kNativeHud}, {"radar", kRadar},
+                                                {"feed", kFeed}, {"hint", kHint}, {"notice", kNotice}, {"skill", kSkill}}) {
+        EXPECT_FALSE(intersect(kCrate, other.at)) << other.name;
+    }
+    const std::vector<Rect> parts{kCratePortrait, crateWide(0), crateReason(0), crateWide(1), crateReason(1), crateCarry()};
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        EXPECT_TRUE(inside(parts[i], kCrate)) << i;
+        for (std::size_t j = i + 1; j < parts.size(); ++j) EXPECT_FALSE(intersect(parts[i], parts[j])) << i << " / " << j;
+    }
+    for (std::size_t row = 0; row < 2; ++row) {
+        EXPECT_FALSE(intersect(crateButton(row, 0), crateButton(row, 1)));
+        for (std::size_t column = 0; column < 2; ++column) EXPECT_TRUE(inside(crateButton(row, column), crateWide(row)));
+    }
+    EXPECT_LE(textWidth(std::string("Meter todos").size(), 1.05f), crateButton(1, 1).w);
+    EXPECT_LE(textWidth(std::string("Solo se puede llevar un arma larga").size(), 0.85f), crateReason(0).w);
+    EXPECT_LE(textWidth(kCrateReasonChars, 0.85f), crateReason(0).w);
+}
+
 TEST(Layout, EverythingIsOnTheCanvas) {
     const Rect canvas{0, 0, 640, 448};
     for (const Rect r : {kChat, kNativeHud, kRadar, kMoneyDelta, kXpBar, kFeed, kPersonal, kHint, kNotice, kZone, kSkill}) {

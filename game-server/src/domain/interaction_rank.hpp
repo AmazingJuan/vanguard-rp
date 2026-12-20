@@ -19,8 +19,9 @@ inline constexpr int kGround = 1;   // an item on the ground right beside you
 inline constexpr int kSpot = 2;     // the counter, job centre, depot or dealer you stand in
 inline constexpr int kTalk = 3;     // a person of the town to talk to
 inline constexpr int kDoor = 4;     // going through the door (or its menu, when it is for sale)
-inline constexpr int kPier = 5;     // casting at the pier
-inline constexpr int kPerson = 6;   // another player beside you
+inline constexpr int kLoad = 5;     // putting down the crate in your arms: you still go through doors with it
+inline constexpr int kPier = 6;     // casting at the pier
+inline constexpr int kPerson = 7;   // another player beside you
 }  // namespace priority
 
 /// A vehicle this close is what F is for: the game gets you in, so we do nothing.

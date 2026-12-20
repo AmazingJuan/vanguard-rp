@@ -67,6 +67,20 @@ inline Rect workGuest(std::size_t slot) {
     return {kWork.x + 6.0f + static_cast<float>(slot) * 102.0f, kWork.y + kWorkCrewTop + 16.0f, 100.0f, 20.0f};
 }
 
+// A crate's window, alone on screen: what is inside, the buttons to take out and put in, each pair with the
+// reason it is off under it, and the one to carry it away.
+inline constexpr Rect kCrate{210.0f, 130.0f, 220.0f, 188.0f};
+inline constexpr Rect kCratePortrait{kCrate.x + 8.0f, kCrate.y + 26.0f, 64.0f, 64.0f};
+inline constexpr float kCrateTextX = kCratePortrait.x + kCratePortrait.w + 10.0f;
+inline constexpr std::size_t kCrateReasonChars = 48;  // of a reason, at 0.85
+/// Button `column` of row `row` (0 takes out, 1 puts in).
+inline Rect crateButton(std::size_t row, std::size_t column) {
+    return gridCell({kCrate.x + 8.0f, kCrate.y + 96.0f + static_cast<float>(row) * 32.0f, 100.0f, 18.0f}, column, 2, 4.0f);
+}
+inline Rect crateWide(std::size_t row) { return {crateButton(row, 0).x, crateButton(row, 0).y, 204.0f, 18.0f}; }
+inline Rect crateReason(std::size_t row) { return {kCrate.x + 8.0f, crateButton(row, 0).y + 19.0f, 204.0f, 11.0f}; }
+inline Rect crateCarry() { return {kCrate.x + 8.0f, kCrate.y + 162.0f, 204.0f, 20.0f}; }
+
 // The N window: one frame for every section (bag, GPS, board, vehicles, money, help). Title bar,
 // a row of tabs and then the content; only the content changes. Right of the radar, under the chat.
 inline constexpr Rect kPersonal{128.0f, 112.0f, 448.0f, 236.0f};

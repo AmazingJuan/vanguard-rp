@@ -7,9 +7,11 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "core/session_registry.hpp"
 #include "domain/character.hpp"
+#include "domain/crate.hpp"
 #include "domain/item.hpp"
 #include "domain/weapon.hpp"
 #include "features/feature.hpp"
@@ -61,6 +63,9 @@ public:
     void arm(IPlayer& player, const std::string& key);
     void putAway(IPlayer& player);
 
+    /// With both arms busy there is no weapon to take out, not even with the wheel; afterwards they get them back.
+    void suspend(IPlayer& player, bool suspended);
+
     /// The item key of the one that is out, or empty.
     std::string drawn(IPlayer& player) const;
 
@@ -77,6 +82,7 @@ public:
 private:
     struct Carried {
         rp::domain::Arsenal arsenal;
+        bool suspended = false;   // the client has none of them for now
         int seen = 0;             // the weapon last seen out
         int chosen = 0;           // what we put in their hands, believed until `chosenUntil`
         TimePoint chosenUntil{};
@@ -91,6 +97,7 @@ private:
     void count(IPlayer& player, Carried& carried, TimePoint now);
     void showBack(IPlayer& player);
     void openWorkshop(rp::core::SessionTicket ticket);
+    void openWorkshop(IPlayer& player, const std::vector<rp::domain::Item>& made, rp::domain::Made which);
     void make(rp::core::SessionTicket ticket, const std::string& key);
 
     PlayerTasks& tasks_;
