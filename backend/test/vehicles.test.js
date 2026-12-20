@@ -62,7 +62,10 @@ test('what goes in the trunk is taken out once', { skip }, async () => {
   await sql("INSERT INTO inventory_items VALUES ($1, 'sandwich', 1)", [me.characterId]);
   const move = (who, intoTrunk) =>
     call(vehicles, 'MoveTrunk', { vehicle: next(who, id, spot), item: 'sandwich', intoTrunk });
+  await sql("INSERT INTO held_items VALUES ($1, 'sandwich')", [me.characterId]);
+  assert.notEqual((await call(vehicles, 'GetTrunk', next(me, id, spot))).handModel, 0);
   assert.equal((await move(me, true)).status, 1);
+  assert.equal((await call(vehicles, 'GetTrunk', next(me, id, spot))).handModel, 0, 'stored: out of the hand');
   const other = await player();
   const taken = await Promise.all([move(me, false), move(other, false)]);
   assert.equal(taken.filter((r) => r.status === 1).length, 1);

@@ -26,7 +26,8 @@ TEST(InteractionRank, TheOrderOfThePriorities) {
     EXPECT_LT(priority::kGround, priority::kSpot);
     EXPECT_LT(priority::kSpot, priority::kTalk);
     EXPECT_LT(priority::kTalk, priority::kDoor);
-    EXPECT_LT(priority::kDoor, priority::kPier);
+    EXPECT_LT(priority::kDoor, priority::kLoad);
+    EXPECT_LT(priority::kLoad, priority::kPier);
     EXPECT_LT(priority::kPier, priority::kPerson);
 }
 

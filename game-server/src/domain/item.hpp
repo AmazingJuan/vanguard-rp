@@ -16,13 +16,44 @@ struct Item {
     int model = 0;
     float zoom = 1.0f;  // of the preview: above 1 shows more of it (buildings)
     int colour = 1;     // of the preview, when it is a vehicle
+    bool held = false;  // in the hand
+    std::string detail;  // instead of how many: the bullets of a weapon
 };
+
+/// Everything someone carries.
+struct Bag {
+    std::vector<Item> items;
+    int slotsUsed = 0;
+    int slots = 0;
+    int handModel = 0;  // 0 with nothing in the hand
+};
+
+/// What a click on a card of the bag does.
+enum class BagMode { Use, Give, Drop };
+
+/// The corner of a card: how many, and whether it is the one in the hand.
+inline std::string bagCaption(const Item& item) {
+    const std::string many = !item.detail.empty() ? item.detail : item.quantity > 1 ? "x" + std::to_string(item.quantity) : "";
+    if (!item.held) return many;
+    return many.empty() ? "EN MANO" : "EN MANO " + many;
+}
+
+inline const char* bagHint(BagMode mode) {
+    switch (mode) {
+        case BagMode::Give: return "Clic: dar una unidad";
+        case BagMode::Drop: return "Clic: soltar una unidad";
+        default: return "Clic: usar o a la mano";
+    }
+}
 
 struct GroundItem {
     int id;
+    std::string key;
     std::string name;
     int model;
     Spot at;
+    int count = 0;     // of a crate: how many things inside
+    int capacity = 0;  // 0 when it is not a crate
 };
 
 /// The closest thing lying within reach of where someone stands, or nullptr.

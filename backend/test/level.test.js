@@ -1,8 +1,7 @@
 // Rules need nothing; the rest needs a running backend and DATABASE_URL.
 const test = require('node:test');
 const assert = require('node:assert');
-const { jobs, call, player, sql } = require('./support');
-const { DEPOT } = require('../dist/jobs/job.rules');
+const { work, call, player, sql, workOnce } = require('./support');
 const { MAX_LEVEL, UNLOCKS, XP_PER_UNIT, levelFor, levelProgress, titleFor, unlocksAt, xpForLevel, xpToNext } = require('../dist/facts/level.rules');
 
 const skip = !process.env.DATABASE_URL;
@@ -28,7 +27,8 @@ test('the bar fills inside the level and only announces what can be played', () 
   assert.deepEqual(levelProgress(100), { level: 2, percent: 0 });
   assert.deepEqual(levelProgress(200), { level: 2, percent: 50 });
   assert.deepEqual(levelProgress(10 ** 9), { level: MAX_LEVEL, percent: 100 });
-  assert.deepEqual(unlocksAt(2), [], 'urgent parcels do not exist yet');
+  assert.deepEqual(unlocksAt(2), [], 'nothing new');
+  assert.deepEqual(unlocksAt(7), [], 'what does not exist yet is not announced');
   assert.ok(UNLOCKS.every((u, i) => i === 0 || UNLOCKS[i - 1].level <= u.level));
   assert.deepEqual(unlocksAt(3), ['encargos de gasolina y taller'], 'only what can be played is announced');
   assert.equal(unlocksAt(5).length, 1);
@@ -40,8 +40,8 @@ test('the bar fills inside the level and only announces what can be played', () 
 
 test('only work gives experience', () => {
   assert.deepEqual(
-    [XP_PER_UNIT.delivery, XP_PER_UNIT.freight, XP_PER_UNIT.packing, XP_PER_UNIT.fish],
-    [10, 20, 2, 3],
+    [XP_PER_UNIT.garbage, XP_PER_UNIT.bus, XP_PER_UNIT.truck, XP_PER_UNIT.fish],
+    [40, 40, 40, 3],
   );
   assert.equal(XP_PER_UNIT.fish_sold, 0);
   assert.equal(XP_PER_UNIT.food_bought, 0);
@@ -51,26 +51,22 @@ const xp = async (who) => (await sql('SELECT xp FROM characters WHERE id = $1', 
 
 test('facts add experience and crossing a level says so', { skip }, async () => {
   const me = await player();
-  const first = await call(jobs, 'StartDelivery', { ...me, at: DEPOT });
-  await sql('UPDATE deliveries SET not_before = NOW() WHERE character_id = $1', [me.characterId]);
-  const one = await call(jobs, 'FinishDelivery', { ...me, at: first.position });
-  assert.equal(await xp(me), 10);
+  const one = (await workOnce(me)).mine;
+  assert.equal(await xp(me), 40);
   assert.deepEqual(one.progress.notes, []);
-  assert.deepEqual(one.progress.xp, { gained: 10, level: 1, fromPercent: 0, toPercent: 10, leveledUp: false });
+  assert.deepEqual(one.progress.xp, { gained: 40, level: 1, fromPercent: 0, toPercent: 40, leveledUp: false });
 
   await sql('UPDATE characters SET xp = 95 WHERE id = $1', [me.characterId]);
-  const order = await call(jobs, 'StartDelivery', { ...me, at: DEPOT });
-  await sql('UPDATE deliveries SET not_before = NOW() WHERE character_id = $1', [me.characterId]);
-  const done = await call(jobs, 'FinishDelivery', { ...me, at: order.position });
-  assert.equal(await xp(me), 105);
+  const done = (await workOnce(me)).mine;
+  assert.equal(await xp(me), 135);
   assert.equal(done.progress.notes.length, 1);
   assert.equal(done.progress.notes[0].kind, 3, 'a level card');
   assert.equal(done.progress.notes[0].title, 'Nivel 2');
-  assert.deepEqual(done.progress.xp, { gained: 10, level: 2, fromPercent: 95, toPercent: 100, leveledUp: true });
+  assert.deepEqual(done.progress.xp, { gained: 40, level: 2, fromPercent: 95, toPercent: 100, leveledUp: true });
 });
 
 test('a refused action gives no experience', { skip }, async () => {
   const me = await player();
-  await call(jobs, 'FinishDelivery', { ...me, at: DEPOT });
+  await call(work, 'Arrive', { ...me, run: 1 });
   assert.equal(await xp(me), 0);
 });

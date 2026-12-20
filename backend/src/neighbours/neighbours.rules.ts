@@ -29,7 +29,7 @@ export const NEIGHBOURS: Neighbour[] = [
     position: { x: 1663.5, y: -2328.0, z: 13.54 }, angle: 0, pose: { library: 'DEALER', name: 'DEALER_IDLE' },
   },
   {
-    id: 'chucho', name: 'Chucho', skin: 29, place: 'Central de reparto',
+    id: 'chucho', name: 'Chucho', skin: 29, place: 'Central de trabajo',
     position: { x: 1626.0, y: -2321.0, z: 13.5 }, angle: 90, pose: { library: 'GANGS', name: 'leanIDLE' },
   },
   {
@@ -37,8 +37,8 @@ export const NEIGHBOURS: Neighbour[] = [
     position: placed({ x: 372.5, y: -2067.5, z: 7.8 }, { x: 1598.5, y: -2332.0, z: 13.55 }), angle: placed(270, 0), pose: { library: 'PED', name: 'Idlestance_old' },
   },
   {
-    id: 'yesenia', name: 'Yesenia', skin: 56, place: 'Almacén de alimentos',
-    position: placed({ x: 2789.0, y: -2415.0, z: 13.6 }, { x: 1610.0, y: -2330.0, z: 13.55 }), angle: placed(270, 0), pose: { library: 'COP_AMBIENT', name: 'Coplook_loop' },
+    id: 'yesenia', name: 'Yesenia', skin: 56, place: 'Cochera de la central',
+    position: { x: 1610.0, y: -2330.0, z: 13.55 }, angle: 0, pose: { library: 'COP_AMBIENT', name: 'Coplook_loop' },
   },
   {
     id: 'ivan', name: 'Profe Iván', skin: 240, place: 'Punto de llegada',
@@ -85,11 +85,11 @@ const VOICES: Record<NeighbourId, Voice> = {
     veteran: ['Con usted ya ni pregunto: pasa y se sirve. Me ha sacado de más apuros que el banco.', 'Mi vida, entre todas las ayudas, la suya es la que más he agradecido.'],
   },
   chucho: {
-    morning: ['¡Pilas, que ya salió el sol y los paquetes no se reparten solos!', 'Buenas, parce. Madrugar paga, o eso me dicen.'],
+    morning: ['¡Pilas, que ya salió el sol y las rutas no se hacen solas!', 'Buenas, parce. Madrugar paga, o eso me dicen.'],
     afternoon: ['Tarde movida, ¿no? Aquí no para el trajín.', 'Quiubo. Justo a tiempo: el reloj me va ganando.'],
-    evening: ['Ya casi cierro, pero siempre cabe un paquete más.', 'Se hizo tarde y todavía quedan direcciones. Así es esto.'],
+    evening: ['Ya casi cierro, pero siempre cabe una ruta más.', 'Se hizo tarde y todavía quedan direcciones. Así es esto.'],
     night: ['De noche las calles son más rápidas, el que lo sabe lo sabe.', '¿Turno de noche? Respeto. Aquí también dormimos poco.'],
-    rain: ['Con lluvia las motos resbalan y los clientes se enojan. Tranquilidad, ¿sí?', 'Que llueva no es excusa, pero sí es dolor de cabeza.'],
+    rain: ['Con lluvia el camión resbala y los clientes se enojan. Tranquilidad, ¿sí?', 'Que llueva no es excusa, pero sí es dolor de cabeza.'],
     fog: ['Se ve menos que en un túnel. Ojo con los semáforos, parce.'],
     first: ['¿Primera vez por aquí? Soy Chucho, el de la central. Pregunte lo que sea, menos cuánto gano.'],
     returning: ['Otra vez usted. Eso es buena señal: o necesita plata o le gusta el riesgo.', 'De una. Ya sabe cómo es esto, no le explico.'],
@@ -107,13 +107,13 @@ const VOICES: Record<NeighbourId, Voice> = {
     veteran: ['Con usted al lado hasta me dan ganas de pescar. Y eso que ya no pesco.', 'A usted le diría dónde esconde las buenas el mar, pero se las sabe de sobra.'],
   },
   yesenia: {
-    morning: ['Buenos días. Las cajas no se arman solas.', 'Temprano, bien. El almacén abre y la fila no espera.'],
-    afternoon: ['Buenas tardes. Hoy ando con el inventario al límite.', 'Justo cuando pensaba en una ayuda. Hable.'],
+    morning: ['Buenos días. Los contenedores no se vacían solos.', 'Temprano, bien. La cochera abre y las calles no esperan.'],
+    afternoon: ['Buenas tardes. Hoy ando con la gente justa.', 'Justo cuando pensaba en una ayuda. Hable.'],
     evening: ['Quedan dos horas de turno y ya sé qué falta.', 'Se acerca el cierre. ¿Viene a trabajar o a preguntar?'],
-    night: ['Turno de noche: menos ruido, mismo trabajo.', 'A esta hora solo hay luces y carretillas. Ya, qué necesita.'],
-    rain: ['Con lluvia la carga se moja y el reloj sigue corriendo. Se agradece cualquier mano.', 'Cierre las puertas, que entra el agua.'],
+    night: ['Turno de noche: menos ruido, mismo trabajo.', 'A esta hora solo hay luces y motores. Ya, qué necesita.'],
+    rain: ['Con lluvia la basura pesa el doble y el reloj sigue corriendo. Se agradece cualquier mano.', 'Cierre las puertas, que entra el agua.'],
     fog: ['Los camiones llegan tarde con esta niebla. Todo se retrasa, menos mi lista.'],
-    first: ['Yesenia, encargada del almacén. Aquí se trabaja y se agradece.'],
+    first: ['Yesenia, encargada de la cochera. Aquí se trabaja y se agradece.'],
     returning: ['Qué bueno, alguien que aparece sin hacerse rogar.', 'Usted sí cumple. Eso ya no es común.'],
     veteran: ['Con usted y dos como usted, cerraba el mes sin quejas.', 'Casi me da pena asignarle más cosas. Casi.'],
   },

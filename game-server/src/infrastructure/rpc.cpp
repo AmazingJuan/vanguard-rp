@@ -2,6 +2,9 @@
 
 namespace rp::infrastructure {
 
+static_assert(rp::domain::kDeadlineExceeded == grpc::StatusCode::DEADLINE_EXCEEDED);
+static_assert(rp::domain::kUnavailable == grpc::StatusCode::UNAVAILABLE);
+
 Rpc::Rpc(const std::string& address, std::string secret, std::string serverId)
     : channel_(connect(address)),
       secret_(std::move(secret)),
@@ -9,7 +12,7 @@ Rpc::Rpc(const std::string& address, std::string secret, std::string serverId)
 
 void Rpc::requireOk(rp::common::StatusCode status) {
     if (status != rp::common::STATUS_CODE_OK) {
-        throw std::runtime_error("backend: status " + std::to_string(status));
+        throw rp::domain::BackendError("backend: status " + std::to_string(status), false);
     }
 }
 

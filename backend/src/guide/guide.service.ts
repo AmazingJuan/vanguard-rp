@@ -3,7 +3,7 @@ import { Caller, CallerService } from '../auth/caller.service';
 import { refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { DatabaseService } from '../infrastructure/database.service';
-import { DELIVERY_MINUTES } from '../jobs/job.rules';
+import { KINDS, RUN_MINUTES } from '../work/work.rules';
 import { Facts, GuideEvent, stepFor } from './guide.rules';
 
 export interface GuideRequest extends Caller {
@@ -40,14 +40,14 @@ export class GuideService {
   private async facts(characterId: string): Promise<Facts> {
     const res = await this.db.query<Facts>(
       `SELECT COALESCE(g.spoken, FALSE) AS spoken, COALESCE(g.skipped, FALSE) AS skipped,
-              COALESCE(j.completed, 0) AS delivered,
-              EXISTS (SELECT 1 FROM deliveries d WHERE d.character_id = c.id
-                      AND d.started_at + make_interval(mins => $2) >= NOW()) AS carrying
+              (SELECT COALESCE(SUM(j.completed), 0)::int FROM job_progress j
+               WHERE j.character_id = c.id AND j.job = ANY($3)) AS delivered,
+              EXISTS (SELECT 1 FROM work_crew w JOIN work_runs r ON r.id = w.run_id WHERE w.character_id = c.id
+                      AND r.last_at + make_interval(mins => $2) >= NOW()) AS carrying
        FROM characters c
        LEFT JOIN guide_progress g ON g.character_id = c.id
-       LEFT JOIN job_progress j ON j.character_id = c.id AND j.job = 'delivery'
        WHERE c.id = $1`,
-      [characterId, DELIVERY_MINUTES],
+      [characterId, RUN_MINUTES, [...KINDS, 'delivery']],
     );
     return res.rows[0];
   }

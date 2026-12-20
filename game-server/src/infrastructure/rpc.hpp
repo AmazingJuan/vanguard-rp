@@ -4,11 +4,11 @@
 
 #include <chrono>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <utility>
 
 #include "common/types.pb.h"
+#include "domain/backend_error.hpp"
 
 namespace rp::infrastructure {
 
@@ -33,7 +33,10 @@ public:
         context.set_wait_for_ready(deadline == kStartupDeadline);
         const grpc::Status status = (stub.*method)(&context, request, &response);
         if (!status.ok()) {
-            throw std::runtime_error("backend: " + status.error_message());
+            throw rp::domain::BackendError(
+                "backend: " + std::string(request.GetTypeName()) + " failed (" +
+                    std::to_string(status.error_code()) + "): " + status.error_message(),
+                rp::domain::meansBackendDown(status.error_code()));
         }
     }
 

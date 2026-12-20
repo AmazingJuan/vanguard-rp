@@ -7,7 +7,7 @@
 #include "domain/chat_command.hpp"
 #include "domain/key_hint.hpp"
 #include "domain/layout.hpp"
-#include "domain/offers.hpp"
+#include "domain/work_text.hpp"
 #include "domain/shop_counter.hpp"
 #include "domain/spot.hpp"
 
@@ -25,6 +25,14 @@ TEST(Spots, TheActionIsOfferedOnlyInsideItsRadius) {
     EXPECT_FLOAT_EQ(distanceTo(spot, at(1.5f)), 1.5f);
 }
 
+TEST(Spots, OnlyTheMarkersThatChangedAreTouched) {
+    using Kept = std::vector<int>;
+    EXPECT_EQ(markersKept({"a", "b", "c"}, {"a", "c"}), (Kept{0, 2})) << "picking one up leaves the others";
+    EXPECT_EQ(markersKept({"a"}, {"new", "a"}), (Kept{-1, 0}));
+    EXPECT_EQ(markersKept({"a", "a"}, {"a", "a", "a"}), (Kept{0, 1, -1})) << "two equal things are two markers";
+    EXPECT_EQ(markersKept({"a"}, {}), Kept{});
+}
+
 TEST(Spots, EachWorldHasItsOwnCounterAndAnyWorldMatchesAll) {
     const SpotShape mine{0, 0, 0, 17, 1001, 1.8f};
     EXPECT_TRUE(within(mine, at(1.0f, 0, 17, 1001)));
@@ -36,9 +44,9 @@ TEST(Spots, EachWorldHasItsOwnCounterAndAnyWorldMatchesAll) {
 }
 
 TEST(Spots, TheLabelNamesThePlaceAndWhatItDoes) {
-    const std::string text = spotText("Central", "[F] Ver pedidos");
+    const std::string text = spotText("Central", "[F] Ver trabajos");
     EXPECT_NE(text.find("Central\n"), std::string::npos);
-    EXPECT_NE(text.find("[F] Ver pedidos"), std::string::npos);
+    EXPECT_NE(text.find("[F] Ver trabajos"), std::string::npos);
 }
 
 TEST(KeyHintLook, IsSkippedWhileNothingChanges) {
@@ -85,40 +93,34 @@ TEST(ActionGate, OneEveryThreeSecondsAndNothingQueued) {
     EXPECT_FALSE(gate.allow(start + std::chrono::seconds(4)));  // the dropped ones are not paid back later
 }
 
-TEST(Offers, DistanceAndTimeReadEasily) {
+TEST(Work, DistancesReadEasily) {
     EXPECT_EQ(distanceText(850), "850 m");
     EXPECT_EQ(distanceText(1234), "1,2 km");
     EXPECT_EQ(distanceText(2960), "3,0 km");
-    EXPECT_EQ(clockText(205), "3:25");
-    EXPECT_EQ(clockText(60), "1:00");
-    EXPECT_EQ(clockText(-4), "0:00");
 }
 
-TEST(Offers, EachCardSaysKindDestinationDistanceAndPay) {
-    const OfferInfo urgent{"urgent", "Urgente", {"Plaza Mayor"}, 850, 120};
-    EXPECT_EQ(offerDetail(urgent), "Plaza Mayor - 850 m");
-    EXPECT_EQ(offerRow(urgent), "Urgente: Plaza Mayor - 850 m - $120");
-    const OfferInfo route{"route", "Ruta de tres paradas", {"A", "B", "C"}, 2100, 300};
-    EXPECT_EQ(offerDetail(route), "A y 2 más - 2,1 km");
-    EXPECT_FALSE(kindNote("urgent").empty());
-    EXPECT_FALSE(kindNote("fragile").empty());
-    EXPECT_FALSE(kindNote("route").empty());
-    EXPECT_TRUE(kindNote("normal").empty());
-}
-
-TEST(Offers, TheOrderTextFitsEveryKindTheBackendSends) {
-    const std::string normal = orderText("normal", "Calle Uno", 80, 1, 1, 0);
-    EXPECT_NE(normal.find("Entrega en Calle Uno"), std::string::npos);
-    EXPECT_NE(normal.find("$80"), std::string::npos);
-    const std::string urgent = orderText("urgent", "Calle Uno", 80, 1, 1, 205);
-    EXPECT_NE(urgent.find("3:25"), std::string::npos);
-    EXPECT_NE(orderText("urgent", "Calle Uno", 80, 1, 1, 0).find("ya se acabó"), std::string::npos);
-    EXPECT_NE(orderText("fragile", "Calle Uno", 80, 1, 1, 0).find("frágil"), std::string::npos);
-    const std::string route = orderText("route", "Calle Uno", 300, 1, 3, 0);
-    EXPECT_NE(route.find("Parada 1 de 3"), std::string::npos);
-    for (const char* kind : {"normal", "urgent", "fragile", "route"}) {
-        EXPECT_LE(orderText(kind, "Una calle bastante larga de la ciudad", 99999, 3, 3, 3599).size(), 140u) << kind;
+TEST(Work, StopsAndOffersSayWhatMatters) {
+    EXPECT_EQ(stopName(3, 11, "Hospital", false), "4/10 Hospital");
+    EXPECT_EQ(offerRow("Basurero", "10 contenedores", 100), "Basurero: 10 contenedores - $100");
+    for (const char* kind : {"garbage", "bus", "truck", "one added later"}) {
+        for (const bool onFoot : {false, true}) {
+            const auto words = workWords(kind, onFoot);
+            EXPECT_FALSE(words.hint.empty() || words.doing.empty() || words.act.empty()) << kind;
+            EXPECT_LE(words.hint.size(), 40u) << kind;
+        }
     }
+}
+
+TEST(Work, AStopTakesStayingThereTheWholeTime) {
+    Hold hold;
+    using Step = Hold::Step;
+    EXPECT_EQ(hold.look(false, 0, 3000), Step::Idle);
+    EXPECT_EQ(hold.look(true, 1000, 3000), Step::Started);
+    EXPECT_EQ(hold.look(true, 3900, 3000), Step::Going);
+    EXPECT_EQ(hold.look(false, 3950, 3000), Step::Idle);  // moved away: from the start again
+    EXPECT_EQ(hold.look(true, 4000, 3000), Step::Started);
+    EXPECT_EQ(hold.look(true, 6999, 3000), Step::Going);
+    EXPECT_EQ(hold.look(true, 7000, 3000), Step::Done);
 }
 
 TEST(ShopCounters, EveryShopInteriorHasOneAndOthersDoNot) {
@@ -148,15 +150,20 @@ TEST(ShopCounters, AreAWalkAwayFromWhereTheDoorBringsYouIn) {
     }
 }
 
-TEST(Layout, TheDepotWindowKeepsClearOfWhatIsOnScreenAndHoldsThreeCards) {
+TEST(Layout, TheJobCentreKeepsClearOfWhatIsOnScreenAndHoldsItsCards) {
     using namespace rp::domain::screen;
     for (const Rect other : {kChat, kNativeHud, kRadar, kMoneyDelta, kXpBar, kFeed, kHint, kNotice, kZone, kSkill}) {
-        EXPECT_FALSE(intersect(kDepot, other));
+        EXPECT_FALSE(intersect(kWork, other));
     }
-    EXPECT_TRUE(inside(kDepot, Rect{0, 0, 640, 448}));
-    for (std::size_t i = 0; i < 3; ++i) {
-        EXPECT_TRUE(inside(offerCard(i), kDepot)) << i;
-        if (i > 0) EXPECT_FALSE(intersect(offerCard(i), offerCard(i - 1))) << i;
+    EXPECT_TRUE(inside(kWork, Rect{0, 0, 640, 448}));
+    for (std::size_t i = 0; i < kWorkJobs; ++i) {
+        EXPECT_TRUE(inside(workCard(i), kWork)) << i;
+        EXPECT_LE(workCard(i).y + workCard(i).h, kWork.y + kWorkCrewTop) << i;
+        if (i > 0) EXPECT_FALSE(intersect(workCard(i), workCard(i - 1))) << i;
     }
-    EXPECT_LE(DrawBudget::kOffers, DrawBudget::kBoardWindow + DrawBudget::kBoardHeader + DrawBudget::kBoardCards);
+    for (std::size_t i = 0; i < kWorkGuests; ++i) {
+        EXPECT_TRUE(inside(workGuest(i), kWork)) << i;
+        if (i > 0) EXPECT_FALSE(intersect(workGuest(i), workGuest(i - 1))) << i;
+    }
+    EXPECT_LE(DrawBudget::kWork, DrawBudget::kBoardWindow + DrawBudget::kBoardHeader + DrawBudget::kBoardCards);
 }

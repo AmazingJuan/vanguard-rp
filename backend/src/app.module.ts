@@ -26,8 +26,8 @@ import { InventoryController } from './inventory/inventory.controller';
 import { InventoryService } from './inventory/inventory.service';
 import { VehicleController } from './vehicles/vehicle.controller';
 import { VehicleService } from './vehicles/vehicle.service';
-import { SupplyController } from './supply/supply.controller';
-import { SupplyService } from './supply/supply.service';
+import { WorkController } from './work/work.controller';
+import { WorkService } from './work/work.service';
 import { ModerationController } from './moderation/moderation.controller';
 import { ModerationService } from './moderation/moderation.service';
 import { DatabaseService } from './infrastructure/database.service';
@@ -35,7 +35,7 @@ import { SessionService } from './auth/session.service';
 import { TestUserSeeder } from './infrastructure/test-user.seeder';
 
 @Module({
-  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController, SceneryController, GuideController, BoardController, SupplyController, ModerationController, OpsController, StatusController],
-  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService, SceneryService, GuideService, BoardService, SupplyService, ModerationService, OpsService, { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor }],
+  controllers: [AuthController, CharacterController, AdminController, EconomyController, DoorController, InventoryController, JobController, VehicleController, SceneryController, GuideController, BoardController, WorkController, ModerationController, OpsController, StatusController],
+  providers: [DatabaseService, SessionService, CallerService, AuthService, CharacterService, TestUserSeeder, AdminService, EconomyService, DoorService, InventoryService, JobService, VehicleService, SceneryService, GuideService, BoardService, WorkService, ModerationService, OpsService, { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor }],
 })
 export class AppModule {}

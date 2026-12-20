@@ -7,29 +7,9 @@ namespace rp::infrastructure {
 JobGateway::JobGateway(const Rpc& rpc)
     : rpc_(rpc), stub_(rp::jobs::JobService::NewStub(rpc.channel())) {}
 
-rp::jobs::OffersResponse JobGateway::offers(const rp::domain::Credentials& who, const std::string& characterId, Position at) {
-    rp::jobs::OffersResponse response;
-    rpc_.call(*stub_, &Stub::Offers, request(who, characterId, at), response);
-    return response;
-}
-
-rp::jobs::DeliveryResponse JobGateway::delivery(bool starting, const rp::domain::Credentials& who,
-                                                const std::string& characterId, Position at, int offer,
-                                                long long slot) {
-    auto call = request(who, characterId, at);
-    call.set_offer(offer);
-    call.set_slot(slot);
-    rp::jobs::DeliveryResponse response;
-    rpc_.call(*stub_, starting ? &Stub::StartDelivery : &Stub::CurrentDelivery, call, response);
-    return response;
-}
-
-rp::jobs::PayResponse JobGateway::endDelivery(bool finishing, const rp::domain::Credentials& who,
-                                              const std::string& characterId, Position at, int condition) {
-    auto call = request(who, characterId, at);
-    call.set_condition(condition);
-    rp::jobs::PayResponse response;
-    rpc_.call(*stub_, finishing ? &Stub::FinishDelivery : &Stub::CancelDelivery, call, response);
+rp::jobs::CastResponse JobGateway::cast(const rp::domain::Credentials& who, const std::string& characterId, Position at) {
+    rp::jobs::CastResponse response;
+    rpc_.call(*stub_, &Stub::Cast, request(who, characterId, at), response);
     return response;
 }
 

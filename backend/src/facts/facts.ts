@@ -7,11 +7,11 @@ import { levelFor, levelProgress, unlocksAt, XP_PER_UNIT } from './level.rules';
 /// Things a character has done. Levels, missions and the board are built on them.
 export type { Progress } from '../common/progress';
 export type FactKind =
-  | 'delivery' | 'freight' | 'packing' | 'fish' | 'fish_sold' | 'food_bought'
-  | 'refuel' | 'repair' | 'clothes' | 'parcel_late';
+  | 'garbage' | 'bus' | 'truck' | 'fish' | 'fish_sold' | 'food_bought'
+  | 'refuel' | 'repair' | 'clothes';
 
 export interface FactDetails {
-  /// Units done (fish, crates), not money.
+  /// Units done (fish, routes), not money.
   amount?: number;
   at?: { x: number; y: number };
 }

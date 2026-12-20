@@ -31,7 +31,7 @@ public:
         Vector3 position;
         int interior = 0;
         int world = 0;               // markers need a real world; a counter exists once per world
-        int model = 1239;            // the information icon
+        int model = 1239;            // the information icon; 0 for only the text
         float labelRange = 20.0f;
         float radius = rp::domain::kSpotRadius;  // inside it, `use` is what F does
         std::string action;          // what F says here ("Ver pedidos"); empty: only a marker
@@ -53,9 +53,17 @@ public:
     void onTick(TimePoint) override { build(); }
 
 private:
+    /// What is in the world for a spot; -1 for what could not be made.
+    struct Marker {
+        std::string key;   // where it is and its model
+        std::string text;  // changes in place: a crate with one thing less is the same crate
+        int pickup = -1;
+        int label = -1;
+    };
+
     struct Group {
         std::vector<Def> defs;
-        std::vector<int> pickups, labels;
+        std::vector<Marker> markers;
         bool dirty = false;
     };
 
@@ -63,7 +71,10 @@ private:
     static rp::domain::SpotShape shapeOf(const Def& def);
     bool busy(IPlayer& player);
 
-    /// Puts up the markers of the groups that changed.
+    static std::string keyOf(const Def& def);
+    Marker putUp(const Def& def);
+
+    /// Puts up the markers that are new in the groups that changed, and takes down those that are gone.
     void build();
 
     PlayerTasks& tasks_;

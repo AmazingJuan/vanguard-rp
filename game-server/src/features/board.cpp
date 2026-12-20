@@ -7,12 +7,14 @@
 #include "features/personal_window.hpp"
 #include "features/player_tasks.hpp"
 #include "features/progress.hpp"
+#include "features/work.hpp"
 #include "infrastructure/board_gateway.hpp"
 
 namespace rp::features {
 
-Board::Board(PlayerTasks& tasks, rp::infrastructure::BoardGateway& board, PersonalWindow& personal, Gps& gps)
-    : tasks_(tasks), board_(board), personal_(personal), gps_(gps) {}
+Board::Board(PlayerTasks& tasks, rp::infrastructure::BoardGateway& board, PersonalWindow& personal, Gps& gps,
+             Work& work)
+    : tasks_(tasks), board_(board), personal_(personal), gps_(gps), work_(work) {}
 
 void Board::attach() {
     tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
@@ -134,11 +136,23 @@ void Board::show(IPlayer& player, const rp::board::BoardResponse& board) {
 
         // What is worth doing now.
         const float below = b.y + 142.0f;
-        canvas.text({b.x + 8.0f, below}, "Qué hacer ahora", 0.85f, theme::kMuted);
+        const auto route = work_.strip(player);
+        canvas.text({b.x + 8.0f, below}, route ? route->title : "Qué hacer ahora", 0.85f, route ? theme::kGold : theme::kMuted);
         float at = below + 11.0f;
+        if (route) {
+            const auto line = [&](const std::string& label, Click click) {
+                canvas.line({b.x + 4.0f, at, 258.0f, 15.0f}, label, [this, click = std::move(click)](IPlayer& p, rp::core::SessionTicket t) {
+                    personal_.close(p);
+                    click(p, t);
+                });
+                at += 17.0f;
+            };
+            line(theme::fit("Marcar: " + route->stop, rp::domain::board::kProposalChars + 8), route->mark);
+            line("Dejar el trabajo", route->drop);
+        }
         int shown = 0;
         for (const auto& proposal : board.proposals()) {
-            if (shown++ == 3) break;
+            if (route || shown++ == 3) break;
             const std::string reason = proposal.reason().empty() ? "" : "  (" + proposal.reason() + ")";
             canvas.line({b.x + 4.0f, at, 258.0f, 15.0f}, theme::fit(proposal.text() + reason, rp::domain::board::kProposalChars),
                         [this, name = proposal.place(), pos = proposal.position()](IPlayer& p, rp::core::SessionTicket) {

@@ -15,8 +15,8 @@ export enum GuideStep {
 export interface Facts {
   spoken: boolean;
   skipped: boolean;
-  carrying: boolean; // a delivery under way
-  delivered: number;
+  carrying: boolean; // a route under way
+  delivered: number; // routes finished, and the deliveries of before
 }
 
 /// Money earned ends the guide, however it was reached. Someone who goes to work

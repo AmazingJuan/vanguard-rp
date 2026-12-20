@@ -2,10 +2,10 @@
 /// person is along (counted from facts, in order) and what each day brings.
 import { createHash } from 'crypto';
 import type { FactKind } from '../facts/facts';
-import { DEPOT, FISHING_SPOT, Point } from '../jobs/job.rules';
+import { FISHING_SPOT, Point } from '../jobs/job.rules';
 import type { NeighbourId } from '../neighbours/neighbours.rules';
-import { WAREHOUSE } from '../supply/supply.rules';
 import { PLACES, PlaceKind } from '../vehicles/vehicle.rules';
+import { HOME } from '../work/work.rules';
 
 export type Length = 'short' | 'medium' | 'long';
 export type Condition = 'night' | 'rain';
@@ -19,9 +19,8 @@ export interface Place {
 }
 
 const AT = {
-  depot: { name: 'Central de reparto', position: DEPOT },
+  centre: { name: HOME.name, position: { x: HOME.x, y: HOME.y, z: HOME.z } },
   pier: { name: 'Muelle de pesca', position: FISHING_SPOT },
-  warehouse: { name: 'Almacén de alimentos', position: WAREHOUSE },
   fuel: { name: FUEL.name, position: FUEL.position },
   workshop: { name: WORKSHOP.name, position: WORKSHOP.position },
 } satisfies Record<string, Place>;
@@ -48,8 +47,6 @@ export interface Errand {
   /// Before the streak.
   pay: number;
   steps: Step[];
-  /// A parcel that expires sends the errand back to the start.
-  clean?: boolean;
   minLevel?: number;
 }
 
@@ -79,66 +76,66 @@ export const ERRANDS: Errand[] = [
     steps: [{ kind: 'food_bought', amount: 1, label: 'Compra algo de comer' }],
   },
   {
-    id: 'marta_cajas', neighbour: 'marta', title: 'Estantes flacos', length: 'medium', pay: 130,
-    asks: 'El fin de semana se llena el súper y mis estantes ya se ven flacos. Prepare cuatro cajas en el almacén y que alguien las lleve a una tienda.',
-    thanks: 'Los estantes respiran otra vez. Eso es un favor de los buenos.',
+    id: 'marta_cajas', neighbour: 'marta', title: 'La acera del súper', length: 'medium', pay: 130,
+    asks: 'Los contenedores de mi calle ya no cierran y eso espanta a cualquiera. Haga una ruta de basura y, cuando vuelva, cómprese algo de comer.',
+    thanks: 'La acera brilla y usted comió. Eso es un favor de los buenos.',
     steps: [
-      { kind: 'packing', amount: 4, label: 'Prepara 4 cajas de comida', place: AT.warehouse },
-      { kind: 'freight', amount: 1, label: 'Lleva comida a una tienda', place: AT.warehouse },
+      { kind: 'garbage', amount: 1, label: 'Haz 1 ruta de basura', place: AT.centre },
+      { kind: 'food_bought', amount: 1, label: 'Compra algo de comer' },
     ],
   },
   {
     id: 'marta_lluvia', neighbour: 'marta', title: 'Sopa de aguacero', length: 'medium', pay: 150,
-    asks: 'Con la lluvia todo el mundo quiere algo caliente y yo ando corta de manos. Compre algo de comer mientras llueve y, después, lleve comida a una tienda.',
-    thanks: 'Algo caliente y los estantes llenos: así se aprovecha un día de lluvia.',
+    asks: 'Con la lluvia nadie quiere caminar. Compre algo de comer mientras llueve y, después, haga una ruta de autobús: la gente se lo va a agradecer.',
+    thanks: 'Usted con la barriga llena y la gente en su casa: así se aprovecha un día de lluvia.',
     steps: [
       { kind: 'food_bought', amount: 1, label: 'Compra comida con lluvia', when: 'rain' },
-      { kind: 'freight', amount: 1, label: 'Lleva comida a una tienda', place: AT.warehouse },
+      { kind: 'bus', amount: 1, label: 'Haz 1 ruta de autobús', place: AT.centre },
     ],
   },
   {
     id: 'marta_nevera', neighbour: 'marta', title: 'La nevera vacía', length: 'long', pay: 210,
-    asks: 'Mi nevera quedó pelada y esta semana no me da para ir al mercado. Pesque tres peces, véndalos en una tienda de las 24 horas y, para que quede redondo, lleve comida a un súper.',
-    thanks: 'Pescado, tienda y camión: qué cadena tan bonita. Esta noche cenamos todos.',
+    asks: 'Mi nevera quedó pelada y esta semana no me da para ir al mercado. Pesque tres peces, véndalos en una tienda de las 24 horas y, para que quede redondo, haga un viaje de camión.',
+    thanks: 'Pescado, tienda y camión: qué bonito se mueve todo. Esta noche cenamos.',
     steps: [
       { kind: 'fish', amount: 3, label: 'Pesca 3 peces', place: AT.pier },
       { kind: 'fish_sold', amount: 3, label: 'Véndelos en una tienda' },
-      { kind: 'freight', amount: 1, label: 'Lleva comida a una tienda', place: AT.warehouse },
+      { kind: 'truck', amount: 1, label: 'Haz 1 viaje de camión', place: AT.centre },
     ],
   },
 
   {
     id: 'chucho_primero', neighbour: 'chucho', title: 'Uno para ya', length: 'short', pay: 70,
-    asks: 'Se me juntó el trabajo: hay un paquete esperando y ninguna moto libre. Llévelo usted y yo me encargo del papeleo.',
-    thanks: 'Entregado y sin rasguños. Así se hace.',
-    steps: [{ kind: 'delivery', amount: 1, label: 'Reparte un paquete', place: AT.depot }],
+    asks: 'Se me juntó el trabajo: hay una carga esperando y ningún chofer libre. Llévela usted y yo me encargo del papeleo.',
+    thanks: 'Entregada y sin rasguños. Así se hace.',
+    steps: [{ kind: 'truck', amount: 1, label: 'Haz 1 viaje de camión', place: AT.centre }],
   },
   {
-    id: 'chucho_tres', neighbour: 'chucho', title: 'Tres direcciones', length: 'medium', pay: 130,
-    asks: 'Hoy la lista está larga: tres paquetes, tres direcciones. No le pido que corra, solo que no se pierda.',
-    thanks: 'Tres de tres. Le ofrecería un puesto, pero no tengo.',
-    steps: [{ kind: 'delivery', amount: 3, label: 'Reparte 3 paquetes', place: AT.depot }],
+    id: 'chucho_tres', neighbour: 'chucho', title: 'Doble viaje', length: 'medium', pay: 130,
+    asks: 'Hoy la lista está larga: dos cargas y un solo camión. No le pido que corra, solo que no se pierda.',
+    thanks: 'Dos de dos. Le ofrecería un puesto, pero no tengo.',
+    steps: [{ kind: 'truck', amount: 2, label: 'Haz 2 viajes de camión', place: AT.centre }],
   },
   {
     id: 'chucho_gasolina', neighbour: 'chucho', title: 'Tanque lleno', length: 'medium', pay: 120, minLevel: 3,
-    asks: 'Mi truco para que no me dejen tirado: tanque lleno antes de salir. Eche gasolina a su vehículo y, después, haga un reparto.',
-    thanks: 'Tanque lleno y paquete en destino. Así se trabaja sin sustos.',
+    asks: 'Mi truco para que no me dejen tirado: tanque lleno antes de salir. Eche gasolina a su vehículo y, después, haga un viaje de camión.',
+    thanks: 'Tanque lleno y carga en destino. Así se trabaja sin sustos.',
     steps: [
       { kind: 'refuel', amount: 1, label: 'Llena el tanque', place: AT.fuel },
-      { kind: 'delivery', amount: 1, label: 'Reparte un paquete', place: AT.depot },
+      { kind: 'truck', amount: 1, label: 'Haz 1 viaje de camión', place: AT.centre },
     ],
   },
   {
     id: 'chucho_maraton', neighbour: 'chucho', title: 'La ruta que nadie quiere', length: 'long', pay: 230,
-    asks: 'Hay una ruta que nadie quiere: cinco entregas seguidas y sin parar a charlar. Si la hace, le debo una buena.',
-    thanks: 'Cinco de cinco. A este paso me quita el puesto.',
-    steps: [{ kind: 'delivery', amount: 5, label: 'Reparte 5 paquetes', place: AT.depot }],
+    asks: 'Hay tres viajes que nadie quiere: largos y sin con quién charlar. Si los hace, o consigue compañía, le debo una buena.',
+    thanks: 'Tres de tres. A este paso me quita el puesto.',
+    steps: [{ kind: 'truck', amount: 3, label: 'Haz 3 viajes de camión', place: AT.centre }],
   },
   {
-    id: 'chucho_puntual', neighbour: 'chucho', title: 'Cliente exigente', length: 'long', pay: 260, minLevel: 5, clean: true,
-    asks: 'Un cliente exigente: cuatro paquetes y ninguno puede llegar tarde. Si se vence uno, empieza de cero. ¿Le entra?',
-    thanks: 'Cuatro a tiempo. Ese cliente ya no tiene de qué quejarse.',
-    steps: [{ kind: 'delivery', amount: 4, label: 'Reparte 4, ninguno tarde', place: AT.depot }],
+    id: 'chucho_puntual', neighbour: 'chucho', title: 'Carretera de noche', length: 'long', pay: 260, minLevel: 5,
+    asks: 'De noche la carretera está vacía y los clientes pagan mejor. Dos viajes de camión antes de que amanezca. ¿Le entra?',
+    thanks: 'Dos cargas a oscuras y ni una queja. Ese cliente ya no tiene qué decir.',
+    steps: [{ kind: 'truck', amount: 2, label: 'Haz 2 de camión, de noche', place: AT.centre, when: 'night' }],
   },
 
   {
@@ -174,54 +171,54 @@ export const ERRANDS: Errand[] = [
   },
   {
     id: 'aurelio_tormenta', neighbour: 'aurelio', title: 'El cielo gris del abuelo', length: 'long', pay: 260, minLevel: 5,
-    asks: 'Mi abuelo decía que los mejores peces salen con el cielo gris. Pesque cuatro con lluvia, véndalos y lleve comida a un súper: que el pueblo coma de lo suyo.',
+    asks: 'Mi abuelo decía que los mejores peces salen con el cielo gris. Pesque cuatro con lluvia, véndalos y haga un viaje de camión: él también manejaba uno.',
     thanks: 'Mi abuelo sonreiría. Y casi nunca sonreía.',
     steps: [
       { kind: 'fish', amount: 4, label: 'Pesca 4 peces con lluvia', place: AT.pier, when: 'rain' },
       { kind: 'fish_sold', amount: 4, label: 'Vende 4 pescados' },
-      { kind: 'freight', amount: 1, label: 'Lleva comida a una tienda', place: AT.warehouse },
+      { kind: 'truck', amount: 1, label: 'Haz 1 viaje de camión', place: AT.centre },
     ],
   },
 
   {
-    id: 'yesenia_cajas', neighbour: 'yesenia', title: 'Pedido incompleto', length: 'short', pay: 70,
-    asks: 'Faltan tres cajas para cerrar el pedido. Con las manos que usted tiene, lo saca en un rato.',
-    thanks: 'Pedido completo. Gracias, de verdad.',
-    steps: [{ kind: 'packing', amount: 3, label: 'Prepara 3 cajas de comida', place: AT.warehouse }],
+    id: 'yesenia_cajas', neighbour: 'yesenia', title: 'Contenedores llenos', length: 'short', pay: 70,
+    asks: 'Los contenedores están a reventar y me falta una persona. Con las manos que usted tiene, lo saca en un rato.',
+    thanks: 'Calles limpias. Gracias, de verdad.',
+    steps: [{ kind: 'garbage', amount: 1, label: 'Haz 1 ruta de basura', place: AT.centre }],
   },
   {
-    id: 'yesenia_turno', neighbour: 'yesenia', title: 'Medio turno', length: 'medium', pay: 140,
-    asks: 'Medio turno de cajas: seis. Sin prisa, pero sin pausas largas.',
-    thanks: 'Seis cajas y ni una queja. Pocas personas hacen eso.',
-    steps: [{ kind: 'packing', amount: 6, label: 'Prepara 6 cajas de comida', place: AT.warehouse }],
-  },
-  {
-    id: 'yesenia_taller', neighbour: 'yesenia', title: 'Mantenimiento', length: 'medium', pay: 120, minLevel: 3,
-    asks: 'Aquí un vehículo averiado es plata perdida. Pase por el taller con el suyo y después me ayuda con tres cajas.',
-    thanks: 'Vehículo a punto y almacén al día: hoy todo rueda.',
+    id: 'yesenia_turno', neighbour: 'yesenia', title: 'Turno partido', length: 'medium', pay: 140,
+    asks: 'Turno partido: primero la basura y después el autobús. Sin prisa, pero sin pausas largas.',
+    thanks: 'Dos rutas y ni una queja. Pocas personas hacen eso.',
     steps: [
-      { kind: 'repair', amount: 1, label: 'Repara tu vehículo', place: AT.workshop },
-      { kind: 'packing', amount: 3, label: 'Prepara 3 cajas de comida', place: AT.warehouse },
+      { kind: 'garbage', amount: 1, label: 'Haz 1 ruta de basura', place: AT.centre },
+      { kind: 'bus', amount: 1, label: 'Haz 1 ruta de autobús', place: AT.centre },
     ],
   },
   {
-    id: 'yesenia_ruta', neighbour: 'yesenia', title: 'De la caja al plato', length: 'long', pay: 240,
-    asks: 'Quiero que vea la cadena completa: arme cinco cajas, lleve el camión a una tienda y compre allí algo de comer. Así sabe a qué sabe su trabajo.',
-    thanks: 'Ahora sí sabe para qué son las cajas. Eso cambia cómo se trabaja.',
+    id: 'yesenia_taller', neighbour: 'yesenia', title: 'Mantenimiento', length: 'medium', pay: 120, minLevel: 3,
+    asks: 'Aquí un vehículo averiado es plata perdida. Pase por el taller con el suyo y después me ayuda con una ruta de basura.',
+    thanks: 'Vehículo a punto y calles al día: hoy todo rueda.',
     steps: [
-      { kind: 'packing', amount: 5, label: 'Prepara 5 cajas de comida', place: AT.warehouse },
-      { kind: 'freight', amount: 1, label: 'Lleva comida a una tienda', place: AT.warehouse },
-      { kind: 'food_bought', amount: 1, label: 'Compra algo de comer' },
+      { kind: 'repair', amount: 1, label: 'Repara tu vehículo', place: AT.workshop },
+      { kind: 'garbage', amount: 1, label: 'Haz 1 ruta de basura', place: AT.centre },
+    ],
+  },
+  {
+    id: 'yesenia_ruta', neighbour: 'yesenia', title: 'Los tres volantes', length: 'long', pay: 240,
+    asks: 'Quiero que conozca toda la cochera: una ruta de basura, una de autobús y un viaje de camión. Así sabe lo que pesa cada volante.',
+    thanks: 'Ahora sí conoce la cochera. Eso cambia cómo se trabaja.',
+    steps: [
+      { kind: 'garbage', amount: 1, label: 'Haz 1 ruta de basura', place: AT.centre },
+      { kind: 'bus', amount: 1, label: 'Haz 1 ruta de autobús', place: AT.centre },
+      { kind: 'truck', amount: 1, label: 'Haz 1 viaje de camión', place: AT.centre },
     ],
   },
   {
     id: 'yesenia_noche', neighbour: 'yesenia', title: 'Turno de madrugada', length: 'long', pay: 250, minLevel: 5,
-    asks: 'La carga nocturna paga distinto porque casi nadie la quiere. Cinco cajas y un camión, los dos de noche.',
-    thanks: 'Madrugada cumplida. El almacén le debe una.',
-    steps: [
-      { kind: 'packing', amount: 5, label: 'Prepara 5 cajas de noche', place: AT.warehouse, when: 'night' },
-      { kind: 'freight', amount: 1, label: 'Lleva comida de noche', place: AT.warehouse, when: 'night' },
-    ],
+    asks: 'La basura se recoge mejor de noche, pero casi nadie la quiere. Dos rutas a oscuras, y mejor si van varias personas.',
+    thanks: 'Madrugada cumplida. La cochera le debe una.',
+    steps: [{ kind: 'garbage', amount: 2, label: 'Haz 2 de basura, de noche', place: AT.centre, when: 'night' }],
   },
 
   {
@@ -241,21 +238,21 @@ export const ERRANDS: Errand[] = [
   },
   {
     id: 'ivan_oficios', neighbour: 'ivan', title: 'Un poco de todo', length: 'long', pay: 200,
-    asks: 'Antes de elegir un oficio hay que probar varios: haga un reparto, prepare dos cajas y pesque un pez.',
+    asks: 'Antes de elegir un oficio hay que probar varios: una ruta de basura, una de autobús y un pez.',
     thanks: 'Ya conoce tres oficios. Ahora elija, o quédese con los tres.',
     steps: [
-      { kind: 'delivery', amount: 1, label: 'Reparte un paquete', place: AT.depot },
-      { kind: 'packing', amount: 2, label: 'Prepara 2 cajas de comida', place: AT.warehouse },
+      { kind: 'garbage', amount: 1, label: 'Haz 1 ruta de basura', place: AT.centre },
+      { kind: 'bus', amount: 1, label: 'Haz 1 ruta de autobús', place: AT.centre },
       { kind: 'fish', amount: 1, label: 'Pesca un pez', place: AT.pier },
     ],
   },
   {
-    id: 'ivan_examen', neighbour: 'ivan', title: 'Examen sin errores', length: 'long', pay: 250, minLevel: 5, clean: true,
-    asks: 'Un examen práctico: tres entregas sin que se venza ninguna y un camión a una tienda. Si se vence un paquete, empieza de nuevo.',
+    id: 'ivan_examen', neighbour: 'ivan', title: 'Examen de conducir', length: 'long', pay: 250, minLevel: 5,
+    asks: 'Un examen práctico: dos rutas de autobús y un viaje de camión. Aquí no se copia, pero ir en equipo sí vale.',
     thanks: 'Sin una sola mancha en el expediente. Aprobó.',
     steps: [
-      { kind: 'delivery', amount: 3, label: 'Reparte 3, ninguno tarde', place: AT.depot },
-      { kind: 'freight', amount: 1, label: 'Lleva comida a una tienda', place: AT.warehouse },
+      { kind: 'bus', amount: 2, label: 'Haz 2 rutas de autobús', place: AT.centre },
+      { kind: 'truck', amount: 1, label: 'Haz 1 viaje de camión', place: AT.centre },
     ],
   },
 ];
@@ -289,11 +286,6 @@ export function advance(errand: Errand, facts: FactRow[]): Advance {
   let got = 0;
   for (const fact of facts) {
     if (step >= errand.steps.length) break;
-    if (errand.clean && fact.kind === 'parcel_late') {
-      step = 0;
-      got = 0;
-      continue;
-    }
     const wanted = errand.steps[step];
     if (fact.kind !== wanted.kind || !counts(fact, wanted.when)) continue;
     got += fact.amount;

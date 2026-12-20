@@ -40,13 +40,14 @@ public:
     /// A third line, for what someone is using (the fuel of a vehicle). Empty to remove it.
     void status(IPlayer& player, const std::string& text) { screens_[player.getID()].status = text; }
 
-    /// A short notice in the middle of the lower half of the screen.
-    void notice(IPlayer& player, const std::string& text);
+    static constexpr std::chrono::milliseconds kNoticeTime{4000};
+
+    /// A short notice in the middle of the lower half of the screen, until it runs out or another comes.
+    void notice(IPlayer& player, const std::string& text, std::chrono::milliseconds lasting = kNoticeTime);
     void onTick(TimePoint now) override;
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override;
 
 private:
-    static constexpr std::chrono::seconds kNoticeTime{4};
     static constexpr std::chrono::milliseconds kRefresh{1000};
 
     struct Screen {

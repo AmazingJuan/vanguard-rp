@@ -8,7 +8,7 @@ const { Client } = require('pg');
 
 const root = process.env.PROTO_DIR ?? join(__dirname, '..', '..', 'proto');
 const pkg = grpc.loadPackageDefinition(
-  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto', 'admin/admin.proto', 'economy/economy.proto', 'world/world.proto', 'inventory/inventory.proto', 'jobs/jobs.proto', 'vehicles/vehicles.proto', 'scenery/scenery.proto', 'guide/guide.proto', 'board/board.proto', 'supply/supply.proto', 'moderation/moderation.proto', 'ops/ops.proto'], {
+  protoLoader.loadSync(['auth/auth.proto', 'character/character.proto', 'admin/admin.proto', 'economy/economy.proto', 'world/world.proto', 'inventory/inventory.proto', 'jobs/jobs.proto', 'vehicles/vehicles.proto', 'scenery/scenery.proto', 'guide/guide.proto', 'board/board.proto', 'work/work.proto', 'moderation/moderation.proto', 'ops/ops.proto'], {
     includeDirs: [root],
     defaults: true,
   }),
@@ -26,7 +26,7 @@ const vehicles = new pkg.vehicles.VehicleService(address, creds);
 const scenery = new pkg.scenery.SceneryService(address, creds);
 const guide = new pkg.guide.GuideService(address, creds);
 const board = new pkg.board.BoardService(address, creds);
-const supply = new pkg.supply.SupplyService(address, creds);
+const work = new pkg.work.WorkService(address, creds);
 const moderation = new pkg.moderation.ModerationService(address, creds);
 const ops = new pkg.ops.OpsService(address, creds);
 const characters = new pkg.character.CharacterService(address, creds);
@@ -59,7 +59,7 @@ async function newCharacter(session) {
   return res.character.id;
 }
 
-module.exports = { grpc, auth, admin, economy, world, inventory, jobs, vehicles, scenery, characters, guide, board, supply, moderation, ops, call, letters, newAccount, newCharacter };
+module.exports = { grpc, auth, admin, economy, world, inventory, jobs, vehicles, scenery, characters, guide, board, work, moderation, ops, call, letters, newAccount, newCharacter };
 
 /// A logged-in person with a character, ready to use as a request's caller fields.
 /// Without errands for the day, which would pay at unexpected moments: see `errands`.
@@ -121,3 +121,22 @@ async function fishOnce(who, at = require('../dist/jobs/job.rules').FISHING_SPOT
   throw new Error('nothing ever bit');
 }
 module.exports.fishOnce = fishOnce;
+
+/// Does a whole route, skipping the waits. `crew` are others who come along and are at every stop.
+/// Returns the last answer, the one that pays, with `mine` for what the first one got.
+async function workOnce(who, kind = 'truck', crew = []) {
+  const { DEPOT } = require('../dist/jobs/job.rules');
+  const started = await call(work, 'Start', { ...who, at: DEPOT, kind });
+  if (started.status !== 1) return started;
+  for (const other of crew) assert.equal((await call(work, 'Join', { ...other, at: DEPOT, run: started.run.id })).status, 1);
+  const present = crew.map((c) => c.characterId);
+  let { run } = started;
+  for (;;) {
+    await sql('UPDATE work_runs SET not_before = NOW() WHERE id = $1', [run.id]);
+    const done = await call(work, 'Arrive', { ...who, at: run.position, run: run.id, stop: run.stop, present });
+    assert.equal(done.status, 1, done.message);
+    if (done.finished) return { ...done, mine: done.payments.find((p) => p.characterId === who.characterId) };
+    run = done.run;
+  }
+}
+module.exports.workOnce = workOnce;

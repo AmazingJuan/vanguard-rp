@@ -20,11 +20,17 @@ void Persistence::onTick(TimePoint now) {
         if (!player) return;
         const auto state = snapshot(*player, s);
         if (!state) return;
-        tasks_.io.dispatch(
+        tasks_.run(
+            ticket,
             [this, who = credentials(s), character = s.characterId(), state = *state] {
                 return characters_.saveCharacter(who, character, state);
             },
-            [this, ticket](rp::character::SaveCharacterStateResponse saved) { paid(ticket, saved); });
+            [this](IPlayer&, rp::core::SessionTicket t, rp::character::SaveCharacterStateResponse saved) { paid(t, saved); },
+            nullptr,
+            [this, ticket](IPlayer& p) {  // nobody plays on without being saved
+                PlayerTasks::say(p, "No se pudo guardar tu personaje. Vuelve a entrar en un momento.");
+                tasks_.kickSoon(ticket, "save failed");
+            });
     });
 }
 
@@ -33,7 +39,13 @@ void Persistence::onLeave(IPlayer& player, const rp::core::PlayerSession& sessio
     // One job, so the save happens while the session is still valid.
     tasks_.io.dispatch(
         [this, who = credentials(session), character = session.characterId(),
-         state = snapshot(player, session)] {
+         state = snapshot(player, session),
+         also = also_ && !session.characterId().empty() ? also_(player, session) : std::function<void()>()] {
+            try {
+                if (also) also();
+            } catch (const std::exception&) {
+                // The character is worth saving even when this was not possible.
+            }
             if (state) characters_.saveCharacter(who, character, *state);
             accounts_.logout(who.accountId, who.token);
         },

@@ -7,6 +7,7 @@
 #include "domain/feed_model.hpp"
 #include "fixtures/real_texts.hpp"
 #include "domain/key_hint.hpp"
+#include "domain/item.hpp"
 #include "domain/layout.hpp"
 #include "domain/vehicle.hpp"
 
@@ -43,6 +44,25 @@ TEST(Layout, TheConversationLeavesRoomForTheGameAndForTheFeed) {
         EXPECT_FALSE(intersect(kTalk, other.at)) << other.name;
     }
     EXPECT_TRUE(inside(kTalk, Rect{0, 0, 640, 448}));
+}
+
+TEST(Layout, TheCrateWindowHoldsItsPartsAndLeavesTheGameAlone) {
+    for (const auto& other : std::vector<Named>{{"chat", kChat}, {"native", kNativeHud}, {"radar", kRadar},
+                                                {"feed", kFeed}, {"hint", kHint}, {"notice", kNotice}, {"skill", kSkill}}) {
+        EXPECT_FALSE(intersect(kCrate, other.at)) << other.name;
+    }
+    const std::vector<Rect> parts{kCratePortrait, crateWide(0), crateReason(0), crateWide(1), crateReason(1), crateCarry()};
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        EXPECT_TRUE(inside(parts[i], kCrate)) << i;
+        for (std::size_t j = i + 1; j < parts.size(); ++j) EXPECT_FALSE(intersect(parts[i], parts[j])) << i << " / " << j;
+    }
+    for (std::size_t row = 0; row < 2; ++row) {
+        EXPECT_FALSE(intersect(crateButton(row, 0), crateButton(row, 1)));
+        for (std::size_t column = 0; column < 2; ++column) EXPECT_TRUE(inside(crateButton(row, column), crateWide(row)));
+    }
+    EXPECT_LE(textWidth(std::string("Meter todos").size(), 1.05f), crateButton(1, 1).w);
+    EXPECT_LE(textWidth(std::string("Solo se puede llevar un arma larga").size(), 0.85f), crateReason(0).w);
+    EXPECT_LE(textWidth(kCrateReasonChars, 0.85f), crateReason(0).w);
 }
 
 TEST(Layout, EverythingIsOnTheCanvas) {
@@ -181,6 +201,46 @@ TEST(Layout, TheCardsTheSideColumnAndTheSectionStayInsideTheContent) {
         EXPECT_TRUE(inside(listRow(i), kContent)) << i;
         if (i) EXPECT_FALSE(intersect(listRow(i), listRow(i - 1))) << i;
     }
+}
+
+TEST(Layout, TheBagFitsTheContentAndNothingOverlaps) {
+    std::vector<Rect> all{kBagPage, kBagHint, kBagSlots};
+    for (std::size_t i = 0; i < 3; ++i) all.push_back(bagMode(i));
+    for (std::size_t i = 0; i < kBagCards; ++i) all.push_back(bagCard(i));
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        EXPECT_TRUE(inside(all[i], kContent)) << i;
+        EXPECT_LE(all[i].y + all[i].h, kPersonal.y + kHereLabelY) << i;
+        for (std::size_t j = 0; j < i; ++j) EXPECT_FALSE(intersect(all[i], all[j])) << i << "," << j;
+    }
+    // The strip of names is the foot of its own row of cards.
+    for (std::size_t row = 0; row < 2; ++row) {
+        EXPECT_FLOAT_EQ(bagNames(row).y + bagNames(row).h, bagCard(row * 5).y + bagCard(row * 5).h);
+        EXPECT_TRUE(inside(bagNames(row), kContent));
+    }
+    EXPECT_LE(DrawBudget::kBagBody, DrawBudget::kBoardBody);
+    EXPECT_LE(textWidth(kBagChars, 0.85f), bagCard(0).w);
+    EXPECT_LE(textWidth(std::string("Huecos 10/10").size(), 0.9f), kBagSlots.w);
+    for (const auto mode : {rp::domain::BagMode::Use, rp::domain::BagMode::Give, rp::domain::BagMode::Drop}) {
+        EXPECT_LE(textWidth(std::string(rp::domain::bagHint(mode)).size(), 0.9f), kBagHint.w);
+    }
+}
+
+TEST(Bag, TheCornerOfACardSaysHowManyAndWhatIsInTheHand) {
+    rp::domain::Item item;
+    item.quantity = 1;
+    EXPECT_EQ(rp::domain::bagCaption(item), "");
+    item.held = true;
+    EXPECT_EQ(rp::domain::bagCaption(item), "EN MANO");
+    item.quantity = 3;
+    EXPECT_EQ(rp::domain::bagCaption(item), "EN MANO x3");
+    item.held = false;
+    EXPECT_EQ(rp::domain::bagCaption(item), "x3");
+    item = {};
+    item.quantity = 1;
+    item.held = true;
+    item.detail = "150 balas";
+    EXPECT_EQ(rp::domain::bagCaption(item), "EN MANO 150 balas");
+    EXPECT_LE(textWidth(rp::domain::bagCaption(item).size(), 0.9f), bagCard(0).w - 4.0f);
 }
 
 TEST(Layout, TheBoardKeepsInsideTheSharedFrame) {

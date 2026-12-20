@@ -179,6 +179,7 @@ message TrunkResponse {
   repeated TrunkItem stored = 3;
   repeated TrunkItem carried = 4;
   int32 capacity = 5;
+  int32 hand_model = 6;  // what the person has in the hand, 0 for nothing
 }
 
 message MoveTrunkRequest {

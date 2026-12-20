@@ -13,22 +13,13 @@ struct Position {
     float x, y, z;
 };
 
-/// Jobs. Refusals are normal answers, with the reason in `message`.
+/// Fishing. Refusals are normal answers, with the reason in `message`.
 class JobGateway {
 public:
     explicit JobGateway(const Rpc& rpc);
 
-    /// The three orders the depot offers now (or "simple": a new person's only choice).
-    rp::jobs::OffersResponse offers(const rp::domain::Credentials& who, const std::string& characterId, Position at);
-
-    /// `offer` (1 to 3) of the offers seen in `slot`; 0 takes a normal parcel.
-    rp::jobs::DeliveryResponse delivery(bool starting, const rp::domain::Credentials& who,
-                                        const std::string& characterId, Position at, int offer = 0,
-                                        long long slot = 0);
-
-    /// `condition` is how the parcel is (0 to 100); only fragile parcels care.
-    rp::jobs::PayResponse endDelivery(bool finishing, const rp::domain::Credentials& who,
-                                      const std::string& characterId, Position at, int condition = 100);
+    /// The line goes into the water: what is in the hand from now on (the rod).
+    rp::jobs::CastResponse cast(const rp::domain::Credentials& who, const std::string& characterId, Position at);
 
     /// Something bites: what the fight will be like (and nothing of what is on the hook).
     rp::jobs::HookResponse hook(const rp::domain::Credentials& who, const std::string& characterId, Position at);

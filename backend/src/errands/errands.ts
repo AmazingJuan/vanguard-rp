@@ -113,12 +113,13 @@ export async function settle(client: PoolClient, characterId: string, progress: 
   for (const errand of errands) {
     const was = advance(errand, before);
     const now = advance(errand, facts);
-    if (was.done || now.step <= was.step) continue; // a parcel that expires only sends it back
-    if (!now.done) {
-      progress.notes.push(stepNote(errand, now));
+    if (now.done) {
+      // Also one that was finished before and never paid; the claim keeps it to once.
+      await pay(client, characterId, day, errand, progress);
       continue;
     }
-    await pay(client, characterId, day, errand, progress);
+    if (now.step <= was.step) continue;
+    progress.notes.push(stepNote(errand, now));
   }
 }
 

@@ -16,6 +16,10 @@ test('weeks start on Monday and say how many days are left', () => {
   assert.equal(G.daysLeft('2026-03-08'), 1);
 });
 
+test('a goal under way when the old jobs went away is about the new ones', () => {
+  for (const id of ['streets', 'wheels', 'fish']) assert.ok(G.GOALS.some((g) => g.id === id), id);
+});
+
 test('the goal rotates by week and its target follows last week, within limits', () => {
   const ids = ['2026-03-02', '2026-03-09', '2026-03-16', '2026-03-23'].map((w) => G.goalOfWeek(w).id);
   assert.equal(new Set(ids.slice(0, 3)).size, 3, 'three different ones in a row');
@@ -32,7 +36,7 @@ test('only whoever helped enough is paid, only once and only when the city arriv
   assert.equal(G.canClaim(goal, 9, 10, goal.minimum, false), false, 'the city has not arrived');
   assert.equal(G.canClaim(goal, 50, 10, goal.minimum - 1, false), false, 'too little of their own');
   assert.equal(G.canClaim(goal, 50, 10, 50, true), false, 'already paid');
-  assert.equal(G.worth(G.GOALS[0], [{ kind: 'packing', amount: 3 }, { kind: 'freight', amount: '2' }, { kind: 'fish', amount: 9 }]), 3 + 2 * 4);
+  assert.equal(G.worth(G.GOALS[0], [{ kind: 'garbage', amount: 3 }, { kind: 'garbage', amount: '2' }, { kind: 'fish', amount: 9 }]), 5);
 });
 
 const week = G.weekOf(cityDay());
@@ -43,7 +47,7 @@ const fix = (kind, target) =>
     [week, kind, target],
   );
 const deliver = (who, n) =>
-  sql("INSERT INTO facts (character_id, kind, amount) VALUES ($1, 'delivery', $2)", [who.characterId, n]);
+  sql("INSERT INTO facts (character_id, kind, amount) VALUES ($1, 'bus', $2)", [who.characterId, n]);
 
 test('the week gets a goal the first time it is needed and its target stays fixed', { skip }, async () => {
   await sql('DELETE FROM goal_claims WHERE week = $1', [week]);
@@ -60,14 +64,14 @@ test('the week gets a goal the first time it is needed and its target stays fixe
 });
 
 test('the goal pays once per person, only to who contributed, under concurrency', { skip }, async () => {
-  await fix('parcels', 1);
+  await fix('wheels', 1);
   const worker = await player();
   const idler = await player();
   const before = await call(board, 'ClaimGoal', worker);
   assert.notEqual(before.status, 1, 'nothing brought, nothing paid');
   await deliver(worker, 3);
   const view = (await call(board, 'Get', worker)).goal;
-  assert.equal(view.title, 'Paquetes sin retraso');
+  assert.equal(view.title, 'La ciudad en marcha');
   assert.ok(view.canClaim && view.mine >= 3 && view.city >= view.target);
 
   const tries = await Promise.all([1, 2, 3].map(() => call(board, 'ClaimGoal', worker)));

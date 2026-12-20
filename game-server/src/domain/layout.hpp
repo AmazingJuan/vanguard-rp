@@ -51,14 +51,35 @@ inline constexpr Rect kSkill{560.0f, 262.0f, 64.0f, 170.0f};
 
 inline constexpr Rect kTalk{96.0f, 112.0f, 364.0f, 206.0f};  // the conversation with a neighbour, also alone on screen  // with a window open, nothing else of ours is on screen
 
-// The depot's window with the orders, alone on screen like the board.
-inline constexpr Rect kDepot{140.0f, 112.0f, 316.0f, 170.0f};
+// The job centre's window, alone on screen like the board: the jobs, and under them who could come along.
+inline constexpr Rect kWork{140.0f, 112.0f, 316.0f, 196.0f};
+inline constexpr std::size_t kWorkJobs = 3, kWorkGuests = 3;
+inline constexpr float kWorkCrewTop = 152.0f;  // from the top of the window
 
-/// The card of order `slot` (from 0) inside the depot's window.
-inline Rect offerCard(std::size_t slot) {
-    return {kDepot.x + 6.0f, kDepot.y + 34.0f + static_cast<float>(slot) * (kCardHeight + kCardGap), kDepot.w - 12.0f,
+/// The card of job `slot` (from 0) inside the centre's window.
+inline Rect workCard(std::size_t slot) {
+    return {kWork.x + 6.0f, kWork.y + 24.0f + static_cast<float>(slot) * (kCardHeight + kCardGap), kWork.w - 12.0f,
             kCardHeight};
 }
+
+/// The button of person `slot` (from 0), in the row under the jobs.
+inline Rect workGuest(std::size_t slot) {
+    return {kWork.x + 6.0f + static_cast<float>(slot) * 102.0f, kWork.y + kWorkCrewTop + 16.0f, 100.0f, 20.0f};
+}
+
+// A crate's window, alone on screen: what is inside, the buttons to take out and put in, each pair with the
+// reason it is off under it, and the one to carry it away.
+inline constexpr Rect kCrate{210.0f, 130.0f, 220.0f, 188.0f};
+inline constexpr Rect kCratePortrait{kCrate.x + 8.0f, kCrate.y + 26.0f, 64.0f, 64.0f};
+inline constexpr float kCrateTextX = kCratePortrait.x + kCratePortrait.w + 10.0f;
+inline constexpr std::size_t kCrateReasonChars = 48;  // of a reason, at 0.85
+/// Button `column` of row `row` (0 takes out, 1 puts in).
+inline Rect crateButton(std::size_t row, std::size_t column) {
+    return gridCell({kCrate.x + 8.0f, kCrate.y + 96.0f + static_cast<float>(row) * 32.0f, 100.0f, 18.0f}, column, 2, 4.0f);
+}
+inline Rect crateWide(std::size_t row) { return {crateButton(row, 0).x, crateButton(row, 0).y, 204.0f, 18.0f}; }
+inline Rect crateReason(std::size_t row) { return {kCrate.x + 8.0f, crateButton(row, 0).y + 19.0f, 204.0f, 11.0f}; }
+inline Rect crateCarry() { return {kCrate.x + 8.0f, kCrate.y + 162.0f, 204.0f, 20.0f}; }
 
 // The N window: one frame for every section (bag, GPS, board, vehicles, money, help). Title bar,
 // a row of tabs and then the content; only the content changes. Right of the radar, under the chat.
@@ -81,6 +102,24 @@ inline Rect personalTab(std::size_t index) {
 /// The cards of a section: two rows of four, and a column at their right for what is chosen.
 inline constexpr Rect kGrid{kPersonal.x + 6.0f, kPersonal.y + 44.0f, 334.0f, 130.0f};
 inline constexpr Rect kSide{kPersonal.x + 352.0f, kPersonal.y + 44.0f, 90.0f, 130.0f};
+
+// The bag: what a click does, the pages and the slots on one row; two rows of five cards under it.
+inline constexpr std::size_t kBagCards = 10;
+inline Rect bagMode(std::size_t index) {
+    return {kContent.x + static_cast<float>(index) * 66.0f, kContent.y + 2.0f, 64.0f, 16.0f};
+}
+inline constexpr Rect kBagPage{kContent.x + 200.0f, kContent.y + 2.0f, 56.0f, 16.0f};
+inline constexpr Rect kBagHint{kContent.x + 262.0f, kContent.y + 2.0f, 112.0f, 16.0f};
+inline constexpr Rect kBagSlots{kContent.x + 378.0f, kContent.y + 2.0f, 58.0f, 16.0f};
+inline constexpr std::size_t kBagChars = 20;  // of a name, at 0.85
+inline Rect bagCard(std::size_t index) {
+    return gridCell({kContent.x, kContent.y + 22.0f, 84.0f, 50.0f}, index, 5, 4.0f);
+}
+/// The strip behind the names of a whole row of cards.
+inline Rect bagNames(std::size_t row) {
+    const Rect first = bagCard(row * 5);
+    return {first.x, first.y + first.h - 12.0f, kContent.w, 12.0f};
+}
 
 inline constexpr std::size_t kHereMax = 6;     // options of the place, three to a row
 inline constexpr std::size_t kHereChars = 28;  // what fits a button of the section
@@ -144,7 +183,7 @@ struct DrawBudget {
     static constexpr int kBoardCards = 3 * 11;  // card, portrait, name, title, step (2 lines), hint, count, pay, bar (2)
     static constexpr int kBoardProposals = 1 + 3 * 4;  // heading, then box, stripe, text and distance for each
     static constexpr int kBoardGoal = 8;    // box, title, bar (2), numbers, days, button (2)
-    static constexpr int kOffers = 5 + 2 + 3 * 5;  // window (5), heading and clock, three cards of five
+    static constexpr int kWork = 5 + 3 * 6 + 1 + 3 * 2;  // window (5), three cards of six, the line and buttons of the crew
     static constexpr int kFeedCards = 3 * 5;  // background, accent, title, two lines of text
     static constexpr int kXp = 3;
     static constexpr int kDelta = 1;
@@ -154,7 +193,7 @@ struct DrawBudget {
     static constexpr int kNotices = 3;
     static constexpr int kFrame = 5 + 6 * 2;  // window (5) and up to six tabs of two
     static constexpr int kGridCards = 8 * 5;  // model, name bar, stripe, name, caption
-    static constexpr int kBagBody = kGridCards + 7 + 1 + 6 * 2;  // grid, the chosen (name, three buttons), "Aquí"
+    static constexpr int kBagBody = 10 * 3 + 2 + 2 + 3 * 2 + 2 + 1 + 1 + 1 + 6 * 2;  // cards (model, name, corner), two strips, the marks of the thing in the hand and the weapon out, modes, page, hint, slots, "Aquí"
     static constexpr int kGpsBody = kGridCards + 1 + 2 + 2;     // grid, mark's name, page and clear buttons
     static constexpr int kVehicleBody = 1 + 10 + 1 + 12 * 2;  // portrait, facts (two bars), reason, twelve buttons
     static constexpr int kVehiclesBody = kGridCards + 2 + 2;  // grid, two lines of help, the page button

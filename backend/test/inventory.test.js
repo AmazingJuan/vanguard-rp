@@ -2,7 +2,10 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { randomUUID } = require('node:crypto');
-const { inventory, world, economy, call, letters, player, staffPlayer } = require('./support');
+const { Client } = require('pg');
+const { inventory, world, economy, call, letters, player, staffPlayer, sql } = require('./support');
+const { ITEMS, slotsUsed } = require('../dist/inventory/items');
+const pockets = require('../dist/inventory/pockets');
 
 const skip = !process.env.DATABASE_URL;
 const cash = async (who) => Number((await call(economy, 'GetBalance', who)).cash);
@@ -79,4 +82,83 @@ test('dying costs the medical fee once per death and never more than one has', {
   for (let i = 0; i < 24; i += 1) await die(); // 400 in cash and 2000 in the bank
   const broke = await die();
   assert.deepEqual([broke.status, Number(broke.charged), Number(broke.cash)], [1, 0, 0]);
+});
+
+const bag = (who) => call(inventory, 'GetInventory', who);
+const put = (who, key, quantity = 1) => sql('INSERT INTO inventory_items VALUES ($1, $2, $3)', [who.characterId, key, quantity]);
+
+test('what is not for consuming goes to the hand and back with the same click', { skip }, async () => {
+  const me = await player();
+  await put(me, 'rod');
+  await put(me, 'fish', 2);
+  const out = await item(me, 'UseItem', 'rod');
+  assert.deepEqual([out.status, out.heal, out.handModel], [1, 0, ITEMS.rod.model]);
+  assert.deepEqual((await bag(me)).items.filter((i) => i.held).map((i) => i.key), ['rod']);
+  assert.equal((await item(me, 'UseItem', 'fish')).handModel, ITEMS.fish.model, 'one thing in the hand at a time');
+  assert.equal((await bag(me)).handModel, ITEMS.fish.model);
+  assert.equal((await item(me, 'UseItem', 'fish')).handModel, 0);
+  assert.deepEqual(await carried(me), { rod: 1, fish: 2 }, 'nothing is spent');
+  assert.equal((await item(me, 'UseItem', 'big_fish')).status, 5, 'only what one carries');
+});
+
+test('the hand empties when the last one leaves the bag, and not before', { skip }, async () => {
+  const [me, other] = [await player(), await player()];
+  await put(me, 'fish', 2);
+  await item(me, 'UseItem', 'fish');
+  const at = { position: { x: 1, y: 1, z: 1 } };
+  assert.equal((await item(me, 'DropItem', 'fish', { at })).handModel, ITEMS.fish.model);
+  assert.equal((await item(me, 'GiveItem', 'fish', { targetCharacterId: other.characterId })).handModel, 0);
+  assert.equal((await bag(other)).handModel, 0, 'it arrives in the bag');
+});
+
+test('ten different things fill the bag, and all the fish is one of them', { skip }, async () => {
+  const me = await player();
+  assert.equal(slotsUsed(['fish', 'big_fish', 'fish_dorado_l', 'soda', 'gone']), 2);
+  const doorId = await newShop();
+  const kinds = Object.keys(ITEMS).filter((k) => !k.startsWith('fish') && k !== 'big_fish' && !k.startsWith('mag_'));
+  for (const key of kinds.filter((k) => k !== 'soda')) await put(me, key);
+  await put(me, 'fish');
+  await put(me, 'fish_dorado_l');
+  const { slotsUsed: used, slots } = await bag(me);
+  assert.deepEqual([used, slots], [kinds.length, 10]);
+  assert.equal((await trade(me, 'Buy', doorId, 'soda')).status, 1);
+});
+
+test('a full bag takes more of the same but no other kind; big things need the hands', { skip }, async () => {
+  const me = await player();
+  // Made-up things, known only to this process: the real catalogue does not fill a bag yet.
+  for (let i = 0; i < 10; i += 1) ITEMS[`thing_${i}`] = { name: `Cosa ${i}`, max: 5, model: 1 };
+  ITEMS.crate = { name: 'Caja', max: 1, model: 1271, size: 5 };
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  const id = me.characterId;
+  try {
+    for (let i = 0; i < 9; i += 1) await pockets.add(db, id, `thing_${i}`);
+    await pockets.toggleHand(db, id, 'thing_0');
+    await assert.rejects(pockets.add(db, id, 'crate'), /manos libres/);
+    await pockets.toggleHand(db, id, 'thing_0');
+    await pockets.add(db, id, 'crate');
+    assert.equal(await pockets.heldBy(db, id), 'crate');
+    await assert.rejects(pockets.toggleHand(db, id, 'crate'), /no cabe en la mochila/);
+    await assert.rejects(pockets.toggleHand(db, id, 'thing_1'), /no cabe en la mochila/);
+    await pockets.add(db, id, 'thing_9'); // what is in the arms takes no slot
+    await assert.rejects(pockets.add(db, id, 'soda'), /llena/);
+    await pockets.add(db, id, 'thing_1');
+    await pockets.remove(db, id, 'crate');
+    assert.equal(await pockets.heldBy(db, id), undefined);
+    await assert.rejects(pockets.add(db, id, 'soda'), /llena/);
+  } finally {
+    await db.end();
+  }
+});
+
+test('a medkit or a vest is not spent on someone who does not need it', { skip }, async () => {
+  const me = await player();
+  for (const key of ['medkit', 'vest', 'soda']) await put(me, key);
+  assert.equal((await item(me, 'UseItem', 'medkit', { health: 100 })).status, 6);
+  assert.equal((await item(me, 'UseItem', 'vest', { health: 40, armor: 100 })).status, 6);
+  assert.deepEqual(await carried(me), { medkit: 1, vest: 1, soda: 1 });
+  assert.equal((await item(me, 'UseItem', 'soda', { health: 100 })).status, 1, 'a drink is also for the pleasure of it');
+  assert.equal((await item(me, 'UseItem', 'medkit', { health: 99 })).heal, 100);
+  assert.equal((await item(me, 'UseItem', 'vest', { health: 100 })).armor, 100);
 });

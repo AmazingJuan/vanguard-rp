@@ -31,7 +31,7 @@ public:
     void detach() override;
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override;
 
-    /// What someone's body does after the server accepted it ("mete el paquete en la moto"),
+    /// What someone's body does after the server accepted it ("abre las puertas del autobús"),
     /// said like /me for whoever is close. At most one every few seconds per person; the rest
     /// are dropped. Say what anyone watching would see, nothing they could not.
     void act(IPlayer& player, const std::string& what);

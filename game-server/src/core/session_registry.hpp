@@ -14,6 +14,8 @@ namespace rp::core {
 struct SessionTicket {
     int playerId;
     std::uint64_t generation;
+
+    bool operator==(const SessionTicket&) const = default;
 };
 
 class SessionRegistry {

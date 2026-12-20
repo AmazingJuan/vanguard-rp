@@ -1,7 +1,7 @@
 /// What the board suggests, with no database or game.
 import type { FactKind } from '../facts/facts';
-import { DEPOT, FISHING_SPOT, Point, deliveryPay, distance } from '../jobs/job.rules';
-import { HARVEST_PAY, TRUCK_LOAD, WAREHOUSE, freightPay } from '../supply/supply.rules';
+import { FISHING_SPOT, Point, distance } from '../jobs/job.rules';
+import { HOME, WorkKind } from '../work/work.rules';
 
 export interface Proposal {
   text: string;
@@ -11,7 +11,7 @@ export interface Proposal {
   reason: string;
   /// From where the person stands, in metres; 0 when it is not known.
   metres: number;
-  /// About what one go pays (a delivery, a catch, a crate, a truck).
+  /// About what one go pays (a route, a catch).
   pay: number;
 }
 
@@ -19,13 +19,11 @@ export const MAX_PROPOSALS = 5;
 
 /// What is going on in the city that can be acted on right now.
 export interface Situation {
-  /// The food shop that needs a truck the most, if any needs one.
-  shop?: { name: string; position: Point; units?: number };
+  /// What each job would pay this person.
+  pay: Record<WorkKind, number>;
   raining?: boolean;
   /// Where the person is, for the distance.
   at?: Point;
-  /// The warehouse has room for more crates.
-  roomForCrates: boolean;
   /// Kinds of fact of the missions still to do today.
   open: ReadonlySet<FactKind>;
 }
@@ -35,18 +33,15 @@ interface Candidate extends Omit<Proposal, 'reason' | 'metres'> {
   kind: FactKind;
 }
 
-/// Only what exists: a shop that is full is not offered. What a pending mission
-/// asks for goes first; otherwise a shop in need, then the delivery, fishing and crates.
-export function proposalsFor({ shop, roomForCrates, open, raining, at }: Situation): Proposal[] {
-  const candidates: Candidate[] = [];
-  if (shop) {
-    candidates.push({ kind: 'freight', text: `${shop.name} necesita comida`, place: shop.name, position: shop.position, pay: freightPay(distance(WAREHOUSE, shop.position), 0, TRUCK_LOAD), reason: shop.units === undefined ? undefined : `quedan ${shop.units} raciones` });
-  }
-  candidates.push({ kind: 'delivery', text: 'Reparte un paquete', place: 'Central de reparto', position: DEPOT, pay: deliveryPay(900, 0) });
-  candidates.push({ kind: 'fish', text: 'Pesca en el muelle', place: 'Muelle de pesca', position: FISHING_SPOT, pay: 8, reason: raining ? 'con lluvia pican más' : undefined });
-  if (roomForCrates) {
-    candidates.push({ kind: 'packing', text: 'Prepara cajas de comida', place: 'Almacén de alimentos', position: WAREHOUSE, pay: HARVEST_PAY });
-  }
+/// What a pending mission asks for goes first; otherwise, in this order.
+export function proposalsFor({ pay, open, raining, at }: Situation): Proposal[] {
+  const route = (kind: WorkKind, text: string): Candidate => ({ kind, text, place: HOME.name, position: HOME, pay: pay[kind] });
+  const candidates: Candidate[] = [
+    route('garbage', 'Haz una ruta de basura'),
+    { kind: 'fish', text: 'Pesca en el muelle', place: 'Muelle de pesca', position: FISHING_SPOT, pay: 8, reason: raining ? 'con lluvia pican más' : undefined },
+    route('bus', 'Conduce un autobús'),
+    route('truck', 'Haz un viaje de camión'),
+  ];
   const wanted = (c: Candidate) => (open.has(c.kind) ? 0 : 1);
   return candidates
     .map((c, i) => ({ c, i }))
@@ -55,7 +50,7 @@ export function proposalsFor({ shop, roomForCrates, open, raining, at }: Situati
     .map(({ c }) => ({
       text: c.text,
       place: c.place,
-      position: c.position,
+      position: { x: c.position.x, y: c.position.y, z: c.position.z },
       reason: open.has(c.kind) ? 'de un encargo' : (c.reason ?? ''),
       metres: at ? Math.round(distance(at, c.position)) : 0,
       pay: c.pay,

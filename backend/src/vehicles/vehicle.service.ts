@@ -5,9 +5,9 @@ import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { charge, lockBalances, reward } from '../economy/ledger';
 import { DatabaseService } from '../infrastructure/database.service';
-import { itemType } from '../inventory/items';
+import { fitsPocket, itemType } from '../inventory/items';
 import { record } from '../facts/facts';
-import { add, known, lockPockets, remove } from '../inventory/pockets';
+import { add, handModel, known, lockPockets, remove } from '../inventory/pockets';
 import {
   FUEL_PRICE,
   MAX_VEHICLES_PER_CHARACTER,
@@ -273,6 +273,7 @@ export class VehicleService {
         stored: await list('vehicle_trunk', 'vehicle_id', row.id),
         carried: await list('inventory_items', 'character_id', who.id),
         capacity: TRUNK_CAPACITY,
+        handModel: await handModel(client, who.id),
       };
     });
   }
@@ -281,8 +282,10 @@ export class VehicleService {
     return this.transaction(req.vehicle, async (client, who) => {
       // The vehicle row is locked: two people cannot take the same thing.
       const row = await this.openTrunk(client, req.vehicle, who);
-      const { name, max } = known(req.item);
+      const type = known(req.item);
+      const { name, max } = type;
       if (req.intoTrunk) {
+        if (!fitsPocket(type)) throw new Rejected(Status.VALIDATION_ERROR, 'Eso no cabe en el maletero');
         const held = await client.query<{ total: string }>(
           'SELECT COALESCE(SUM(quantity), 0) AS total FROM vehicle_trunk WHERE vehicle_id = $1',
           [row.id],

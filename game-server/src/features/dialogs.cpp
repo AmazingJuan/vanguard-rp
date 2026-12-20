@@ -19,6 +19,7 @@ void Dialogs::detach() {
 
 void Dialogs::onLeave(IPlayer& player, const rp::core::PlayerSession&) {
     open_.erase(player.getID());
+    staying_.erase(player.getID());
 }
 
 bool Dialogs::isOpen(IPlayer& player) const {
@@ -28,8 +29,18 @@ bool Dialogs::isOpen(IPlayer& player) const {
 }
 
 void Dialogs::list(IPlayer& player, const std::string& title, const std::vector<std::string>& rows,
-                   Handler onChoose) {
-    menu(player, std::make_shared<Menu>(Menu{title, rows, std::move(onChoose)}), 0);
+                   Handler onChoose, const std::string& stay) {
+    const std::size_t page = staying(player, stay) ? staying_[player.getID()].page : 0;
+    menu(player, std::make_shared<Menu>(Menu{title, rows, std::move(onChoose), stay}), page);
+}
+
+bool Dialogs::staying(IPlayer& player, const std::string& name) const {
+    const auto it = staying_.find(player.getID());
+    return !name.empty() && it != staying_.end() && it->second.name == name && panels_.serialOf(player) == it->second.serial;
+}
+
+void Dialogs::finish(IPlayer& player, const std::string& name) {
+    if (staying(player, name)) panels_.close(player);
 }
 
 void Dialogs::input(IPlayer& player, const std::string& title, const std::string& body, Handler onAccept) {
@@ -57,8 +68,10 @@ void Dialogs::menu(IPlayer& player, const std::shared_ptr<Menu>& menu, std::size
         for (std::size_t i = page.from; i < page.to; ++i, at += row) {
             canvas.line({x + 4.0f, at, w - 8.0f, row - 2.0f}, theme::fit(menu->rows[i], 36),
                         [this, menu, i](IPlayer& p, rp::core::SessionTicket t) {
-                            panels_.close(p);
+                            const auto window = panels_.serialOf(p);
                             menu->onChoose(p, t, {static_cast<int>(i), {}});
+                            // Afterwards: one that opens another window takes this one's place without a gap.
+                            if (menu->stay.empty() && panels_.serialOf(p) == window) panels_.close(p);
                         });
         }
         if (page.count > 1) {
@@ -69,6 +82,8 @@ void Dialogs::menu(IPlayer& player, const std::shared_ptr<Menu>& menu, std::size
                           [this, menu, next](IPlayer& p, rp::core::SessionTicket) { this->menu(p, menu, next); });
         }
     });
+    if (menu->stay.empty()) staying_.erase(player.getID());
+    else staying_[player.getID()] = {menu->stay, page.number, panels_.serialOf(player)};
 }
 
 void Dialogs::show(IPlayer& player, DialogStyle style, const std::string& title, const std::string& body,

@@ -1,7 +1,7 @@
 // Carteles del modo de pruebas (AIRPORT_TEST=true). Con el modo apagado este archivo no se carga.
 // Dicen qué probar en cada sitio; los sitios y las puertas los ponen el backend y el juego.
 
-CreateDynamic3DTextLabel("{F2C14E}Zona de pruebas\n{FFFFFF}Oeste: pesca, almacén, reparto y casas\nAquí al lado: tiendas e interiores\nEste: concesionario, gasolinera, taller y depósito", -1, 1642.0, -2331.5, 15.60, 30.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
+CreateDynamic3DTextLabel("{F2C14E}Zona de pruebas\n{FFFFFF}Oeste: pesca, central de trabajo y casas\nAquí al lado: tiendas e interiores\nEste: concesionario, gasolinera, taller y depósito", -1, 1642.0, -2331.5, 15.60, 30.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
 CreateDynamic3DTextLabel("{F2C14E}Pesca\n{FFFFFF}[F] Lanzar el sedal. No hay agua: es solo para probar", -1, 1592.0, -2329.0, 14.90, 14.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
 CreateDynamic3DTextLabel("{F2C14E}Reaparición\n{FFFFFF}/matarme te trae aquí y cobra el hospital", -1, 1645.0, -2330.0, 14.60, 8.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);
 CreateDynamic3DTextLabel("{F2C14E}Repostar\n{FFFFFF}Vehículo al lado, N, Este vehículo", -1, 1725.0, -2324.0, 15.20, 14.0, INVALID_PLAYER_ID, INVALID_VEHICLE_ID, 0, 0, 0);

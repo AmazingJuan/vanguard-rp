@@ -52,9 +52,9 @@ TEST(DoorTest, SignsAndOptionsShowThePrice) {
 
 TEST(ItemTest, PicksTheClosestThingInReach) {
     const std::vector<rp::domain::GroundItem> items{
-        {1, "Refresco", 1546, {10, 10, 3, 0, 0, 0}},
-        {2, "Pizza", 1582, {11, 10, 3, 0, 0, 0}},
-        {3, "Caña", 18632, {10, 10, 3, 0, 0, 7}},
+        {1, "soda", "Refresco", 1546, {10, 10, 3, 0, 0, 0}},
+        {2, "soda", "Pizza", 1582, {11, 10, 3, 0, 0, 0}},
+        {3, "soda", "Caña", 18632, {10, 10, 3, 0, 0, 7}},
     };
     EXPECT_EQ(rp::domain::itemAt(items, {10.8f, 10, 3, 0, 0, 0})->id, 2);
     EXPECT_EQ(rp::domain::itemAt(items, {20, 10, 3, 0, 0, 0}), nullptr);

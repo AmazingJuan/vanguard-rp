@@ -3,16 +3,16 @@
 #include "core/player_session.hpp"
 #include "domain/character.hpp"
 #include "domain/theme.hpp"
-#include "features/delivery.hpp"
 #include "features/gps.hpp"
 #include "features/hud.hpp"
 #include "features/player_tasks.hpp"
+#include "features/work.hpp"
 #include "infrastructure/guide_gateway.hpp"
 
 namespace rp::features {
 
-Guide::Guide(PlayerTasks& tasks, rp::infrastructure::GuideGateway& guide, Delivery& delivery, Gps& gps, Hud& hud)
-    : tasks_(tasks), guide_(guide), delivery_(delivery), gps_(gps), hud_(hud) {}
+Guide::Guide(PlayerTasks& tasks, rp::infrastructure::GuideGateway& guide, Work& work, Gps& gps, Hud& hud)
+    : tasks_(tasks), guide_(guide), work_(work), gps_(gps), hud_(hud) {}
 
 void Guide::attach() {
     tasks_.core.getPlayers().getPlayerTextDispatcher().addEventHandler(this);
@@ -76,7 +76,7 @@ void Guide::show(IPlayer& player, rp::domain::GuideStep step, bool repeat) {
         return;
     }
 
-    const bool carrying = delivery_.working(player.getID());
+    const bool carrying = work_.working(player.getID());
     const auto text = rp::domain::guideText(step, carrying);
     hud_.objective(player, std::string(text.objective));
     if (!first && before == step && !repeat) return;
@@ -85,8 +85,8 @@ void Guide::show(IPlayer& player, rp::domain::GuideStep step, bool repeat) {
     if (first) PlayerTasks::say(player, "Si ya sabes jugar: /guia saltar", theme::kMuted);
     const bool toDepot = step == GuideStep::Depot || (step == GuideStep::Deliver && !carrying);
     if (toDepot) {
-        gps_.guideTo(player, {"Central de reparto", Delivery::depot()}, [](IPlayer& arrived) {
-            PlayerTasks::say(arrived, "Pulsa F junto al icono de la central: ahí eliges el pedido.", rp::domain::theme::kGold);
+        gps_.guideTo(player, {"Central de trabajo", Work::centre()}, [](IPlayer& arrived) {
+            PlayerTasks::say(arrived, "Pulsa F junto al icono de la central: ahí eliges el trabajo.", rp::domain::theme::kGold);
         });
     }
 }

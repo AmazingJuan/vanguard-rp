@@ -15,6 +15,7 @@
 
 #include "core/session_registry.hpp"
 #include "domain/layout.hpp"
+#include "domain/paint.hpp"
 #include "domain/text_encoding.hpp"
 #include "domain/theme.hpp"
 #include "features/feature.hpp"
@@ -50,7 +51,7 @@ public:
     /// and in a plain window only the title, the heading and the buttons remain.
     class Canvas {
     public:
-        Canvas(IPlayerTextDrawData* draws, std::vector<int>& ids, std::unordered_map<int, Click>& clicks, Plain& plain);
+        Canvas(bool graphic, std::vector<rp::domain::Piece>& pieces, std::vector<Click>& clicks, Plain& plain);
 
         void box(Rect at, std::uint32_t colour, Click click = {});
         void text(Vector2 at, const std::string& utf8, float size, std::uint32_t colour,
@@ -69,16 +70,16 @@ public:
         void line(Rect at, const std::string& label, Click click);
 
         /// Whether the window is painted (and not a list of rows).
-        bool graphic() const { return draws_ != nullptr; }
+        bool graphic() const { return graphic_; }
 
         /// A row of the plain version only.
         void row(const std::string& label, Click click);
     private:
-        void keep(int id, Click click);
+        void keep(rp::domain::Piece piece, Click click);
 
-        IPlayerTextDrawData* draws_;  // null for a plain window
-        std::vector<int>& ids_;
-        std::unordered_map<int, Click>& clicks_;
+        bool graphic_;
+        std::vector<rp::domain::Piece>& pieces_;
+        std::vector<Click>& clicks_;  // one per piece, empty for what is not a button
         Plain& plain_;
     };
 
@@ -91,7 +92,7 @@ public:
 
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override;
 
-    /// Replaces whatever was open.
+    /// Replaces whatever was open. The same window with other data only changes what is different.
     void show(IPlayer& player, const std::function<void(Canvas&)>& paint);
     bool onPlayerCommandText(IPlayer& player, StringView message) override;
     void onDialogResponse(IPlayer& player, int dialogId, DialogResponse response, int listItem, StringView) override;
@@ -112,11 +113,15 @@ private:
     struct Window {
         rp::core::SessionTicket ticket{};
         std::uint64_t serial = 0;
-        std::vector<int> ids;  // empty for a plain window
-        std::unordered_map<int, Click> clicks;
+        std::vector<int> ids;  // empty for a plain window; one per piece otherwise, -1 for what could not be made
+        std::vector<rp::domain::Piece> pieces;
+        std::vector<Click> clicks;
         Plain plain;
     };
 
+    static int create(IPlayerTextDrawData& draws, const rp::domain::Piece& piece);
+    /// Turns what is on screen into the new painting without taking it down. False when it cannot be done.
+    static bool update(IPlayerTextDrawData& draws, const Window& shown, const std::vector<rp::domain::Piece>& wanted);
     static void showPlain(IPlayer& player, const Plain& plain);
     bool erase(IPlayer& player);
 

@@ -1,24 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { PoolClient } from 'pg';
-import { Caller, CallerService } from '../auth/caller.service';
+import { Caller, CallerService, Character } from '../auth/caller.service';
 import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { charge, lockBalances, reward } from '../economy/ledger';
 import { record } from '../facts/facts';
 import { DatabaseService } from '../infrastructure/database.service';
-import { isSpeciesItem } from '../jobs/species.rules';
 import { CLOTHES_SHOP, OUTFIT_PREFIX, OUTFITS, outfitOf } from './clothes';
-import { GROUND_TTL_MINUTES, itemType, shopOf } from './items';
-import { add, known, lockPockets, remove } from './pockets';
-import { foodAt, stockShop, takeFood } from '../supply/stock';
-import { FOOD } from '../supply/supply.rules';
-
-const isFish = (key: string) => key === 'fish' || key === 'big_fish' || isSpeciesItem(key);
+import { carriedWeapons, draw, loadEmpty, makeWeapon, RoundsLeft, saveRounds } from './armoury';
+import { CRATE_COUNT, countOf, crateView, makeCrate, openCrate, putIn, takeOut, touchCrate } from './crates';
+import { crateMinutes, crateOf, crateOrder, CRATES } from './crates.rules';
+import { BAG_SLOTS, FOOD, groundMinutes, isFish, isMagazine, itemType, shopOf, slotsUsed } from './items';
+import { add, handModel, heldBy, known, lockPockets, remove, toggleHand } from './pockets';
+import { CREATE_LEVEL, MAGAZINES, WEAPONS } from './weapons.rules';
 
 export interface ItemRequest extends Caller {
   item: string;
   targetCharacterId: string;
-  at?: { position?: { x: number; y: number; z: number }; interior?: number; virtualWorld?: number };
+  health?: number; // as the game sees them, when using something
+  armor?: number;
+  at?: { position?: { x: number; y: number; z: number }; angle?: number; interior?: number; virtualWorld?: number };
 }
 
 export interface TradeRequest extends Caller {
@@ -36,17 +37,100 @@ export class InventoryService {
   async inventory(req: Caller) {
     try {
       const who = await this.callers.require(req);
-      return { status: Status.OK, items: await this.carried(who.id) };
+      const items = await this.carried(who.id);
+      return {
+        status: Status.OK,
+        items,
+        slotsUsed: slotsUsed(items.map((i) => i.key)),
+        slots: BAG_SLOTS,
+        handModel: items.find((i) => i.held)?.model ?? 0,
+      };
     } catch (err) {
       return refusal(err);
     }
   }
 
+  /// The weapons someone carries, after writing down the bullets the game saw them spend.
+  async syncWeapons(req: Caller & { left?: RoundsLeft[] }) {
+    try {
+      const who = await this.callers.require(req);
+      const weapons = await this.db.withTransaction(async (client) => {
+        await lockPockets(client, [who.id]);
+        await saveRounds(client, who.id, req.left ?? []);
+        await loadEmpty(client, who.id);
+        return carriedWeapons(client, who.id);
+      });
+      return {
+        status: Status.OK,
+        weapons: weapons.map(({ item, rounds, loads, type, spare }) => ({
+          key: item,
+          name: type.name,
+          gameId: type.gameId,
+          model: type.model,
+          long: type.long,
+          rounds,
+          loads,
+          magazine: MAGAZINES[type.magazine].rounds,
+          spare,
+        })),
+      };
+    } catch (err) {
+      return refusal(err);
+    }
+  }
+
+  /// What the staff can make out of nothing.
+  async creatable(req: Caller) {
+    try {
+      this.requireStaff(await this.callers.require(req));
+      return {
+        status: Status.OK,
+        items: [
+          ...Object.entries(WEAPONS),
+          ...Object.entries(MAGAZINES),
+          ...Object.entries(CRATES).map(([key, crate]) => [`${key}:full`, crate] as const),
+          ...Object.entries(CRATES).map(([key, crate]) => [`${key}:empty`, crate] as const),
+        ].map(([key, { name, model }]) => ({ key, name, model })),
+      };
+    } catch (err) {
+      return refusal(err);
+    }
+  }
+
+  /// It goes to their own bag (a crate, to their arms), and the record keeps who made it.
+  create(req: ItemRequest) {
+    return this.change(req, [], async (client, me, who) => {
+      this.requireStaff(who);
+      const order = crateOrder(req.item);
+      const made = order && (await makeCrate(client, order.type, order.full, me));
+      const key = made ? made.key : isMagazine(req.item) ? req.item : await makeWeapon(client, req.item, me);
+      await add(client, me, key);
+      await client.query(
+        `INSERT INTO audit_logs (event_type, actor_character_id, target_character_id, metadata)
+         VALUES ('ADMIN_CREATE_ITEM', $1, $1, $2)`,
+        [me, JSON.stringify(made ? { item: key, full: order!.full, weapons: made.weapons } : { item: key })],
+      );
+      return { itemName: known(key).name };
+    });
+  }
+
+  private requireStaff(who: Character) {
+    if (who.staffLevel < CREATE_LEVEL) throw new Rejected(Status.FORBIDDEN, 'No tienes permiso');
+  }
+
+  /// One click: what can be consumed is, a weapon is drawn, and anything else goes to the hand or back to the bag.
   use(req: ItemRequest) {
     return this.change(req, [], async (client, me) => {
       const type = known(req.item);
+      if (type.weapon) return { itemName: await draw(client, me, req.item), handModel: 0 };
+      if (isMagazine(req.item)) throw new Rejected(Status.VALIDATION_ERROR, 'Se usa solo al disparar');
       if (!type.heal && !type.armor) {
-        throw new Rejected(Status.VALIDATION_ERROR, `${type.name}: no se puede usar así`);
+        await toggleHand(client, me, req.item);
+        return { itemName: type.name };
+      }
+      if (type.spared) {
+        if (type.heal && (req.health ?? 0) >= 100) throw new Rejected(Status.VALIDATION_ERROR, 'Ya tienes la vida completa');
+        if (type.armor && (req.armor ?? 0) >= 100) throw new Rejected(Status.VALIDATION_ERROR, 'Tu chaleco está entero');
       }
       await remove(client, me, req.item);
       return { heal: type.heal ?? 0, armor: type.armor ?? 0, itemName: type.name };
@@ -58,7 +142,7 @@ export class InventoryService {
       const target = await this.callers.find(req.targetCharacterId);
       if (!target || target.id === me) throw new Rejected(Status.NOT_FOUND, 'Personaje no encontrado');
       await remove(client, me, req.item);
-      await add(client, target.id, req.item, 'A esa persona no le cabe más');
+      await add(client, target.id, req.item, 'A esa persona no le cabe más', 'A esa persona no le cabe más');
       return { itemName: known(req.item).name };
     });
   }
@@ -67,12 +151,16 @@ export class InventoryService {
     return this.change(req, [], async (client, me) => {
       const at = req.at?.position;
       if (!at) throw new Rejected(Status.VALIDATION_ERROR, 'Falta el sitio');
-      await remove(client, me, req.item);
+      const item = req.item || (await heldBy(client, me)); // unnamed: what is in the hands
+      if (!item) throw new Rejected(Status.VALIDATION_ERROR, 'No llevas nada en las manos');
+      await remove(client, me, item);
+      const minutes = crateOf(item) ? crateMinutes(await countOf(client, item)) : groundMinutes(item);
       await client.query(
-        `INSERT INTO ground_items (item, x, y, z, interior, virtual_world) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [req.item, at.x, at.y, at.z, req.at?.interior ?? 0, req.at?.virtualWorld ?? 0],
+        `INSERT INTO ground_items (item, x, y, z, interior, virtual_world, expires_at, angle)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW() + make_interval(mins => $7), $8)`,
+        [item, at.x, at.y, at.z, req.at?.interior ?? 0, req.at?.virtualWorld ?? 0, minutes, req.at?.angle ?? 0],
       );
-      return { groundChanged: true, itemName: known(req.item).name };
+      return { groundChanged: true, itemName: known(item).name };
     });
   }
 
@@ -80,9 +168,8 @@ export class InventoryService {
     return this.change(req, [], async (client, me) => {
       // Deleting it is what claims it: only one of two people gets the row.
       const res = await client.query<{ item: string }>(
-        `DELETE FROM ground_items
-         WHERE id = $1 AND dropped_at > NOW() - make_interval(mins => $2) RETURNING item`,
-        [req.groundId, GROUND_TTL_MINUTES],
+        'DELETE FROM ground_items WHERE id = $1 AND expires_at > NOW() RETURNING item',
+        [req.groundId],
       );
       if (!res.rows[0]) throw new Rejected(Status.NOT_FOUND, 'Ya no está');
       await add(client, me, res.rows[0].item);
@@ -90,19 +177,43 @@ export class InventoryService {
     });
   }
 
+  /// Looks inside a crate on the ground.
+  crate(req: Caller & { groundId: number }) {
+    return this.change(req, [], async (client, me) => {
+      const crate = await openCrate(client, req.groundId);
+      await touchCrate(client, req.groundId, crate.count);
+      return crateView(client, me, crate);
+    });
+  }
+
+  /// Takes things out of a crate on the ground or puts them in, and shows what is left.
+  moveCrate(req: Caller & { groundId: number; into: boolean; quantity: number }) {
+    return this.change(req, [], async (client, me) => {
+      const crate = await openCrate(client, req.groundId);
+      const quantity = Math.max(0, req.quantity ?? 0);
+      const { moved, message } = req.into
+        ? await putIn(client, me, crate, quantity)
+        : await takeOut(client, me, crate, Math.max(1, quantity));
+      crate.count += req.into ? moved : -moved;
+      await touchCrate(client, req.groundId, crate.count);
+      return { ...(await crateView(client, me, crate)), message };
+    });
+  }
+
   async ground() {
-    await this.db.query('DELETE FROM ground_items WHERE dropped_at <= NOW() - make_interval(mins => $1)', [
-      GROUND_TTL_MINUTES,
-    ]);
+    await this.db.query('DELETE FROM ground_items WHERE expires_at <= NOW()');
     const res = await this.db.query<{
-      id: number; item: string; x: number; y: number; z: number; interior: number; virtual_world: number;
-    }>('SELECT * FROM ground_items ORDER BY id');
+      id: number; item: string; x: number; y: number; z: number; interior: number; virtual_world: number; angle: number; count: number | null;
+    }>(`SELECT g.*, ${CRATE_COUNT} AS count FROM ground_items g LEFT JOIN crates c ON c.item = g.item ORDER BY g.id`);
     return {
       items: res.rows.flatMap((r) => {
         const type = itemType(r.item);
         if (!type) return [];
-        const at = { position: { x: r.x, y: r.y, z: r.z }, interior: r.interior, virtualWorld: r.virtual_world };
-        return [{ id: r.id, item: r.item, name: type.name, model: type.model, at }];
+        const at = { position: { x: r.x, y: r.y, z: r.z }, angle: r.angle, interior: r.interior, virtualWorld: r.virtual_world };
+        return [{
+          id: r.id, item: r.item, name: type.name, model: type.model, at,
+          count: r.count ?? 0, capacity: type.crate?.capacity ?? 0,
+        }];
       }),
     };
   }
@@ -113,12 +224,9 @@ export class InventoryService {
       const { shop, interior } = await this.shopBehind(req.doorId);
       if (interior === CLOTHES_SHOP) return { status: Status.OK, message: '', forSale: await this.outfits(who.id), wanted: [] };
       const carried = await this.carried(who.id);
-      const sellsFood = Object.keys(shop.sells).some((key) => FOOD.includes(key));
       return {
         status: Status.OK,
         message: '',
-        sellsFood,
-        food: sellsFood ? await foodAt(this.db, req.doorId) : 0,
         forSale: Object.entries(shop.sells).map(([key, price]) => {
           const { name, model } = known(key);
           return { key, name, model, price };
@@ -136,7 +244,6 @@ export class InventoryService {
       if (interior === CLOTHES_SHOP) return this.dress(client, me, req.item);
       const price = shop.sells[req.item];
       if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no venden eso');
-      if (FOOD.includes(req.item)) await takeFood(client, req.doorId);
       await add(client, me, req.item);
       await charge(client, me, price, 'shop_purchase');
       const progress = FOOD.includes(req.item) ? await record(client, me, 'food_bought') : undefined;
@@ -149,8 +256,6 @@ export class InventoryService {
       const price = (await this.shopBehind(req.doorId)).shop.buys[req.item];
       if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no compran eso');
       await remove(client, me, req.item);
-      // What the shop buys is food for its shelves: fishing feeds the same chain.
-      await stockShop(client, req.doorId, 1);
       await reward(client, me, price, 'shop_sale');
       const progress = isFish(req.item) ? await record(client, me, 'fish_sold') : undefined;
       return { itemName: known(req.item).name, progress };
@@ -161,16 +266,16 @@ export class InventoryService {
   private async change(
     req: Caller,
     others: string[],
-    work: (client: PoolClient, characterId: string) => Promise<object>,
+    work: (client: PoolClient, characterId: string, who: Character) => Promise<object>,
   ) {
     try {
       const who = await this.callers.require(req);
       const targets = (await Promise.all(others.map((id) => this.callers.find(id)))).flatMap((c) => c?.id ?? []);
       return await this.db.withTransaction(async (client) => {
         await lockPockets(client, [who.id, ...targets]);
-        const result = await work(client, who.id);
+        const result = await work(client, who.id, who);
         const { cash } = await lockBalances(client, who.id);
-        return { status: Status.OK, message: '', cash, ...result };
+        return { status: Status.OK, message: '', cash, handModel: await handModel(client, who.id), ...result };
       });
     } catch (err) {
       return refusal(err);
@@ -223,11 +328,12 @@ export class InventoryService {
       'SELECT item, quantity FROM inventory_items WHERE character_id = $1 ORDER BY item',
       [characterId],
     );
+    const held = await heldBy(this.db, characterId);
     return res.rows.flatMap((r) => {
       const type = itemType(r.item);
       if (!type) return [];
       const usable = !!(type.heal || type.armor);
-      return [{ key: r.item, name: type.name, model: type.model, quantity: r.quantity, usable }];
+      return [{ key: r.item, name: type.name, model: type.model, quantity: r.quantity, usable, held: r.item === held }];
     });
   }
 }

@@ -3,8 +3,10 @@
 #include <sdk.hpp>
 
 #include <chrono>
+#include <functional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "domain/anticheat.hpp"
@@ -31,6 +33,12 @@ public:
     void attach() override;
     void detach() override;
     void onLeave(IPlayer& player, const rp::core::PlayerSession&) override;
+    /// Who knows which weapons someone should have, and gives them back after a reset.
+    void weapons(std::function<bool(IPlayer&, int, TimePoint)> allowed, std::function<void(IPlayer&)> restore) {
+        allowed_ = std::move(allowed);
+        restore_ = std::move(restore);
+    }
+
     bool onPlayerUpdate(IPlayer& player, TimePoint now) override;
     bool onPlayerCommandText(IPlayer& player, StringView) override;
 
@@ -52,6 +60,8 @@ private:
     PlayerTasks& tasks_;
     rp::infrastructure::AdminGateway& admin_;
     std::unordered_map<int, Seen> seen_;
+    std::function<bool(IPlayer&, int, TimePoint)> allowed_;
+    std::function<void(IPlayer&)> restore_;
 };
 
 }  // namespace rp::features

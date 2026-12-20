@@ -12,15 +12,16 @@ namespace rp::domain {
 /// "Aquí" section of the N window. General: a button of the N window, offered everywhere.
 enum class Role { Primary, Secondary, General };
 
-/// Among primary options, lower wins. Delivery and freight finish by themselves on arrival: not here.
+/// Among primary options, lower wins. The stops of a route are done by themselves on arrival: not here.
 namespace priority {
 inline constexpr int kOngoing = 0;  // an activity already under way (pull the line in)
 inline constexpr int kGround = 1;   // an item on the ground right beside you
-inline constexpr int kSpot = 2;     // the counter, depot, warehouse or dealer you stand in
+inline constexpr int kSpot = 2;     // the counter, job centre, depot or dealer you stand in
 inline constexpr int kTalk = 3;     // a person of the town to talk to
 inline constexpr int kDoor = 4;     // going through the door (or its menu, when it is for sale)
-inline constexpr int kPier = 5;     // casting at the pier
-inline constexpr int kPerson = 6;   // another player beside you
+inline constexpr int kLoad = 5;     // putting down the crate in your arms: you still go through doors with it
+inline constexpr int kPier = 6;     // casting at the pier
+inline constexpr int kPerson = 7;   // another player beside you
 }  // namespace priority
 
 /// A vehicle this close is what F is for: the game gets you in, so we do nothing.

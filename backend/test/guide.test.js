@@ -1,7 +1,7 @@
 // Needs a running backend and DATABASE_URL (to skip waiting times).
 const test = require('node:test');
 const assert = require('node:assert');
-const { guide, jobs, call, player, sql } = require('./support');
+const { guide, work, call, player, workOnce } = require('./support');
 const { DEPOT } = require('../dist/jobs/job.rules');
 const { stepFor, GuideEvent, GuideStep } = require('../dist/guide/guide.rules');
 
@@ -20,14 +20,11 @@ test('a new character is led from hello to their first pay', { skip }, async () 
   const me = await player();
   assert.equal(number(await step(me)), GuideStep.SPEAK);
   assert.equal(number(await step(me, GuideEvent.SPOKE)), GuideStep.DEPOT);
-  const order = await call(jobs, 'StartDelivery', { ...me, at: DEPOT });
+  await call(work, 'Start', { ...me, at: DEPOT, kind: 'garbage' });
   assert.equal(number(await step(me)), GuideStep.DELIVER);
-  await call(jobs, 'CancelDelivery', { ...me, at: DEPOT });
+  await call(work, 'Leave', me);
   assert.equal(number(await step(me)), GuideStep.DEPOT, 'giving up goes back a step');
-  const again = await call(jobs, 'StartDelivery', { ...me, at: DEPOT });
-  assert.equal(again.destination, order.destination, 'the first one is always the closest');
-  await sql('UPDATE deliveries SET not_before = NOW() WHERE character_id = $1', [me.characterId]);
-  await call(jobs, 'FinishDelivery', { ...me, at: again.position });
+  await workOnce(me, 'garbage');
   assert.equal(number(await step(me)), GuideStep.DONE);
 });
 

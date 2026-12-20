@@ -13,6 +13,7 @@
 #include "core/async_dispatcher.hpp"
 #include "core/session_registry.hpp"
 #include "domain/anticheat.hpp"
+#include "domain/backend_error.hpp"
 #include "domain/text_encoding.hpp"
 #include "domain/theme.hpp"
 
@@ -53,8 +54,10 @@ public:
 
     /// Runs a backend call and resumes only if that same connection is still there.
     /// `orphan` undoes what the call acquired when the player already left.
-    template <typename Work, typename Done, typename Orphan = std::nullptr_t>
-    void run(rp::core::SessionTicket ticket, Work work, Done done, Orphan orphan = nullptr) {
+    /// `failed` tidies up, or says how to try again, when the call broke and the player stays.
+    template <typename Work, typename Done, typename Orphan = std::nullptr_t, typename Failed = std::nullptr_t>
+    void run(rp::core::SessionTicket ticket, Work work, Done done, Orphan orphan = nullptr,
+             Failed failed = nullptr) {
         using Result = std::invoke_result_t<Work>;
         // Nobody playing asks this often; a script does.
         if (calls_.try_emplace(ticket.playerId, std::chrono::seconds(10)).first->second.add(Time::now()) > 40) {
@@ -63,16 +66,16 @@ public:
         }
         io.dispatch(
             [work = std::move(work)]() mutable {
-                std::pair<std::optional<Result>, std::string> out;
+                std::pair<std::optional<Result>, Failure> out;
                 try {
                     out.first = work();
                 } catch (const std::exception& e) {
-                    out.second = e.what();
+                    out.second = {e.what(), rp::domain::backendDown(e)};
                 }
                 return out;
             },
-            [this, ticket, done = std::move(done), orphan = std::move(orphan)](
-                std::pair<std::optional<Result>, std::string> out) mutable {
+            [this, ticket, done = std::move(done), orphan = std::move(orphan),
+             failed = std::move(failed)](std::pair<std::optional<Result>, Failure> out) mutable {
                 IPlayer* player = core.getPlayers().get(ticket.playerId);
                 if (!player || !sessions.find(ticket)) {
                     if constexpr (!std::is_same_v<Orphan, std::nullptr_t>) {
@@ -81,10 +84,8 @@ public:
                     return;
                 }
                 if (!out.first) {
-                    core.printLn("[rp] %s", out.second.c_str());
-                    ++errors_;
-                    say(*player, "El servidor no está disponible. Vuelve a intentarlo en un momento.");
-                    kickSoon(ticket, "backend call failed");
+                    if (!broke(*player, ticket, out.second)) return;
+                    if constexpr (!std::is_same_v<Failed, std::nullptr_t>) failed(*player);
                     return;
                 }
                 done(*player, ticket, std::move(*out.first));
@@ -92,6 +93,14 @@ public:
     }
 
 private:
+    struct Failure {
+        std::string what;
+        bool backendDown = false;
+    };
+
+    /// Logs a failed call and tells the player. False when they have to leave.
+    bool broke(IPlayer& player, rp::core::SessionTicket ticket, const Failure& failure);
+
     static constexpr std::size_t kClientLineLimit = 144;
 
     std::vector<std::pair<rp::core::SessionTicket, TimePoint>> kicks_;
