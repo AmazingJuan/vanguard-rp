@@ -61,7 +61,7 @@ test('working standing still counts as playing', { skip }, async () => {
   const me = await player();
   await save(me, 100);
   await ago(me, 30);
-  await sql("INSERT INTO facts (character_id, kind, amount) VALUES ($1, 'packing', 1)", [me.characterId]);
+  await sql("INSERT INTO facts (character_id, kind, amount) VALUES ($1, 'fish', 1)", [me.characterId]);
   await save(me, 100);
   assert.equal(await active(me), 30);
   await sql("UPDATE facts SET created_at = NOW() - INTERVAL '1 hour' WHERE character_id = $1", [me.characterId]);

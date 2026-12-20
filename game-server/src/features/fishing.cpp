@@ -4,6 +4,7 @@
 #include "core/player_session.hpp"
 #include "domain/interaction_rank.hpp"
 #include "features/gps.hpp"
+#include "features/hand.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
 #include "features/panels.hpp"
@@ -14,9 +15,9 @@
 
 namespace rp::features {
 
-Fishing::Fishing(PlayerTasks& tasks, rp::infrastructure::JobGateway& jobs, Interaction& interaction, Hud& hud, Gps& gps,
-                 SkillBar& bar, Panels& panels, RoleplayChat& chat)
-    : tasks_(tasks), jobs_(jobs), interaction_(interaction), hud_(hud), gps_(gps), bar_(bar), panels_(panels),
+Fishing::Fishing(PlayerTasks& tasks, rp::infrastructure::JobGateway& jobs,
+                 Hand& hand, Interaction& interaction, Hud& hud, Gps& gps, SkillBar& bar, Panels& panels, RoleplayChat& chat)
+    : tasks_(tasks), jobs_(jobs), hand_(hand), interaction_(interaction), hud_(hud), gps_(gps), bar_(bar), panels_(panels),
       chat_(chat) {}
 
 void Fishing::attach() {
@@ -97,12 +98,25 @@ void Fishing::cast(IPlayer& player, rp::core::SessionTicket ticket) {
         PlayerTasks::say(player, "Ya tienes el sedal en el agua.");
         return;
     }
+    const auto who = whoIs(tasks_.sessions.find(ticket), player);
+    if (!who) return;
+    tasks_.run(
+        ticket, [this, w = *who] { return jobs_.cast(w.credentials, w.character, w.at); },
+        [this](IPlayer& p, rp::core::SessionTicket t, rp::jobs::CastResponse cast) {
+            if (cast.status() != rp::common::STATUS_CODE_OK) {
+                PlayerTasks::fail(p, cast.message() + ".");
+                return;
+            }
+            hand_.hold(p, cast.hand_model());
+            castOff(p, t);
+        });
+}
+
+void Fishing::castOff(IPlayer& player, rp::core::SessionTicket ticket) {
+    // They may have walked away, or pressed twice, while the backend answered.
+    if (!atPier(player) || panels_.isOpen(player) || trips_.count(player.getID())) return;
     const auto wait = std::chrono::milliseconds(std::uniform_int_distribution<int>(3000, 9000)(random_));
     trips_[player.getID()] = {ticket, Phase::Waiting, Time::now() + wait, player.getPosition(), ++epochs_};
-    if (auto* objects = queryExtension<IPlayerObjectData>(player)) {
-        objects->setAttachedObject(kRodSlot, {kRodModel, kRodBone, {0.1f, 0.02f, 0.0f}, {0.0f, 0.0f, 0.0f},
-                                              {1.0f, 1.0f, 1.0f}, Colour::White(), Colour::White()});
-    }
     player.applyAnimation(AnimationData(4.1f, true, false, false, false, 0, "PED", "IDLE_stance"),
                           PlayerAnimationSyncType_Sync);
     player.playSound(1053, {0.0f, 0.0f, 0.0f});
@@ -112,7 +126,6 @@ void Fishing::cast(IPlayer& player, rp::core::SessionTicket ticket) {
 
 void Fishing::tidy(IPlayer& player) {
     bar_.cancel(player);
-    if (auto* objects = queryExtension<IPlayerObjectData>(player)) objects->removeAttachedObject(kRodSlot);
     player.clearAnimations(PlayerAnimationSyncType_Sync);
     player.setControllable(true);
 }
@@ -159,6 +172,11 @@ void Fishing::hook(IPlayer& player, Trip& trip) {
             } else {
                 fight(p, it->second, hooked);
             }
+        },
+        nullptr,
+        [this, epoch](IPlayer& p) {
+            const auto it = trips_.find(p.getID());
+            if (it != trips_.end() && it->second.epoch == epoch) stop(p, "Recoges el sedal.");
         });
 }
 
@@ -199,6 +217,11 @@ void Fishing::fightOver(IPlayer& player, unsigned epoch, SkillBar::Outcome outco
             if (at == trips_.end() || at->second.epoch != epoch) return;
             trips_.erase(at);
             landed(p, caught);
+        },
+        nullptr,
+        [this, epoch](IPlayer& p) {
+            const auto it = trips_.find(p.getID());
+            if (it != trips_.end() && it->second.epoch == epoch) stop(p, "Recoges el sedal.");
         });
 }
 

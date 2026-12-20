@@ -13,16 +13,16 @@ Mensaje para empezar una sesión:
 | | # | Pieza | Tamaño | Por qué en ese orden |
 |---|---|---|---|---|
 | [x] | 1 | Ventana del vehículo | grande | Lo más engorroso; las piezas 3, 4, 5 y 9 se apoyan en ella |
-| [ ] | 2 | Un fallo del backend no expulsa | pequeña | Es lo que te echaba al hablar con Chucho; **cambia una decisión, pide tu sí** |
-| [ ] | 3 | El trabajo en curso, al volante | pequeña | Hoy no se puede usar justo cuando hace falta |
+| [x] | 2 | Un fallo del backend no expulsa | pequeña | Es lo que te echaba al hablar con Chucho; aprobada y hecha, falta probarla en el juego |
+| [x] | 3 | El trabajo en curso, al volante | pequeña | Hecha con las rutas de trabajo; falta probarla en el juego |
 | [ ] | 4 | Gasolinera y taller sin bajarse | media | Se usan a diario |
-| [ ] | 5 | Maletero en dos columnas | media | Un viaje de menú por cada objeto |
+| [ ] | 5 | Maletero en dos columnas | media | Se hará en la pieza 4 de `objetos-y-facciones.md` |
 | [ ] | 6 | Cantidades en mochila y tiendas | media | Un clic por unidad; soltar no avisa |
 | [ ] | 7 | Ventana de la persona | media | Dar algo obliga a elegir dos veces a quién |
 | [ ] | 8 | Ventana de la puerta y «mis propiedades» | media | Comprar casa está escondido |
 | [ ] | 9 | Concesionario y depósito | media | Se compra a ciegas |
 | [ ] | 10 | GPS por categorías | pequeña | Una sola lista paginada |
-| [ ] | 11 | Almacén de comida | pequeña | Va con B3 (barra de destreza al empacar) |
+| [–] | 11 | Almacén de comida | pequeña | Se quitó el almacén; volverá con la cadena de suministro |
 | [ ] | 12 | Entrada: cancelar no expulsa | pequeña | Primer contacto de quien llega |
 | [ ] | 13 | Acciones que solo existen como comando | pequeña | Repaso final |
 
@@ -156,7 +156,7 @@ Si no cabe en una sesión, cortar así: **1a** ficha a pie y al volante; **1b** 
 **Hoy.** Cualquier excepción muestra «El servidor no está disponible» y expulsa (`features/player_tasks.hpp`, `run`).
 Un error en una sola pantalla echa al jugador, como pasó con Chucho.
 
-**Propuesta, pendiente de que la apruebes.** Distinguir en `infrastructure/rpc.hpp:39`, que hoy lanza el mismo
+**Propuesta, aprobada el 2026-12-19.** Distinguir en `infrastructure/rpc.hpp:39`, que hoy lanza el mismo
 `runtime_error` para todo:
 - `UNAVAILABLE` o `DEADLINE_EXCEEDED`: el backend no está. Se mantiene lo actual.
 - Cualquier otro: «Eso no funcionó. Ya quedó registrado.», se anota qué llamada fue y se sigue jugando.
@@ -165,11 +165,15 @@ Excepción: si falla **cargar o guardar el personaje**, se mantiene la expulsió
 los `done` que dejan algo a medias (camión de reparto, pesca): al no llegar respuesta deben poder repetirse.
 
 **Terminado cuando**
-- [ ] Test de C++ con los dos tipos de error.
+- [x] Test de C++ con los dos tipos de error.
 - [ ] Un `throw` provocado en el tablón muestra el aviso y no desconecta; parar el backend sigue desconectando.
-- [ ] La telemetría sigue contando los errores (`takeErrors`).
+- [x] La telemetría sigue contando los errores (`takeErrors`).
+- [x] Un autoguardado fallido también expulsa, con su motivo (antes solo se anotaba en el log).
 
 ## 3. El trabajo en curso, al volante
+
+> Hecha de otra forma: el reparto y el cargamento se quitaron. Las rutas (`features/work.cpp`) ponen «Marcar» y
+> «Dejar» en el Tablón, que se abre con N también al volante. Lo de abajo queda como historia.
 
 **Hoy.** «Reparto: marcar la entrega» y «dejarlo» (`delivery.hpp:50`), y los del cargamento (`freight.hpp:37`), están en
 «Aquí»: hay que bajarse del vehículo de reparto para volver a marcar el destino. «Dejarlo» no pregunta.
@@ -298,6 +302,8 @@ registra. «Cerca» es lo actual. Recordar el último filtro durante la sesión.
 - [ ] Cada sitio tiene categoría (test) y el presupuesto de la sección sigue bien.
 
 ## 11. Almacén de comida
+
+> Aparcada: ya no hay almacén ni cajas. Lo de abajo queda como historia.
 
 **Hoy.** Lista de dos verbos que se reabre tras cada caja (`freight.hpp`, `openWarehouse`); la central de reparto, al
 lado, ya tiene ventana propia.

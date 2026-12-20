@@ -209,7 +209,6 @@ test('landed fish sell by species and size, and the old ones still sell as befor
      VALUES ('Tienda de pesca', 2000, -2000, 13, 0, 0, 0, 0, 0, 17, 'Tienda 24/7') RETURNING id`,
   );
   try {
-    await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 5) ON CONFLICT (door_id) DO UPDATE SET units = 5', [door.id]);
     await sql("INSERT INTO inventory_items VALUES ($1, 'fish', 1), ($1, 'fish_dorado_l', 1)", [me.characterId]);
     assert.equal((await call(inventory, 'Sell', { ...me, doorId: door.id, item: 'fish' })).status, 1);
     assert.equal((await call(inventory, 'Sell', { ...me, doorId: door.id, item: 'fish_dorado_l' })).status, 1);
@@ -225,4 +224,29 @@ test('the helper that catches for the other tests really goes through hook and l
   const caught = await fishOnce(me);
   assert.equal(caught.status, 1);
   assert.ok(caught.itemName && caught.species && caught.weightG > 0);
+});
+
+test('fishing needs a rod, the pier and patience', { skip }, async () => {
+  const me = await player();
+  assert.equal((await at(me, 'Hook', { at: { x: 0, y: 0, z: 0 } })).status, 6);
+  assert.equal((await at(me, 'Hook')).status, 5, 'no rod');
+  await sql("INSERT INTO inventory_items VALUES ($1, 'rod', 1)", [me.characterId]);
+  const casts = await Promise.all([at(me, 'Hook'), at(me, 'Hook')]);
+  assert.equal(casts.filter((r) => r.status === 1).length, 1, 'one cast per wait');
+  assert.ok(casts.some((r) => r.status === 10 || r.status === 3));
+});
+
+test('casting takes the rod to the hand, in the bag too, and it stays there', { skip }, async () => {
+  const me = await player();
+  const inHand = async () => (await call(inventory, 'GetInventory', me)).items.filter((i) => i.held).map((i) => i.key);
+  const none = await at(me, 'Cast');
+  assert.deepEqual([none.status, none.message], [5, 'Necesitas una caña: la venden en los 24/7']);
+  await sql("INSERT INTO inventory_items VALUES ($1, 'rod', 1), ($1, 'fish', 1)", [me.characterId]);
+  await sql("INSERT INTO held_items VALUES ($1, 'fish')", [me.characterId]);
+  assert.equal((await at(me, 'Cast', { at: { x: 0, y: 0, z: 0 } })).status, 6);
+  assert.deepEqual(await inHand(), ['fish'], 'away from the pier nothing moves');
+  assert.notEqual((await at(me, 'Cast')).handModel, 0);
+  assert.deepEqual(await inHand(), ['rod'], 'it takes the place of the fish');
+  assert.equal((await at(me, 'Cast')).status, 1);
+  assert.deepEqual(await inHand(), ['rod'], 'casting again does not put it away');
 });

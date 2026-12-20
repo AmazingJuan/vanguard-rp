@@ -20,11 +20,17 @@ void Persistence::onTick(TimePoint now) {
         if (!player) return;
         const auto state = snapshot(*player, s);
         if (!state) return;
-        tasks_.io.dispatch(
+        tasks_.run(
+            ticket,
             [this, who = credentials(s), character = s.characterId(), state = *state] {
                 return characters_.saveCharacter(who, character, state);
             },
-            [this, ticket](rp::character::SaveCharacterStateResponse saved) { paid(ticket, saved); });
+            [this](IPlayer&, rp::core::SessionTicket t, rp::character::SaveCharacterStateResponse saved) { paid(t, saved); },
+            nullptr,
+            [this, ticket](IPlayer& p) {  // nobody plays on without being saved
+                PlayerTasks::say(p, "No se pudo guardar tu personaje. Vuelve a entrar en un momento.");
+                tasks_.kickSoon(ticket, "save failed");
+            });
     });
 }
 

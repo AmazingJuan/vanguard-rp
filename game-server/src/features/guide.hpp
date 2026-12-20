@@ -20,15 +20,15 @@ class GuideGateway;
 
 namespace rp::features {
 
-class Delivery;
 class Gps;
 class Hud;
 class PlayerTasks;
+class Work;
 
 /// Leads someone new from hello to their first pay, one line at a time.
 class Guide final : public Feature, public PlayerTextEventHandler {
 public:
-    Guide(PlayerTasks& tasks, rp::infrastructure::GuideGateway& guide, Delivery& delivery, Gps& gps, Hud& hud);
+    Guide(PlayerTasks& tasks, rp::infrastructure::GuideGateway& guide, Work& work, Gps& gps, Hud& hud);
     void attach() override;
     void detach() override;
 
@@ -40,7 +40,7 @@ public:
     /// They said something in character.
     void spoke(IPlayer& player);
 
-    /// Their delivery started, ended or was dropped.
+    /// Their route started, ended or was dropped.
     void worked(IPlayer& player);
     bool onPlayerCommandText(IPlayer& player, StringView message) override;
 private:
@@ -49,7 +49,7 @@ private:
 
     PlayerTasks& tasks_;
     rp::infrastructure::GuideGateway& guide_;
-    Delivery& delivery_;
+    Work& work_;
     Gps& gps_;
     Hud& hud_;
     std::unordered_map<int, rp::domain::GuideStep> steps_;

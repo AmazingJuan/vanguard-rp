@@ -27,6 +27,7 @@ class PlayerSession;
 namespace rp::features {
 
 class Gps;
+class Hand;
 class Hud;
 class Interaction;
 class Panels;
@@ -39,8 +40,8 @@ class RoleplayChat;
 class Fishing final : public Feature, public PlayerChangeEventHandler,
                 public PlayerDamageEventHandler, public PlayerTextEventHandler {
 public:
-    Fishing(PlayerTasks& tasks, rp::infrastructure::JobGateway& jobs, Interaction& interaction, Hud& hud, Gps& gps,
-            SkillBar& bar, Panels& panels, RoleplayChat& chat);
+    Fishing(PlayerTasks& tasks, rp::infrastructure::JobGateway& jobs, Hand& hand,
+            Interaction& interaction, Hud& hud, Gps& gps, SkillBar& bar, Panels& panels, RoleplayChat& chat);
 
     /// Whether the line is in the water (the fight, the wait): nothing else should start meanwhile.
     bool busy(IPlayer& player) const { return trips_.count(player.getID()) > 0; }
@@ -63,8 +64,6 @@ private:
     inline static const float kPierRadius = rp::domain::places::pierRadius();
     // Not checked on a client: see docs/beta.md.
     static constexpr int kRodModel = 18632;
-    static constexpr int kRodSlot = 9;
-    static constexpr int kRodBone = 6;  // right hand
     static constexpr std::chrono::seconds kReplyTime{15};
 
     enum class Phase { Waiting, Hooking, Fighting, Landing };
@@ -85,7 +84,9 @@ private:
 
     static bool atPier(IPlayer& player);
     static std::optional<Who> whoIs(const rp::core::PlayerSession* session, IPlayer& player);
+    /// The backend takes the rod out of the bag, and only then the line goes in.
     void cast(IPlayer& player, rp::core::SessionTicket ticket);
+    void castOff(IPlayer& player, rp::core::SessionTicket ticket);
 
     /// Puts the player back as they were, whatever phase they were in. Safe to repeat.
     void tidy(IPlayer& player);
@@ -104,6 +105,7 @@ private:
 
     PlayerTasks& tasks_;
     rp::infrastructure::JobGateway& jobs_;
+    Hand& hand_;
     Interaction& interaction_;
     Hud& hud_;
     Gps& gps_;

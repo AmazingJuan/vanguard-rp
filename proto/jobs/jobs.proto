@@ -4,18 +4,10 @@ package rp.jobs;
 
 import "common/types.proto";
 
-// Ways of earning money. The backend picks, times and pays.
+// Fishing. Jobs with a route are in work/work.proto.
 service JobService {
-  // Three offers at the depot, the same however often they are asked for within five minutes.
-  rpc Offers (JobRequest) returns (OffersResponse);
-  // `offer` (1 to 3) picks one; 0, or someone's first delivery, gives a normal parcel to the nearest address.
-  rpc StartDelivery (JobRequest) returns (DeliveryResponse);
-  // The delivery in progress, if any.
-  rpc CurrentDelivery (JobRequest) returns (DeliveryResponse);
-  rpc FinishDelivery (JobRequest) returns (PayResponse);
-  rpc CancelDelivery (JobRequest) returns (PayResponse);
-  // The parcel took a knock: its new condition (it can only get worse). Returns the order as it stands.
-  rpc ReportCondition (JobRequest) returns (DeliveryResponse);
+  // The line goes into the water: takes the rod to the hand, where it stays afterwards.
+  rpc Cast (JobRequest) returns (CastResponse);
   // Something bit: the backend decides what is on the hook (and does not say) and how hard the fight is.
   rpc Hook (JobRequest) returns (HookResponse);
   // The fight is over: resolves the hook once. Species and weight are told only now.
@@ -28,64 +20,16 @@ message JobRequest {
   string character_id = 3;
   // Where the person is standing.
   rp.common.Vector3 at = 4;
-  // StartDelivery: which offer (1 to 3) and the slot of the offers seen.
-  int32 offer = 5;
-  int64 slot = 6;
-  // FinishDelivery: how the parcel is, 0 to 100 (only fragile parcels care).
-  int32 condition = 7;
+  reserved 5 to 7;  // deliveries, gone
   // Land: the fight was won, and how long the person held on.
   bool won = 8;
   int32 duration_ms = 9;
 }
 
-message DeliveryResponse {
+message CastResponse {
   rp.common.StatusCode status = 1;
   string message = 2;
-  string destination = 3;
-  rp.common.Vector3 position = 4;
-  int64 pay = 5;
-  string kind = 6;          // normal, urgent, fragile or route
-  int32 leg = 7;            // from 1
-  int32 legs = 8;
-  int32 rush_seconds_left = 9;  // urgent only, 0 when it ran out
-  int64 rush = 10;          // the extra that is left right now
-  int32 condition = 11;
-}
-
-message Offer {
-  string kind = 1;
-  string kind_name = 2;
-  repeated string stops = 3;     // names, in order
-  string destination = 4;        // the first one
-  rp.common.Vector3 position = 5;
-  int32 metres = 6;              // the whole way from the depot
-  int64 pay = 7;                 // of the parcel, without rush or tip
-}
-
-message OffersResponse {
-  rp.common.StatusCode status = 1;
-  string message = 2;
-  int64 slot = 3;
-  int32 seconds_left = 4;
-  repeated Offer offers = 5;
-  bool simple = 6;               // someone new: no choice, just start
-}
-
-message PayResponse {
-  rp.common.StatusCode status = 1;
-  string message = 2;
-  int64 paid = 3;       // everything: pay, rush and tip
-  int64 cash = 4;
-  int32 level = 5;
-  rp.common.Progress progress = 6;
-  // A route with stops left: nothing is paid yet and this is where to go next.
-  bool more = 7;
-  string destination = 8;
-  rp.common.Vector3 position = 9;
-  int64 tip = 10;
-  int64 rush = 11;
-  int32 condition = 12;
-  string phrase = 13;   // what the person at the door says
+  int32 hand_model = 3;  // what is in the hand now
 }
 
 message HookResponse {

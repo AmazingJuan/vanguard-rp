@@ -13,8 +13,7 @@ import { GOAL_PAY } from '../goals/goals.rules';
 import { DatabaseService } from '../infrastructure/database.service';
 import { Point, distance } from '../jobs/job.rules';
 import { NEIGHBOURS, TALK_REACH, greetings, neighbourOf } from '../neighbours/neighbours.rules';
-import { neediestShop } from '../supply/stock';
-import { WAREHOUSE_CAPACITY } from '../supply/supply.rules';
+import { JOBS, KINDS, WorkKind, payFor, routeFor } from '../work/work.rules';
 import { Weather, clockText, skyAt } from '../world/clock.rules';
 import { stepHint } from '../errands/hints';
 import { proposalsFor } from './board.rules';
@@ -26,6 +25,8 @@ export interface TalkRequest extends Caller {
 
 const WEATHER_NAME: Record<Weather, string> = { clear: 'Despejado', cloudy: 'Nublado', rain: 'Lluvia', fog: 'Niebla' };
 const SOON_SECONDS = 15 * 60;
+/// About what a route of each job pays; the centre says the exact figure.
+const TYPICAL_PAY = Object.fromEntries(KINDS.map((k) => [k, payFor(k, routeFor(k, JOBS[k].name))])) as Record<WorkKind, number>;
 
 /// A line for the board about what the sky allows, only about things that exist.
 function hintFor(weather: Weather, night: boolean): string {
@@ -54,8 +55,6 @@ export class BoardService {
       const streak = await streakOf(this.db, who.id);
       const shown = streakShown(streak.days, streak.lastDay, day);
       const next = streakAfter(streak.days, streak.lastDay, day);
-      const warehouse = await this.db.query<{ stock: number }>('SELECT stock FROM warehouse WHERE id = 1');
-      const shop = await neediestShop(this.db);
       const open = new Set(today.filter((e) => e.paid === null && !e.advance.done).map((e) => e.errand.steps[e.advance.step].kind));
       const goal = await goalState(this.db, who.id, day);
       return {
@@ -84,8 +83,7 @@ export class BoardService {
           daysLeft: goal.daysLeft,
         },
         proposals: proposalsFor({
-          shop: shop && { name: shop.name, position: shop.position, units: shop.units },
-          roomForCrates: warehouse.rows[0].stock < WAREHOUSE_CAPACITY,
+          pay: TYPICAL_PAY,
           open,
           raining: sky.weather === 'rain',
           at: req.at,
@@ -106,7 +104,7 @@ export class BoardService {
       skin: neighbour.skin,
       title: errand.title,
       step: paid === null && !advance.done ? errand.steps[advance.step].label : '',
-      stepIndex: advance.step,
+      stepIndex: Math.min(advance.step, errand.steps.length - 1), // a finished one has no next step
       steps: errand.steps.length,
       percent: percentDone(errand, advance),
       pay: paid ?? payWithStreak(errand.pay, next),

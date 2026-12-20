@@ -89,7 +89,7 @@ export class TestUserSeeder implements OnApplicationBootstrap {
     );
 
     // The second one is always someone new, to try the first steps.
-    for (const table of ['guide_progress', 'deliveries', 'job_progress']) {
+    for (const table of ['guide_progress', 'work_crew', 'job_progress']) {
       await this.db.query(
         `DELETE FROM ${table} WHERE character_id = (SELECT id FROM characters WHERE name = $1)`,
         [TEST_USERS[1].character],
@@ -108,13 +108,6 @@ export class TestUserSeeder implements OnApplicationBootstrap {
        WHERE c.name = $1 AND v.model_key = 'premier'
        ON CONFLICT DO NOTHING`,
       [TEST_USERS[0].character],
-    );
-
-    // The airport shop starts nearly empty, so there is a truckload to take to it.
-    await this.db.query(
-      `INSERT INTO shop_stock (door_id, units) SELECT id, 6 FROM doors WHERE name = $1
-       ON CONFLICT (door_id) DO UPDATE SET units = 6, updated_at = NOW()`,
-      ['Súper del Aeropuerto'],
     );
 
     await this.errandInProgress();

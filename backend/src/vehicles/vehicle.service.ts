@@ -7,7 +7,7 @@ import { charge, lockBalances, reward } from '../economy/ledger';
 import { DatabaseService } from '../infrastructure/database.service';
 import { itemType } from '../inventory/items';
 import { record } from '../facts/facts';
-import { add, known, lockPockets, remove } from '../inventory/pockets';
+import { add, handModel, known, lockPockets, remove } from '../inventory/pockets';
 import {
   FUEL_PRICE,
   MAX_VEHICLES_PER_CHARACTER,
@@ -273,6 +273,7 @@ export class VehicleService {
         stored: await list('vehicle_trunk', 'vehicle_id', row.id),
         carried: await list('inventory_items', 'character_id', who.id),
         capacity: TRUNK_CAPACITY,
+        handModel: await handModel(client, who.id),
       };
     });
   }

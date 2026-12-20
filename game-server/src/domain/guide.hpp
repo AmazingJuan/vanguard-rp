@@ -12,18 +12,18 @@ struct GuideText {
     std::string_view how;        // one chat line, said when the step begins
 };
 
-/// `carrying` is whether the parcel is with them now, not only on record.
+/// `carrying` is whether they are on the route now, not only on record.
 inline GuideText guideText(GuideStep step, bool carrying) {
     switch (step) {
         case GuideStep::Speak:
             return {"Meta: saluda en el chat",
                     "Pulsa T y saluda: te oye quien esté cerca. Con /me cuentas lo que haces."};
         case GuideStep::Depot:
-            return {"Meta: ve a la central de reparto",
-                    "Gana tu primer dinero: sigue la marca roja hasta la central de reparto y pulsa F junto a su icono."};
+            return {"Meta: ve a la central de trabajo",
+                    "Gana tu primer dinero: sigue la marca roja hasta la central de trabajo y pulsa F junto a su icono."};
         case GuideStep::Deliver:
-            if (carrying) return {"Meta: entrega el paquete", "Sigue la marca del radar y entrega el paquete."};
-            return {"Meta: recoge tu paquete", "Tienes un paquete pendiente: ve al icono de la central de reparto, pulsa F y elige un pedido."};
+            if (carrying) return {"Meta: termina tu ruta", "Sigue la marca del radar de parada en parada. Al terminar la última, cobras."};
+            return {"Meta: empieza otra ruta", "Tu trabajo se canceló: ve a la central de trabajo y pulsa F junto a su icono."};
         case GuideStep::Done:
             break;
     }

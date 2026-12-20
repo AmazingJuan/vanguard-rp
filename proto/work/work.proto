@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package rp.work;
+
+import "common/types.proto";
+
+// Jobs done along a route, alone or in a crew. The backend picks the stops, times them and pays.
+service WorkService {
+  // The jobs of the centre, with the route each would be for this person.
+  rpc List (WorkRequest) returns (WorkListResponse);
+  rpc Start (WorkRequest) returns (RunResponse);
+  // Gets into a crew that has not left yet. The person asking is the one who joins.
+  rpc Join (WorkRequest) returns (RunResponse);
+  // The route under way, if any.
+  rpc Current (WorkRequest) returns (RunResponse);
+  // The stop is done: on to the next one, or everyone gets paid.
+  rpc Arrive (WorkRequest) returns (ArriveResponse);
+  // Out of the crew, with nothing.
+  rpc Leave (WorkRequest) returns (RunResponse);
+}
+
+message WorkRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  // Where the person is standing.
+  rp.common.Vector3 at = 4;
+  string kind = 5;              // Start
+  int32 run = 6;                // Join, Arrive and Leave (0: whichever it is)
+  int32 stop = 7;               // Arrive: which one, from 0
+  repeated string present = 8;  // Arrive: characters of the crew beside the stop
+}
+
+message WorkOffer {
+  string kind = 1;
+  string name = 2;
+  string detail = 3;  // "10 contenedores"
+  int32 metres = 4;   // the whole way
+  int64 pay = 5;      // alone
+}
+
+message WorkListResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  repeated WorkOffer offers = 3;
+  int32 crew_percent = 4;  // what each one earns on top in a crew
+}
+
+message Run {
+  int32 id = 1;
+  string kind = 2;
+  string name = 3;
+  int32 stop = 4;         // from 0
+  int32 stops = 5;
+  string destination = 6;
+  rp.common.Vector3 position = 7;
+  int64 pay = 8;          // alone and whole
+  bool on_foot = 9;       // the stop is done on foot; otherwise from the vehicle, standing still
+  int32 hold_ms = 10;     // how long it takes
+  int32 vehicle = 11;     // model lent for the route
+  bool returning = 12;    // the last stop: handing the vehicle back at the centre
+}
+
+message RunResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  Run run = 3;
+}
+
+message Payment {
+  string character_id = 1;
+  int64 paid = 2;
+  int64 cash = 3;
+  rp.common.Progress progress = 4;
+}
+
+message ArriveResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;
+  bool finished = 3;
+  Run run = 4;                    // while there are stops left
+  repeated Payment payments = 5;  // when it is finished
+}

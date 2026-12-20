@@ -45,8 +45,8 @@ con progreso.
 ### Todo en el aeropuerto
 
 Con `AIRPORT_TEST=true` en `infra/.env`, el resto de la ciudad también se junta en la acera sur
-del aeropuerto, de oeste a este: pesca, almacén, central de reparto, casas, punto de llegada (y de reaparición),
-tiendas e interiores, concesionario, gasolinera, taller y depósito. Los cinco vecinos están ahí y los repartos van
+del aeropuerto, de oeste a este: pesca, central de trabajo, casas, punto de llegada (y de reaparición),
+tiendas e interiores, concesionario, gasolinera, taller y depósito. Los cinco vecinos están ahí y las paradas van
 a la acera norte y al patio de la terminal. Unos carteles dicen qué probar. Con `false` cada cosa vuelve a su
 sitio. Tras cambiarlo: `docker compose up -d` en `infra/`. Las pagas por distancia salen bajas porque todo queda cerca.
 
@@ -64,8 +64,8 @@ Los menús, la mochila y la tienda son ventanas propias que se usan con el rató
 ### Primeros pasos
 
 Un personaje nuevo va de la mano una línea a la vez, con la meta siempre en pantalla: saludar en el
-chat, ir a la central (marcada en el radar) y entregar el primer paquete, que va a la dirección más
-cercana. `/guia` repite el paso y `/guia saltar` la quita. Al reiniciar el entorno de desarrollo,
+chat, ir a la central (marcada en el radar) y hacer una primera ruta, que es
+corta. `/guia` repite el paso y `/guia saltar` la quita. Al reiniciar el entorno de desarrollo,
 `Prueba2` vuelve a ser nueva.
 
 `/ayuda` (o **N** → Ayuda) dice qué se puede hacer donde estás. `/duda texto` pregunta a todo el
@@ -73,7 +73,7 @@ servidor y `/dudas` oculta o muestra ese canal.
 
 **Una sola tecla para interactuar: F.** Acércate a algo, lee la línea «F  …» al pie de la pantalla y
 pulsa **F**; hace al instante lo que dice. Sirve para cruzar puertas, hablar con un vecino, recoger lo
-que hay a tus pies, lanzar o recoger el sedal, abrir la central, el almacén, el concesionario, el
+que hay a tus pies, lanzar o recoger el sedal, abrir la central de trabajo, el concesionario, el
 depósito o el mostrador de una tienda (los sitios con icono y texto flotante «[F] …»; nada se abre
 solo al pisarlos), y, junto a otra persona, su menú pequeño (saludar, dar dinero, enseñar la
 identificación, reportar). Si hay varias cosas, gana la más específica: lo que ya estás haciendo, algo
@@ -86,20 +86,20 @@ alguno o estás junto a uno, Dinero y Ayuda), siempre con el mismo marco; solo c
 en la Mochila, salvo al volante o junto a un vehículo, donde abre su ficha (`/inv` abre siempre la
 Mochila); GPS y Vehículo muestran tarjetas con una vista del sitio o del vehículo y su distancia. En la Mochila, si hay
 algo, una sección «Aquí» con lo del lugar o lo que haces (esta puerta, este vehículo, marcar o dejar el
-reparto o el cargamento). `/gps`, `/tablon` e `/inv` abren la pestaña correspondiente. Con `/menus` son listas
+trabajo en curso). `/gps`, `/tablon` e `/inv` abren la pestaña correspondiente. Con `/menus` son listas
 (las otras pestañas salen como filas al final).
 
-Lo que haces con el cuerpo (meter un paquete en la moto, recoger o tirar algo, lanzar el sedal, sacar
+Lo que haces con el cuerpo (abrir las puertas del autobús, recoger o tirar algo, lanzar el sedal, sacar
 un pez, enseñar la identificación, abrir el maletero, reparar) sale solo como una línea de rol cerca
-(«* Carlos mete el paquete en la moto *»), como mucho una cada 3 s por persona.
+(«* Carlos abre las puertas del autobús *»), como mucho una cada 3 s por persona.
 
 ### Encargos, vecinos, tablón y paga
 
-Todo lo que haces (repartos, cajas, cargamentos, pesca, comprar comida, vender pescado, repostar,
-reparar, estrenar ropa, dejar caducar un paquete) queda anotado. De ahí salen el nivel, los encargos
+Todo lo que haces (rutas, pesca, comprar comida, vender pescado, repostar,
+reparar, estrenar ropa) queda anotado. De ahí salen el nivel, los encargos
 y el tablón. El backend decide todo; el juego pinta.
 
-- **Nivel:** la experiencia sale de trabajar (reparto 10, transporte 20, caja 2, pez 3). Sube de 1 a
+- **Nivel:** la experiencia sale de trabajar (ruta 40, pez 3). Sube de 1 a
   50 con `50·n·(n−1)`; no da ventaja en combate. Al subir sale una tarjeta con lo que se abre (solo
   lo que ya se puede jugar); desde el nivel 10, el título «Conocido en la ciudad».
 - **Vecinos:** cinco personas fijas (Doña Marta, Chucho, Don Aurelio, Yesenia y el Profe Iván) con
@@ -109,19 +109,19 @@ y el tablón. El backend decide todo; el juego pinta.
   distintos), los mismos todo el día; cambian a medianoche (`CITY_TIMEZONE`, por defecto
   `America/Bogota`). Cada uno tiene uno a tres pasos que se cumplen **en orden**, solo con lo hecho
   después de recibirlos; un hecho no cuenta para dos pasos. Algunos piden hacerlo de noche o con
-  lluvia, otros se reinician si caduca un paquete. Se pagan solos al terminar ($60 a $260) y salen
+  lluvia. Se pagan solos al terminar ($60 a $260) y salen
   una tarjeta y, si no hay otra marca en el radar, el sitio del paso siguiente. Los de nivel 3 y 5
   son más exigentes.
 - **Racha:** por cada día seguido con un encargo cobrado, +10 % en los encargos (hasta +50 %). Si
   faltas, baja a la mitad, no a cero.
-- **Meta de la semana:** el trabajo de todos suma a una meta que rota (despensas, paquetes,
+- **Meta de la semana:** el trabajo de todos suma a una meta que rota (basura, autobús y camión,
   pescado). Su objetivo se fija al empezar la semana según cuánta gente trabajó la anterior. Quien
   aportó lo mínimo cobra $200 una vez, desde el tablón, cuando se cumple.
 - **Paga por jugar:** cada hora de juego **activo** (moverse más de 3 m entre guardados o trabajar
   aunque sea quieto) pagan $100 + $10 por nivel, hasta $250, y tres veces al día como máximo.
 - **Tablón** (`/tablon` o **N** → Tablón): nivel y barra de experiencia, racha, hora y clima,
   las tres tarjetas de encargos con su vecino (pulsar la cara marca el sitio), hasta tres propuestas
-  con su motivo (la tienda que más comida necesita, reparto, pesca con lluvia, cajas) y la meta
+  con su motivo (un encargo, pesca con lluvia) o, si tienes un trabajo en curso, **Marcar** y **Dejar**; y la meta
   semanal con su botón de cobro. Con `/menus` sale una lista con lo mismo.
 - **Avisos en pantalla:** tarjetas a la derecha (hasta tres, 5 s, entran deslizándose), la barra de
   experiencia con «Nivel N  +X» bajo el reloj del juego y el cambio de dinero junto a su contador.
@@ -139,7 +139,8 @@ o se borra. Desde dentro siempre se puede salir.
 
 ### Mochila y tiendas
 
-Con **N** se abre la mochila: usar, dar o tirar. Lo que está en el suelo se recoge con **F** (dura
+Con **N** se abre la mochila, de 10 huecos. Un clic en un objeto lo usa o lo lleva a la mano (otro clic lo
+guarda); con **Dar** o **Soltar** elegido arriba, el clic da o suelta una unidad. Lo que está en el suelo se recoge con **F** (dura
 una hora). Toda puerta que lleve a un 24/7, pizzería, hamburguesería, bar o tienda de armas es una
 tienda: se compra y vende desde dentro, con **F** en el icono del mostrador (también en armas y ropa: mostrador y probador); comprar exige
 seguir cerca de él. Morir cuesta $100 de hospital.
@@ -173,20 +174,21 @@ desaparecen al alejarse 40 m.
 
 ### Trabajos
 
-Los dos se encuentran en `/gps` y suben de nivel al repetirlos.
+Se encuentran en `/gps`.
 
-- **Reparto:** **F** en el icono de la central (junto al aeropuerto): hasta tres pedidos con tipo
-  (normal, urgente, frágil, ruta de tres paradas según el nivel), destino, distancia y paga; quien es
-  nuevo solo ve «Empezar». Te prestan una moto y marcan el destino; al llegar se entrega solo y la
-  ruta pasa a la parada siguiente. Paga según la distancia.
+- **Central de trabajo:** **F** en su icono (junto al aeropuerto). Basurero (10 contenedores, a pie junto al
+  camión), Autobús (8 paradas) y Camionero (ida lejos y vuelta). Te prestan el vehículo, el radar marca cada
+  parada y se hace sola al quedarte allí. La ruta termina en la central: entregas el vehículo y cobras. Si lo
+  dejas tirado 2 minutos, se destruye o sales del servidor, el trabajo se cancela. Quien es nuevo empieza con
+  una ruta corta.
+- **En equipo:** desde la misma ventana, **Invitar** a quien esté cerca (hasta tres). Cada uno gana un 25 % más
+  por las paradas que hagan juntos.
 - **Pesca:** con una caña (24/7), en el muelle, **F** para lanzar. Cuando pique, **espacio**. El pescado
   se vende en los 24/7.
 
-### Cadena de comida
+### Tiendas
 
-Las tiendas se quedan sin comida. En el **almacén de alimentos** (`/gps`), **F** en su icono → preparar cajas (la ventana vuelve tras cada caja;
-vale también `/caja`), o llevar un camión cargado a la tienda que más lo necesite. La tienda muestra cuántas
-raciones le quedan. El Súper del Aeropuerto arranca casi vacío para probarlo.
+Por ahora la comida no se agota.
 
 | Comando | Qué hace |
 |---|---|
@@ -201,7 +203,6 @@ raciones le quedan. El Súper del Aeropuerto arranca casi vacío para probarlo.
 | `/gps` | Marcar un sitio en el radar |
 | `/motor` | Encender o apagar el motor |
 | `/pescar` | Lanzar el sedal en el muelle |
-| `/caja` | Preparar una caja en el almacén de alimentos |
 | `/inv` | Abrir la mochila |
 | `/puerta` | Staff: crear una puerta donde estás |
 | `/mapas` | Staff: volver a leer los archivos de `maps/` |

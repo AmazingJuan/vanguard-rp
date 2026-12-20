@@ -7,19 +7,21 @@ namespace rp::infrastructure {
 InventoryGateway::InventoryGateway(const Rpc& rpc)
     : rpc_(rpc), stub_(rp::inventory::InventoryService::NewStub(rpc.channel())) {}
 
-std::vector<rp::domain::Item> InventoryGateway::inventory(const rp::domain::Credentials& who,
-                                                          const std::string& characterId) {
+rp::domain::Bag InventoryGateway::inventory(const rp::domain::Credentials& who, const std::string& characterId) {
     rp::inventory::InventoryRequest request;
     fill(request, who, characterId);
     rp::inventory::InventoryResponse response;
     rpc_.call(*stub_, &Stub::GetInventory, request, response);
     Rpc::requireOk(response.status());
-    return items(response.items());
+    return {items(response.items()), response.slots_used(), response.slots(), response.hand_model()};
 }
 
 ItemResult InventoryGateway::use(const rp::domain::Credentials& who, const std::string& characterId,
-                                 const std::string& item) {
-    return itemCall(&Stub::UseItem, itemRequest(who, characterId, item));
+                                 const std::string& item, float health, float armour) {
+    auto request = itemRequest(who, characterId, item);
+    request.set_health(health);
+    request.set_armor(armour);
+    return itemCall(&Stub::UseItem, request);
 }
 
 ItemResult InventoryGateway::give(const rp::domain::Credentials& who, const std::string& characterId,

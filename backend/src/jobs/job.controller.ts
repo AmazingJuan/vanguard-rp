@@ -8,34 +8,9 @@ import { JobRequest, JobService } from './job.service';
 export class JobController {
   constructor(private readonly jobs: JobService) {}
 
-  @GrpcMethod('JobService', 'StartDelivery')
-  start(data: JobRequest) {
-    return this.jobs.startDelivery(data);
-  }
-
-  @GrpcMethod('JobService', 'CurrentDelivery')
-  current(data: JobRequest) {
-    return this.jobs.currentDelivery(data);
-  }
-
-  @GrpcMethod('JobService', 'FinishDelivery')
-  finish(data: JobRequest) {
-    return this.jobs.finishDelivery(data);
-  }
-
-  @GrpcMethod('JobService', 'CancelDelivery')
-  cancel(data: JobRequest) {
-    return this.jobs.cancelDelivery(data);
-  }
-
-  @GrpcMethod('JobService', 'ReportCondition')
-  report(data: JobRequest) {
-    return this.jobs.reportCondition(data);
-  }
-
-  @GrpcMethod('JobService', 'Offers')
-  offers(data: JobRequest) {
-    return this.jobs.offers(data);
+  @GrpcMethod('JobService', 'Cast')
+  cast(data: JobRequest) {
+    return this.jobs.cast(data);
   }
 
   @GrpcMethod('JobService', 'Hook')

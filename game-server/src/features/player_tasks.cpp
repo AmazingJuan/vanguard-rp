@@ -44,6 +44,18 @@ void PlayerTasks::kickSoon(rp::core::SessionTicket ticket, const char* reason) {
     kicks_.push_back({ticket, Time::now() + std::chrono::milliseconds(500)});
 }
 
+bool PlayerTasks::broke(IPlayer& player, rp::core::SessionTicket ticket, const Failure& failure) {
+    core.printLn("[rp] %s (player %d)", failure.what.c_str(), ticket.playerId);
+    ++errors_;
+    if (rp::domain::mustLeave(failure.backendDown, inWorld(ticket.playerId).has_value())) {
+        say(player, "El servidor no está disponible. Vuelve a intentarlo en un momento.");
+        kickSoon(ticket, "backend call failed");
+        return false;
+    }
+    fail(player, "Eso no funcionó. Ya quedó registrado.");
+    return true;
+}
+
 void PlayerTasks::onTick(TimePoint now) {
     for (std::size_t i = 0; i < kicks_.size();) {
         if (now < kicks_[i].second) {

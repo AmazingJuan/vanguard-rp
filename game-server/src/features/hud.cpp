@@ -1,19 +1,18 @@
 #include "features/hud.hpp"
 
 #include "core/player_session.hpp"
-#include "domain/offers.hpp"
 #include "features/draw.hpp"
 #include "features/player_tasks.hpp"
 #include "features/world_time.hpp"
 
 namespace rp::features {
 
-void Hud::notice(IPlayer& player, const std::string& text) {
+void Hud::notice(IPlayer& player, const std::string& text, std::chrono::milliseconds lasting) {
     namespace theme = rp::domain::theme;
     auto* draws = queryExtension<IPlayerTextDrawData>(player);
     if (!draws) return;
     Screen& screen = screens_[player.getID()];
-    screen.noticeUntil = Time::now() + kNoticeTime;
+    screen.noticeUntil = Time::now() + lasting;
     clear(*draws, screen.notice);
     const Rect at = rp::domain::screen::kNotice;
     screen.notice = {draw::box(*draws, {at.x, at.y, at.w, at.h - 2.0f}, theme::kPanel),

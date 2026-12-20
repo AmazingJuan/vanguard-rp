@@ -7,6 +7,13 @@ export const SESSION_TTL_SECONDS = Number(process.env.SESSION_TTL_SECONDS ?? 90)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EXPIRY = `NOW() + make_interval(secs => ${SESSION_TTL_SECONDS})`;
 
+/// Whoever leaves also leaves their job: the rest of the crew goes on without them.
+const ENDING = (which: string) => `
+  WITH gone AS (DELETE FROM sessions WHERE ${which} RETURNING account_id),
+       quit AS (DELETE FROM work_crew w USING characters c, gone
+                WHERE c.id = w.character_id AND c.account_id = gone.account_id)
+  SELECT COUNT(*)::int AS released FROM gone`;
+
 /// One live session per account, so nobody can be connected twice.
 @Injectable()
 export class SessionService {
@@ -46,11 +53,11 @@ export class SessionService {
 
   async release(accountId: string, token: string): Promise<void> {
     if (!UUID.test(accountId)) return;
-    await this.db.query('DELETE FROM sessions WHERE account_id = $1 AND token = $2', [accountId, token]);
+    await this.db.query(ENDING('account_id = $1 AND token = $2'), [accountId, token]);
   }
 
   async releaseServer(serverId: string): Promise<number> {
-    const res = await this.db.query('DELETE FROM sessions WHERE server_id = $1', [serverId]);
-    return res.rowCount ?? 0;
+    const res = await this.db.query<{ released: number }>(ENDING('server_id = $1'), [serverId]);
+    return res.rows[0].released;
   }
 }

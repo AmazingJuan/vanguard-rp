@@ -7,6 +7,7 @@
 #include "domain/feed_model.hpp"
 #include "fixtures/real_texts.hpp"
 #include "domain/key_hint.hpp"
+#include "domain/item.hpp"
 #include "domain/layout.hpp"
 #include "domain/vehicle.hpp"
 
@@ -181,6 +182,40 @@ TEST(Layout, TheCardsTheSideColumnAndTheSectionStayInsideTheContent) {
         EXPECT_TRUE(inside(listRow(i), kContent)) << i;
         if (i) EXPECT_FALSE(intersect(listRow(i), listRow(i - 1))) << i;
     }
+}
+
+TEST(Layout, TheBagFitsTheContentAndNothingOverlaps) {
+    std::vector<Rect> all{kBagPage, kBagHint, kBagSlots};
+    for (std::size_t i = 0; i < 3; ++i) all.push_back(bagMode(i));
+    for (std::size_t i = 0; i < kBagCards; ++i) all.push_back(bagCard(i));
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        EXPECT_TRUE(inside(all[i], kContent)) << i;
+        EXPECT_LE(all[i].y + all[i].h, kPersonal.y + kHereLabelY) << i;
+        for (std::size_t j = 0; j < i; ++j) EXPECT_FALSE(intersect(all[i], all[j])) << i << "," << j;
+    }
+    // The strip of names is the foot of its own row of cards.
+    for (std::size_t row = 0; row < 2; ++row) {
+        EXPECT_FLOAT_EQ(bagNames(row).y + bagNames(row).h, bagCard(row * 5).y + bagCard(row * 5).h);
+        EXPECT_TRUE(inside(bagNames(row), kContent));
+    }
+    EXPECT_LE(DrawBudget::kBagBody, DrawBudget::kBoardBody);
+    EXPECT_LE(textWidth(kBagChars, 0.85f), bagCard(0).w);
+    EXPECT_LE(textWidth(std::string("Huecos 10/10").size(), 0.9f), kBagSlots.w);
+    for (const auto mode : {rp::domain::BagMode::Use, rp::domain::BagMode::Give, rp::domain::BagMode::Drop}) {
+        EXPECT_LE(textWidth(std::string(rp::domain::bagHint(mode)).size(), 0.9f), kBagHint.w);
+    }
+}
+
+TEST(Bag, TheCornerOfACardSaysHowManyAndWhatIsInTheHand) {
+    rp::domain::Item item;
+    item.quantity = 1;
+    EXPECT_EQ(rp::domain::bagCaption(item), "");
+    item.held = true;
+    EXPECT_EQ(rp::domain::bagCaption(item), "EN MANO");
+    item.quantity = 3;
+    EXPECT_EQ(rp::domain::bagCaption(item), "EN MANO x3");
+    item.held = false;
+    EXPECT_EQ(rp::domain::bagCaption(item), "x3");
 }
 
 TEST(Layout, TheBoardKeepsInsideTheSharedFrame) {

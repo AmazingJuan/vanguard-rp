@@ -18,8 +18,8 @@ export interface GoalKind {
 
 /// They rotate by week, so that every job is the city's priority from time to time.
 export const GOALS: GoalKind[] = [
-  { id: 'pantry', title: 'Despensas para el barrio', weights: { packing: 1, freight: 4 }, perPlayer: 14, min: 40, max: 600, minimum: 6 },
-  { id: 'parcels', title: 'Paquetes sin retraso', weights: { delivery: 1 }, perPlayer: 6, min: 15, max: 300, minimum: 2 },
+  { id: 'streets', title: 'Calles limpias', weights: { garbage: 1 }, perPlayer: 3, min: 8, max: 150, minimum: 2 },
+  { id: 'wheels', title: 'La ciudad en marcha', weights: { bus: 1, truck: 1 }, perPlayer: 3, min: 8, max: 150, minimum: 2 },
   { id: 'fish', title: 'Pescado fresco para todos', weights: { fish: 1 }, perPlayer: 10, min: 30, max: 500, minimum: 4 },
 ];
 

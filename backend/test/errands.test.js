@@ -1,9 +1,8 @@
 // Rules need nothing; the rest needs a running backend and DATABASE_URL.
 const test = require('node:test');
 const assert = require('node:assert');
-const { inventory, jobs, economy, board, call, errands, fishOnce, player, sql } = require('./support');
+const { inventory, economy, board, call, errands, fishOnce, player, sql, workOnce } = require('./support');
 const { cityDay } = require('../dist/common/city-day');
-const { DEPOT } = require('../dist/jobs/job.rules');
 const R = require('../dist/errands/errands.rules');
 const { NEIGHBOURS } = require('../dist/neighbours/neighbours.rules');
 
@@ -31,17 +30,16 @@ test('the catalogue has enough errands, each with its place in the effort scale'
   }
   assert.ok(R.ERRANDS.some((e) => e.steps.some((s) => s.when === 'night')));
   assert.ok(R.ERRANDS.some((e) => e.steps.some((s) => s.when === 'rain')));
-  assert.ok(R.ERRANDS.some((e) => e.clean));
 });
 
 test('progress goes through the steps in order and a fact counts once', () => {
-  const nevera = get('marta_nevera'); // fish 3, sell 3, freight 1
+  const nevera = get('marta_nevera'); // fish 3, sell 3, truck 1
   assert.deepEqual(R.advance(nevera, []), { step: 0, got: 0, done: false });
   assert.deepEqual(R.advance(nevera, [fact('fish', 2)]), { step: 0, got: 2, done: false });
   assert.deepEqual(R.advance(nevera, [fact('fish', 2), fact('fish', 2)]), { step: 1, got: 0, done: false }, 'the surplus is lost');
   const sold = [fact('fish_sold', 3), fact('fish', 3), fact('fish_sold', 3)];
   assert.deepEqual(R.advance(nevera, sold), { step: 2, got: 0, done: false }, 'sales before the fish do not count');
-  assert.equal(R.advance(nevera, [...sold, fact('freight')]).done, true);
+  assert.equal(R.advance(nevera, [...sold, fact('truck')]).done, true);
   assert.deepEqual(R.advance(nevera, [fact('fish', 9)]), { step: 1, got: 0, done: false }, 'one fact never gives two steps');
 });
 
@@ -55,13 +53,10 @@ test('night and rain count only when the fact says so', () => {
   assert.equal(R.advance(rain, [fact('fish', 3, { weather: 'fog' })]).step, 0);
 });
 
-test('a parcel that expires sends a clean errand back to the start', () => {
-  const exam = get('ivan_examen'); // delivery 3, freight 1, clean
-  assert.deepEqual(R.advance(exam, [fact('delivery', 2), fact('parcel_late'), fact('delivery', 2)]), { step: 0, got: 2, done: false });
-  const plain = get('chucho_maraton');
-  assert.equal(R.advance(plain, [fact('delivery', 3), fact('parcel_late'), fact('delivery', 2)]).done, true);
-  assert.equal(R.percentDone(get('chucho_tres'), R.advance(get('chucho_tres'), [fact('delivery', 1)])), 33);
+test('the bar of a card follows the units done', () => {
+  assert.equal(R.percentDone(get('chucho_tres'), R.advance(get('chucho_tres'), [fact('truck')])), 50);
   assert.equal(R.percentDone(nevera(), { step: 1, got: 1, done: false }), 57);
+  assert.equal(R.percentDone(nevera(), { step: 3, got: 0, done: true }), 100);
 });
 function nevera() { return get('marta_nevera'); }
 
@@ -110,15 +105,12 @@ async function shop() {
     `INSERT INTO doors (name, out_x, out_y, out_z, out_angle, in_x, in_y, in_z, in_angle, in_interior, interior_name)
      VALUES ('Prueba de encargos', 2000, -2000, 13, 0, 0, 0, 0, 0, 17, 'Tienda 24/7') RETURNING id`,
   );
-  await sql('INSERT INTO shop_stock (door_id, units) VALUES ($1, 30) ON CONFLICT (door_id) DO UPDATE SET units = 30', [door.id]);
   return door.id;
 }
 
 test('a finished errand pays once, with the news and the cash already counted', { skip }, async () => {
   const me = await errands(await player(), ['chucho_primero']);
-  const order = await call(jobs, 'StartDelivery', { ...me, at: DEPOT });
-  await sql('UPDATE deliveries SET not_before = NOW() WHERE character_id = $1', [me.characterId]);
-  const done = await call(jobs, 'FinishDelivery', { ...me, at: order.position });
+  const done = (await workOnce(me)).mine;
   const card = done.progress.notes.find((n) => n.title === 'Encargo cumplido');
   assert.ok(card, 'told');
   assert.equal(Number(card.money), 70);
@@ -126,6 +118,18 @@ test('a finished errand pays once, with the news and the cash already counted', 
   assert.equal(await cash(me), Number(done.cash));
   assert.deepEqual((await claims(me)).map((c) => [c.errand, Number(c.paid)]), [['chucho_primero', 70]]);
   assert.deepEqual(await streak(me), { days: 1, last_day: cityDay() });
+});
+
+test('an errand left finished but unpaid shows a real step and is paid with the next thing done', { skip }, async () => {
+  const me = await errands(await player(), ['chucho_primero']);
+  const add = (kind) => sql("INSERT INTO facts (character_id, kind, amount, night, weather) VALUES ($1, $2, 1, false, 'clear')", [me.characterId, kind]);
+  await add('truck'); // straight to the table: nobody pays it
+  const [card] = (await call(board, 'Get', me)).errands;
+  assert.deepEqual([card.stepIndex, card.steps, card.percent, card.paid], [0, 1, 100, false], 'never "2 de 1"');
+  await sql("INSERT INTO inventory_items VALUES ($1, 'rod', 1)", [me.characterId]);
+  for (let i = 0; i < 2; i++) await fishOnce(me); // nothing to do with the errand
+  assert.deepEqual((await claims(me)).map((c) => [c.errand, Number(c.paid)]), [['chucho_primero', 70]], 'once');
+  assert.equal((await sql("SELECT amount FROM money_movements WHERE to_character_id = $1 AND reason = 'errand'", [me.characterId])).length, 1);
 });
 
 test('two sales at once finish an errand once', { skip }, async () => {
@@ -164,9 +168,7 @@ test('each finished step says so and offers the next place', { skip }, async () 
 test('the streak raises what errands pay, and a miss only halves it', { skip }, async () => {
   const me = await errands(await player(), ['chucho_primero']);
   await sql("INSERT INTO errand_streaks (character_id, days, last_day) VALUES ($1, 2, ($2::date - 1))", [me.characterId, cityDay()]);
-  const order = await call(jobs, 'StartDelivery', { ...me, at: DEPOT });
-  await sql('UPDATE deliveries SET not_before = NOW() WHERE character_id = $1', [me.characterId]);
-  const done = await call(jobs, 'FinishDelivery', { ...me, at: order.position });
+  const done = (await workOnce(me)).mine;
   const notes = done.progress.notes;
   assert.equal(Number(notes.find((n) => n.title === 'Encargo cumplido').money), 84, '70 plus 20 % on the third day');
   assert.ok(notes.some((n) => /Racha de 3/.test(n.title)));
@@ -174,9 +176,7 @@ test('the streak raises what errands pay, and a miss only halves it', { skip }, 
 
   const lapsed = await errands(await player(), ['chucho_primero']);
   await sql("INSERT INTO errand_streaks (character_id, days, last_day) VALUES ($1, 6, ($2::date - 4))", [lapsed.characterId, cityDay()]);
-  const second = await call(jobs, 'StartDelivery', { ...lapsed, at: DEPOT });
-  await sql('UPDATE deliveries SET not_before = NOW() WHERE character_id = $1', [lapsed.characterId]);
-  await call(jobs, 'FinishDelivery', { ...lapsed, at: second.position });
+  await workOnce(lapsed);
   assert.deepEqual(await streak(lapsed), { days: 4, last_day: cityDay() });
 });
 
@@ -201,7 +201,7 @@ test('what was done before the errands were handed out does not count for them',
   const me = await player();
   await sql('DELETE FROM errand_days WHERE character_id = $1', [me.characterId]);
   await sql(
-    "INSERT INTO facts (character_id, kind, amount) SELECT $1, k, 20 FROM unnest(ARRAY['delivery','fish','fish_sold','packing','freight','food_bought']) AS k",
+    "INSERT INTO facts (character_id, kind, amount) SELECT $1, k, 20 FROM unnest(ARRAY['garbage','bus','truck','fish','fish_sold','food_bought']) AS k",
     [me.characterId],
   );
   const view = await call(board, 'Get', me);

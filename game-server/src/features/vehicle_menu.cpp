@@ -3,6 +3,7 @@
 #include "common/types.pb.h"
 #include "features/dialogs.hpp"
 #include "features/gps.hpp"
+#include "features/hand.hpp"
 #include "features/hud.hpp"
 #include "features/item_grid.hpp"
 #include "features/personal_window.hpp"
@@ -16,9 +17,9 @@
 namespace rp::features {
 
 VehicleMenu::VehicleMenu(PlayerTasks& tasks, rp::infrastructure::VehicleGateway& gateway, Vehicles& vehicles, Spots& spots,
-                         Dialogs& dialogs, Hud& hud, Gps& gps, RoleplayChat& chat, PersonalWindow& personal)
+                         Dialogs& dialogs, Hud& hud, Gps& gps, RoleplayChat& chat, PersonalWindow& personal, Hand& hand)
     : tasks_(tasks), gateway_(gateway), vehicles_(vehicles), spots_(spots), dialogs_(dialogs), hud_(hud),
-      gps_(gps), chat_(chat), personal_(personal) {}
+      gps_(gps), chat_(chat), personal_(personal), hand_(hand) {}
 
 void VehicleMenu::attach() {
     // The N key lands here at a vehicle's wheel or next to one; far from all of them it opens the bag.
@@ -424,6 +425,7 @@ void VehicleMenu::trunk(IPlayer& player, rp::core::SessionTicket ticket, int id,
                 PlayerTasks::fail(p, trunk.message() + ".");
                 return;
             }
+            hand_.hold(p, trunk.hand_model());  // storing the last one empties it
             if (opening) chat_.act(p, "abre el maletero");
             std::vector<std::pair<std::string, bool>> moves;  // item, into the trunk
             std::vector<std::string> rows;

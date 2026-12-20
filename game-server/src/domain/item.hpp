@@ -16,7 +16,34 @@ struct Item {
     int model = 0;
     float zoom = 1.0f;  // of the preview: above 1 shows more of it (buildings)
     int colour = 1;     // of the preview, when it is a vehicle
+    bool held = false;  // in the hand
 };
+
+/// Everything someone carries.
+struct Bag {
+    std::vector<Item> items;
+    int slotsUsed = 0;
+    int slots = 0;
+    int handModel = 0;  // 0 with nothing in the hand
+};
+
+/// What a click on a card of the bag does.
+enum class BagMode { Use, Give, Drop };
+
+/// The corner of a card: how many, and whether it is the one in the hand.
+inline std::string bagCaption(const Item& item) {
+    const std::string many = item.quantity > 1 ? "x" + std::to_string(item.quantity) : "";
+    if (!item.held) return many;
+    return many.empty() ? "EN MANO" : "EN MANO " + many;
+}
+
+inline const char* bagHint(BagMode mode) {
+    switch (mode) {
+        case BagMode::Give: return "Clic: dar una unidad";
+        case BagMode::Drop: return "Clic: soltar una unidad";
+        default: return "Clic: usar o a la mano";
+    }
+}
 
 struct GroundItem {
     int id;

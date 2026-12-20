@@ -7,6 +7,7 @@ import "common/types.proto";
 // What characters carry, what lies on the ground and what shops trade.
 service InventoryService {
   rpc GetInventory (InventoryRequest) returns (InventoryResponse);
+  // Consumes it, or takes it to the hand (and back) when it is not for consuming.
   rpc UseItem (ItemRequest) returns (ItemResult);
   rpc GiveItem (ItemRequest) returns (ItemResult);
   rpc DropItem (ItemRequest) returns (ItemResult);
@@ -25,6 +26,7 @@ message Item {
   bool usable = 4;
   int64 price = 5;  // shops only
   int32 model = 6;  // how it looks
+  bool held = 7;    // in the hand
 }
 
 message InventoryRequest {
@@ -36,6 +38,9 @@ message InventoryRequest {
 message InventoryResponse {
   rp.common.StatusCode status = 1;
   repeated Item items = 2;
+  int32 slots_used = 3;
+  int32 slots = 4;
+  int32 hand_model = 5;  // 0 with nothing in the hand
 }
 
 message ItemRequest {
@@ -45,6 +50,8 @@ message ItemRequest {
   string item = 4;
   string target_character_id = 5;    // GiveItem
   rp.common.Transform at = 6;        // DropItem
+  float health = 7;                  // UseItem: so that nothing is wasted
+  float armor = 8;
 }
 
 message PickUpRequest {
@@ -66,6 +73,7 @@ message ItemResult {
   string item_name = 7;
   int32 skin = 8;  // an outfit to put on
   rp.common.Progress progress = 9;
+  int32 hand_model = 10;  // what is in the hand now, 0 for nothing
 }
 
 message GroundItem {

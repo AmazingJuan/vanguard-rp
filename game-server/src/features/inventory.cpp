@@ -5,6 +5,7 @@
 #include "domain/interaction_rank.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
+#include "features/hand.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
 #include "features/item_grid.hpp"
@@ -21,9 +22,9 @@ namespace rp::features {
 
 Inventory::Inventory(PlayerTasks& tasks, rp::infrastructure::InventoryGateway& inventory, Spots& spots, Dialogs& dialogs,
                      Panels& panels, Interaction& interaction, Hud& hud, Doors& doors, Respawn& respawn, RoleplayChat& chat,
-                     PersonalWindow& personal)
+                     PersonalWindow& personal, Hand& hand)
     : tasks_(tasks), inventory_(inventory), spots_(spots), dialogs_(dialogs), panels_(panels),
-      interaction_(interaction), hud_(hud), doors_(doors), respawn_(respawn), chat_(chat), personal_(personal) {}
+      interaction_(interaction), hud_(hud), doors_(doors), respawn_(respawn), chat_(chat), personal_(personal), hand_(hand) {}
 
 void Inventory::attach() {
     personal_.add({"bag", "Mochila", 0, {}, [this](IPlayer&, rp::core::SessionTicket t) { load(t); }});
@@ -82,46 +83,81 @@ void Inventory::load(rp::core::SessionTicket ticket) {
         [this, who = credentials(ticket), character = characterOf(ticket)] {
             return inventory_.inventory(who, character);
         },
-        [this](IPlayer& p, rp::core::SessionTicket, std::vector<rp::domain::Item> items) {
-            showBag(p, std::move(items), 0);
+        [this](IPlayer& p, rp::core::SessionTicket, rp::domain::Bag bag) {
+            hand_.hold(p, bag.handModel);
+            showBag(p, std::move(bag), rp::domain::BagMode::Use, 0);
         });
 }
 
-void Inventory::showBag(IPlayer& player, std::vector<rp::domain::Item> items, int chosen) {
+void Inventory::arrived(rp::core::SessionTicket ticket) {
+    if (!tasks_.sessions.find(ticket)) return;
+    tasks_.run(ticket,
+        [this, who = credentials(ticket), character = characterOf(ticket)] {
+            return inventory_.inventory(who, character);
+        },
+        [this](IPlayer& p, rp::core::SessionTicket, rp::domain::Bag bag) { hand_.hold(p, bag.handModel); });
+}
+
+void Inventory::showBag(IPlayer& player, rp::domain::Bag bag, rp::domain::BagMode mode, std::size_t wantedPage) {
     namespace theme = rp::domain::theme;
     namespace screen = rp::domain::screen;
-    if (chosen >= static_cast<int>(items.size())) chosen = 0;
+    using rp::domain::BagMode;
     std::vector<Option> here;
     if (const auto ticket = tasks_.inWorld(player.getID())) {
         here = interaction_.ofRole(player, *ticket, rp::domain::Role::Secondary);
     }
     if (here.size() > screen::kHereMax) here.resize(screen::kHereMax);
-    const rp::domain::Rect side = screen::kSide;
+    const auto page = rp::domain::pageOf(bag.items.size(), screen::kBagCards, wantedPage);
     personal_.show(player, "bag", [&](Panels::Canvas& canvas) {
-        itemGrid(
-            canvas, {screen::kGrid.x, screen::kGrid.y}, items, chosen,
-            [](const rp::domain::Item& i) { return "x" + std::to_string(i.quantity); },
-            [this, items](int i) -> Click {
-                return [this, items, i](IPlayer& p, rp::core::SessionTicket) { showBag(p, items, i); };
-            });
-        if (items.empty()) {
-            canvas.text({side.x, side.y + 4.0f}, "No llevas nada.", 1.0f, theme::kMuted);
-            canvas.text({side.x, side.y + 16.0f}, "En las tiendas hay", 0.9f, theme::kMuted);
-            canvas.text({side.x, side.y + 26.0f}, "comida y más.", 0.9f, theme::kMuted);
-        } else {
-            const rp::domain::Item item = items[chosen];
-            canvas.heading({side.x, side.y + 4.0f}, theme::fit(item.name, 16), 1.0f, theme::kText);
-            float y = side.y + 24.0f;
-            if (item.usable) {
-                canvas.button({side.x, y, side.w, 20.0f}, "USAR", theme::kGold, theme::kPanel,
-                              [this, key = item.key](IPlayer&, rp::core::SessionTicket t) { use(t, key); });
+        const auto modeButton = [&](std::size_t slot, const std::string& label, BagMode which) {
+            const bool current = which == mode;
+            canvas.button(screen::bagMode(slot), current && !canvas.graphic() ? "> " + label : label,
+                          current ? theme::kGold : theme::kCard, current ? theme::kPanel : theme::kText,
+                          [this, bag, which, at = page.number](IPlayer& p, rp::core::SessionTicket) {
+                              showBag(p, bag, which, at);
+                          });
+        };
+        modeButton(0, "Usar", BagMode::Use);
+        modeButton(1, "Dar", BagMode::Give);
+        modeButton(2, "Soltar", BagMode::Drop);
+        if (page.count > 1) {
+            canvas.button(screen::kBagPage, "Más " + std::to_string(page.number + 1) + "/" + std::to_string(page.count),
+                          theme::kCard, theme::kGold,
+                          [this, bag, mode, next = (page.number + 1) % page.count](IPlayer& p, rp::core::SessionTicket) {
+                              showBag(p, bag, mode, next);
+                          });
+        }
+        const std::string hint = bag.items.empty() ? "No llevas nada" : rp::domain::bagHint(mode);
+        canvas.text({screen::kBagHint.x, screen::kBagHint.y + 3.5f}, hint, 0.9f, theme::kMuted);
+        canvas.text({screen::kBagSlots.x + screen::kBagSlots.w, screen::kBagSlots.y + 3.5f},
+                    "Huecos " + std::to_string(bag.slotsUsed) + "/" + std::to_string(bag.slots), 0.9f,
+                    bag.slotsUsed >= bag.slots ? theme::kDanger : theme::kMuted, TextDrawAlignment_Right);
+
+        const std::size_t shown = page.to - page.from;
+        for (std::size_t i = 0; i < screen::kBagCards; ++i) {
+            const auto cell = screen::bagCard(i);
+            if (i >= shown) {
+                canvas.box(cell, theme::kCard);
+                continue;
             }
-            y += 26.0f;
-            canvas.button({side.x, y, side.w, 20.0f}, "DAR", theme::kCardChosen, theme::kText,
-                          [this, item](IPlayer& p, rp::core::SessionTicket) { chooseReceiver(p, item); });
-            y += 26.0f;
-            canvas.button({side.x, y, side.w, 20.0f}, "TIRAR", theme::kCard, theme::kDanger,
-                          [this, key = item.key](IPlayer& p, rp::core::SessionTicket t) { drop(p, t, key); });
+            const auto& item = bag.items[page.from + i];
+            const auto corner = rp::domain::bagCaption(item);
+            canvas.model(cell, item.model, item.held ? theme::kCardChosen : theme::kCard,
+                         corner.empty() ? item.name : item.name + "  " + corner,
+                         [this, item, mode, at = page.number](IPlayer& p, rp::core::SessionTicket t) {
+                             clickCard(p, t, item, mode, at);
+                         });
+        }
+        for (std::size_t row = 0; row * 5 < shown; ++row) canvas.box(screen::bagNames(row), theme::kPanel);
+        for (std::size_t i = 0; i < shown; ++i) {
+            const auto cell = screen::bagCard(i);
+            const auto& item = bag.items[page.from + i];
+            if (item.held) canvas.box({cell.x, cell.y, cell.w, 2.0f}, theme::kGold);
+            canvas.text({cell.x + cell.w / 2.0f, cell.y + cell.h - 10.5f}, theme::fit(item.name, screen::kBagChars),
+                        0.85f, theme::kText, TextDrawAlignment_Center);
+            if (const auto corner = rp::domain::bagCaption(item); !corner.empty()) {
+                canvas.text({cell.x + cell.w - 4.0f, cell.y + 3.0f}, corner, 0.9f, theme::kGold, TextDrawAlignment_Right);
+            }
         }
         if (here.empty()) return;
         canvas.text({screen::kPersonal.x + 8.0f, screen::kPersonal.y + screen::kHereLabelY}, "AQUÍ", 0.9f,
@@ -137,45 +173,71 @@ void Inventory::showBag(IPlayer& player, std::vector<rp::domain::Item> items, in
     });
 }
 
-void Inventory::refreshBag(IPlayer& player, rp::core::SessionTicket ticket) {
-    if (personal_.shows(player, "bag")) load(ticket);
+void Inventory::clickCard(IPlayer& player, rp::core::SessionTicket ticket, const rp::domain::Item& item,
+                          rp::domain::BagMode mode, std::size_t page) {
+    switch (mode) {
+        case rp::domain::BagMode::Use: use(player, ticket, item.key, page); break;
+        case rp::domain::BagMode::Give: chooseReceiver(player, ticket, item, page); break;
+        case rp::domain::BagMode::Drop: drop(player, ticket, item.key, page); break;
+    }
 }
 
-void Inventory::chooseReceiver(IPlayer& player, const rp::domain::Item& item) {
+void Inventory::refreshBag(IPlayer& player, rp::core::SessionTicket ticket, rp::domain::BagMode mode,
+                           std::size_t page) {
+    if (!personal_.shows(player, "bag")) return;
+    tasks_.run(ticket,
+        [this, who = credentials(ticket), character = characterOf(ticket)] {
+            return inventory_.inventory(who, character);
+        },
+        [this, mode, page](IPlayer& p, rp::core::SessionTicket, rp::domain::Bag bag) {
+            hand_.hold(p, bag.handModel);
+            // They may have closed it, or gone to another tab, while the backend answered.
+            if (personal_.shows(p, "bag")) showBag(p, std::move(bag), mode, page);
+        });
+}
+
+void Inventory::chooseReceiver(IPlayer& player, rp::core::SessionTicket ticket, const rp::domain::Item& item,
+                               std::size_t page) {
     const auto people = neighbours(tasks_, player);
     if (people.empty()) {
         PlayerTasks::fail(player, "No hay nadie a tu lado.");
         return;
     }
+    if (people.size() == 1) {  // nobody else it could be for
+        give(player, ticket, item.key, people.front(), page);
+        return;
+    }
     std::vector<std::string> rows;
     for (const auto& n : people) rows.push_back(n.name);
     dialogs_.list(player, "Dar " + item.name, rows,
-                  [this, people, key = item.key](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
+                  [this, people, page, key = item.key](IPlayer& p, rp::core::SessionTicket t, const DialogReply& reply) {
                       if (reply.item < 0 || static_cast<std::size_t>(reply.item) >= people.size()) return;
-                      give(p, t, key, people[reply.item]);
+                      give(p, t, key, people[reply.item], page);
                   });
 }
 
-void Inventory::use(rp::core::SessionTicket ticket, const std::string& key) {
+void Inventory::use(IPlayer& player, rp::core::SessionTicket ticket, const std::string& key, std::size_t page) {
     tasks_.run(ticket,
-        [this, who = credentials(ticket), character = characterOf(ticket), key] {
-            return inventory_.use(who, character, key);
-        },
-        [this](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::ItemResult result) {
+        [this, who = credentials(ticket), character = characterOf(ticket), key, health = player.getHealth(),
+         armour = player.getArmour()] { return inventory_.use(who, character, key, health, armour); },
+        [this, page](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::ItemResult result) {
             if (refused(p, result)) return;
-            refreshBag(p, t);
-            if (result.heal > 0 || result.armor > 0) {
-                const float health = std::min(100.0f, p.getHealth() + result.heal);
-                const float armour = result.armor > 0 ? std::min(100.0f, result.armor) : p.getArmour();
-                tasks_.watch(p.getID()).grant({health, armour}, Time::now());
-                p.setHealth(health);
-                p.setArmour(armour);
+            refreshBag(p, t, rp::domain::BagMode::Use, page);
+            if (result.heal <= 0 && result.armor <= 0) {
+                hud_.notice(p, (result.handModel ? "En la mano: " : "Guardaste: ") + result.itemName);
+                return;
             }
+            const float health = std::min(100.0f, p.getHealth() + result.heal);
+            const float armour = result.armor > 0 ? std::min(100.0f, result.armor) : p.getArmour();
+            tasks_.watch(p.getID()).grant({health, armour}, Time::now());
+            p.setHealth(health);
+            p.setArmour(armour);
             hud_.notice(p, "Usaste: " + result.itemName);
         });
 }
 
-void Inventory::give(IPlayer& player, rp::core::SessionTicket ticket, const std::string& key, const Neighbour& other) {
+void Inventory::give(IPlayer& player, rp::core::SessionTicket ticket, const std::string& key, const Neighbour& other,
+                     std::size_t page) {
     IPlayer* them = tasks_.sessions.find(other.ticket) ? tasks_.core.getPlayers().get(other.ticket.playerId)
                                                        : nullptr;
     if (!them || !nextTo(player, *them)) {
@@ -185,8 +247,9 @@ void Inventory::give(IPlayer& player, rp::core::SessionTicket ticket, const std:
     tasks_.run(ticket,
         [this, who = credentials(ticket), character = characterOf(ticket), key,
          target = characterOf(other.ticket)] { return inventory_.give(who, character, key, target); },
-        [this, other](IPlayer& p, rp::core::SessionTicket, rp::infrastructure::ItemResult result) {
+        [this, other, page](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::ItemResult result) {
             if (refused(p, result)) return;
+            refreshBag(p, t, rp::domain::BagMode::Give, page);
             hud_.notice(p, "Diste: " + result.itemName);
             if (IPlayer* receiver = tasks_.core.getPlayers().get(other.ticket.playerId);
                 receiver && tasks_.sessions.find(other.ticket)) {
@@ -195,19 +258,22 @@ void Inventory::give(IPlayer& player, rp::core::SessionTicket ticket, const std:
         });
 }
 
-void Inventory::drop(IPlayer& player, rp::core::SessionTicket ticket, const std::string& key) {
-    if (player.getState() != PlayerState_OnFoot) return;
+void Inventory::drop(IPlayer& player, rp::core::SessionTicket ticket, const std::string& key, std::size_t page) {
+    if (player.getState() != PlayerState_OnFoot) {
+        PlayerTasks::fail(player, "Bájate para soltar cosas.");
+        return;
+    }
     auto at = Doors::spotOf(player);
     at.z -= 0.6f;  // the position is the waist; things lie near the feet
     tasks_.run(ticket,
         [this, who = credentials(ticket), character = characterOf(ticket), key, at] {
             return inventory_.drop(who, character, key, at);
         },
-        [this](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::ItemResult result) {
+        [this, page](IPlayer& p, rp::core::SessionTicket t, rp::infrastructure::ItemResult result) {
             if (refused(p, result)) return;
-            refreshBag(p, t);
+            refreshBag(p, t, rp::domain::BagMode::Drop, page);
             chat_.act(p, "deja algo en el suelo");
-            hud_.notice(p, "Tiraste: " + result.itemName);
+            hud_.notice(p, "Soltaste: " + result.itemName);
             refreshGround();
         });
 }
@@ -341,7 +407,8 @@ void Inventory::trade(IPlayer& player, rp::core::SessionTicket ticket, int doorI
 }
 
 bool Inventory::refused(IPlayer& player, const rp::infrastructure::ItemResult& result) {
-    if (!result.ok) PlayerTasks::fail(player, result.message + ".");
+    if (result.ok) hand_.hold(player, result.handModel);
+    else PlayerTasks::fail(player, result.message + ".");
     return !result.ok;
 }
 

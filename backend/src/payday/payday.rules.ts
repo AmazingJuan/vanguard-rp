@@ -17,7 +17,7 @@ export interface Spot {
 }
 
 /// How much of the time since the last save was activity: they moved, or they
-/// did something (`worked`: a fact since then), as fishing and packing crates are
+/// did something (`worked`: a fact since then), as fishing is
 /// done standing still.
 export function activeCredit(elapsedSeconds: number, before: Spot, now: Spot, worked = false): number {
   const moved = before.interior !== now.interior || Math.hypot(now.x - before.x, now.y - before.y, now.z - before.z) > MOVED_METRES;

@@ -18,15 +18,14 @@
 #include "core/session_registry.hpp"
 #include "features/anticheat.hpp"
 #include "features/board.hpp"
-#include "features/delivery.hpp"
 #include "features/dialogs.hpp"
 #include "features/doors.hpp"
 #include "features/entry_flow.hpp"
 #include "features/feed.hpp"
 #include "features/fishing.hpp"
-#include "features/freight.hpp"
 #include "features/gps.hpp"
 #include "features/guide.hpp"
+#include "features/hand.hpp"
 #include "features/help.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
@@ -54,6 +53,7 @@
 #include "features/townsfolk.hpp"
 #include "features/vehicle_menu.hpp"
 #include "features/vehicles.hpp"
+#include "features/work.hpp"
 #include "features/world_time.hpp"
 #include "infrastructure/account_gateway.hpp"
 #include "infrastructure/admin_gateway.hpp"
@@ -66,8 +66,8 @@
 #include "infrastructure/moderation_gateway.hpp"
 #include "infrastructure/rpc.hpp"
 #include "infrastructure/scenery_gateway.hpp"
-#include "infrastructure/supply_gateway.hpp"
 #include "infrastructure/vehicle_gateway.hpp"
+#include "infrastructure/work_gateway.hpp"
 #include "infrastructure/world_gateway.hpp"
 
 namespace {
@@ -114,7 +114,7 @@ public:
 
         jobs_ = std::make_unique<rp::infrastructure::JobGateway>(*rpc_);
 
-        supply_ = std::make_unique<rp::infrastructure::SupplyGateway>(*rpc_);
+        work_ = std::make_unique<rp::infrastructure::WorkGateway>(*rpc_);
 
         vehicleGateway_ = std::make_unique<rp::infrastructure::VehicleGateway>(*rpc_);
 
@@ -166,41 +166,44 @@ public:
         rp::features::addLandmarks(*gps);
         auto doors = std::make_unique<rp::features::Doors>(*tasks_, *world_, placing, *dialogs, *interaction, *hud,
                                                            *gps);
+        auto hand = std::make_unique<rp::features::Hand>(*tasks_);
+        auto& holding = *hand;
+        features_.push_back(std::move(hand));
         auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, placing, *dialogs, *panels,
-                                                                   *interaction, *hud, *doors, wardrobe, talking, *personal);
-        auto delivery = std::make_unique<rp::features::Delivery>(*tasks_, *jobs_, vehicles_, placing, *interaction,
-                                                                 *hud, *gps, *panels, talking);
-        auto guide = std::make_unique<rp::features::Guide>(*tasks_, *guideGateway_, *delivery, *gps, *hud);
-        entering.onArrived([&g = *guide, &moderating](rp::core::SessionTicket ticket) {
+                                                                   *interaction, *hud, *doors, wardrobe, talking, *personal, holding);
+        auto work = std::make_unique<rp::features::Work>(*tasks_, *work_, vehicles_, placing, *interaction, *dialogs,
+                                                         *hud, *gps, *panels, talking);
+        auto& working = *work;
+        auto guide = std::make_unique<rp::features::Guide>(*tasks_, *guideGateway_, *work, *gps, *hud);
+        entering.onArrived([&g = *guide, &moderating, &pockets = *inventory](rp::core::SessionTicket ticket) {
+            pockets.arrived(ticket);
             g.arrived(ticket);
             moderating.arrived(ticket);
         });
         talking.onSpoke([&g = *guide](IPlayer& player) { g.spoke(player); });
-        delivery->onChange([&g = *guide](IPlayer& player) { g.worked(player); });
-        features_.push_back(std::move(delivery));
+        work->onChange([&g = *guide](IPlayer& player) { g.worked(player); });
+        features_.push_back(std::move(work));
         features_.push_back(std::move(guide));
         auto skillBar = std::make_unique<rp::features::SkillBar>(*tasks_);
-        auto fishing = std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, *interaction, *hud, *gps, *skillBar,
+        auto fishing = std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, holding, *interaction, *hud, *gps, *skillBar,
                                                                *panels, talking);
         // Nothing starts under someone who is fishing or in a skill test.
         placing.blockWhen([&f = *fishing](IPlayer& p) { return f.busy(p); });
         placing.blockWhen([&b = *skillBar](IPlayer& p) { return b.active(p); });
         features_.push_back(std::move(fishing));
         features_.push_back(std::move(skillBar));
-        features_.push_back(std::make_unique<rp::features::Freight>(*tasks_, *supply_, vehicles_, placing, *dialogs,
-                                                                    *interaction, *hud, *gps));
         auto cars = std::make_unique<rp::features::Vehicles>(*tasks_, *vehicleGateway_, vehicles_, *hud);
         // F gets into a vehicle by itself: with one this close we do nothing (rp::domain::actionFor).
         interaction->vehicleDistance([&c = *cars](IPlayer& p) { return c.nearestAny(p, rp::domain::kVehicleReach); });
         features_.push_back(std::make_unique<rp::features::VehicleMenu>(*tasks_, *vehicleGateway_, *cars, placing,
-                                                                        *dialogs, *hud, *gps, talking, *personal));
+                                                                        *dialogs, *hud, *gps, talking, *personal, holding));
         features_.push_back(std::move(cars));
         features_.push_back(std::make_unique<rp::features::Teleport>(*tasks_, *admin_, *dialogs, *gps));
         auto help = std::make_unique<rp::features::Help>(*tasks_, *doors, *gps, *personal);
         features_.push_back(std::move(doors));
         features_.push_back(std::move(inventory));
         features_.push_back(std::move(help));
-        features_.push_back(std::make_unique<rp::features::Board>(*tasks_, *boardGateway_, *personal, *gps));
+        features_.push_back(std::make_unique<rp::features::Board>(*tasks_, *boardGateway_, *personal, *gps, working));
         features_.push_back(std::make_unique<rp::features::Feed>(*tasks_, *gps));
         features_.push_back(std::make_unique<rp::features::Townsfolk>(*tasks_, *boardGateway_, actors_, labels_,
                                                                       *interaction, *gps, *panels));
@@ -285,7 +288,7 @@ private:
     std::unique_ptr<rp::infrastructure::WorldGateway> world_;
     std::unique_ptr<rp::infrastructure::InventoryGateway> inventory_;
     std::unique_ptr<rp::infrastructure::JobGateway> jobs_;
-    std::unique_ptr<rp::infrastructure::SupplyGateway> supply_;
+    std::unique_ptr<rp::infrastructure::WorkGateway> work_;
     std::unique_ptr<rp::infrastructure::VehicleGateway> vehicleGateway_;
     std::unique_ptr<rp::core::AsyncDispatcher> io_;
     std::unique_ptr<rp::features::PlayerTasks> tasks_;

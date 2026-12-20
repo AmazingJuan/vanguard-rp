@@ -6,18 +6,15 @@ import { Status } from '../common/status';
 import { charge, lockBalances, reward } from '../economy/ledger';
 import { record } from '../facts/facts';
 import { DatabaseService } from '../infrastructure/database.service';
-import { isSpeciesItem } from '../jobs/species.rules';
 import { CLOTHES_SHOP, OUTFIT_PREFIX, OUTFITS, outfitOf } from './clothes';
-import { GROUND_TTL_MINUTES, itemType, shopOf } from './items';
-import { add, known, lockPockets, remove } from './pockets';
-import { foodAt, stockShop, takeFood } from '../supply/stock';
-import { FOOD } from '../supply/supply.rules';
-
-const isFish = (key: string) => key === 'fish' || key === 'big_fish' || isSpeciesItem(key);
+import { BAG_SLOTS, FOOD, GROUND_TTL_MINUTES, isFish, itemType, shopOf, slotsUsed } from './items';
+import { add, handModel, heldBy, known, lockPockets, remove, toggleHand } from './pockets';
 
 export interface ItemRequest extends Caller {
   item: string;
   targetCharacterId: string;
+  health?: number; // as the game sees them, when using something
+  armor?: number;
   at?: { position?: { x: number; y: number; z: number }; interior?: number; virtualWorld?: number };
 }
 
@@ -36,17 +33,30 @@ export class InventoryService {
   async inventory(req: Caller) {
     try {
       const who = await this.callers.require(req);
-      return { status: Status.OK, items: await this.carried(who.id) };
+      const items = await this.carried(who.id);
+      return {
+        status: Status.OK,
+        items,
+        slotsUsed: slotsUsed(items.map((i) => i.key)),
+        slots: BAG_SLOTS,
+        handModel: items.find((i) => i.held)?.model ?? 0,
+      };
     } catch (err) {
       return refusal(err);
     }
   }
 
+  /// One click: what can be consumed is, and anything else goes to the hand or back to the bag.
   use(req: ItemRequest) {
     return this.change(req, [], async (client, me) => {
       const type = known(req.item);
       if (!type.heal && !type.armor) {
-        throw new Rejected(Status.VALIDATION_ERROR, `${type.name}: no se puede usar así`);
+        await toggleHand(client, me, req.item);
+        return { itemName: type.name };
+      }
+      if (type.spared) {
+        if (type.heal && (req.health ?? 0) >= 100) throw new Rejected(Status.VALIDATION_ERROR, 'Ya tienes la vida completa');
+        if (type.armor && (req.armor ?? 0) >= 100) throw new Rejected(Status.VALIDATION_ERROR, 'Tu chaleco está entero');
       }
       await remove(client, me, req.item);
       return { heal: type.heal ?? 0, armor: type.armor ?? 0, itemName: type.name };
@@ -58,7 +68,7 @@ export class InventoryService {
       const target = await this.callers.find(req.targetCharacterId);
       if (!target || target.id === me) throw new Rejected(Status.NOT_FOUND, 'Personaje no encontrado');
       await remove(client, me, req.item);
-      await add(client, target.id, req.item, 'A esa persona no le cabe más');
+      await add(client, target.id, req.item, 'A esa persona no le cabe más', 'A esa persona no le cabe más');
       return { itemName: known(req.item).name };
     });
   }
@@ -113,12 +123,9 @@ export class InventoryService {
       const { shop, interior } = await this.shopBehind(req.doorId);
       if (interior === CLOTHES_SHOP) return { status: Status.OK, message: '', forSale: await this.outfits(who.id), wanted: [] };
       const carried = await this.carried(who.id);
-      const sellsFood = Object.keys(shop.sells).some((key) => FOOD.includes(key));
       return {
         status: Status.OK,
         message: '',
-        sellsFood,
-        food: sellsFood ? await foodAt(this.db, req.doorId) : 0,
         forSale: Object.entries(shop.sells).map(([key, price]) => {
           const { name, model } = known(key);
           return { key, name, model, price };
@@ -136,7 +143,6 @@ export class InventoryService {
       if (interior === CLOTHES_SHOP) return this.dress(client, me, req.item);
       const price = shop.sells[req.item];
       if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no venden eso');
-      if (FOOD.includes(req.item)) await takeFood(client, req.doorId);
       await add(client, me, req.item);
       await charge(client, me, price, 'shop_purchase');
       const progress = FOOD.includes(req.item) ? await record(client, me, 'food_bought') : undefined;
@@ -149,8 +155,6 @@ export class InventoryService {
       const price = (await this.shopBehind(req.doorId)).shop.buys[req.item];
       if (!price) throw new Rejected(Status.NOT_FOUND, 'Aquí no compran eso');
       await remove(client, me, req.item);
-      // What the shop buys is food for its shelves: fishing feeds the same chain.
-      await stockShop(client, req.doorId, 1);
       await reward(client, me, price, 'shop_sale');
       const progress = isFish(req.item) ? await record(client, me, 'fish_sold') : undefined;
       return { itemName: known(req.item).name, progress };
@@ -170,7 +174,7 @@ export class InventoryService {
         await lockPockets(client, [who.id, ...targets]);
         const result = await work(client, who.id);
         const { cash } = await lockBalances(client, who.id);
-        return { status: Status.OK, message: '', cash, ...result };
+        return { status: Status.OK, message: '', cash, handModel: await handModel(client, who.id), ...result };
       });
     } catch (err) {
       return refusal(err);
@@ -223,11 +227,12 @@ export class InventoryService {
       'SELECT item, quantity FROM inventory_items WHERE character_id = $1 ORDER BY item',
       [characterId],
     );
+    const held = await heldBy(this.db, characterId);
     return res.rows.flatMap((r) => {
       const type = itemType(r.item);
       if (!type) return [];
       const usable = !!(type.heal || type.armor);
-      return [{ key: r.item, name: type.name, model: type.model, quantity: r.quantity, usable }];
+      return [{ key: r.item, name: type.name, model: type.model, quantity: r.quantity, usable, held: r.item === held }];
     });
   }
 }

@@ -284,6 +284,10 @@ quinta vez no es igual que la primera.
 
 ### Etapa B · Trabajos que no son ir de A a B
 
+> **Cambio de rumbo (diciembre de 2026):** el reparto (B1) y las cajas y el transporte (B3) se sustituyeron por
+> rutas de trabajo en equipo (`backend/src/work/`, `docs/economia.md`). La pesca (B2) sigue. La cadena de
+> suministro volverá más adelante.
+
 **B1. Reparto**
 - En la central se elige entre tres pedidos: destino, distancia, tipo y paga. Cambian cada pocos
   minutos y no se pueden volver a tirar pidiendo otra vez.

@@ -31,8 +31,8 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
 - [ ] Modo `AIRPORT_TEST` (ver README): que las doce puertas, los sitios y los vecinos de la acera del aeropuerto
       queden a ras de suelo y sin nada encima; que los
       vehículos del concesionario y del depósito aparezcan en la calzada.
-- [ ] Cadena de comida: preparar cajas, camión hasta una tienda, comida que se agota.
-- [ ] Que el almacén del puerto quede a ras de suelo y el camión no aparezca encajado.
+- [ ] Paradas de las rutas en la ciudad (no en el aeropuerto): que se llegue con camión y autobús, sobre todo las
+      gasolineras de las afueras, y que los vehículos prestados aparezcan bien en la calzada.
 - [ ] Anticheat sin falsos positivos: puertas, morir, `/tp`, conducir rápido, caídas, ascensos a
       vehículos y saltar de uno en marcha.
 - [ ] `/espectar` y volver al mismo sitio con la misma vida.
@@ -71,7 +71,7 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
   - [ ] Clima: los ids del juego usados (despejado 1, nublado 4, lluvia 8, niebla 9) son de memoria;
         que la hora del cliente coincida con la del backend (puede haber un desfase de segundos) y
         que un encargo «con lluvia» se cumpla cuando el cielo del juego llueve.
-  - [ ] Subir de nivel avisa (poner `xp` a 95 en la base y hacer un reparto).
+  - [ ] Subir de nivel avisa (poner `xp` a 95 en la base y hacer una ruta).
   - [ ] F, la única tecla: la línea «F  …» dice lo que hace y F hace eso (puerta, «Pescar», «Hablar con …»,
         «Recoger …», «Interactuar con …» junto a un jugador); no tapa el aviso ni la columna de la zona;
         se actualiza al instante tras pulsar y al cerrar una ventana; no sale al volante ni con ventana. Y no hace nada.
@@ -83,6 +83,9 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
         Ayuda; la activa en dorado; cambiar de pestaña no cierra la ventana ni parpadea el ratón; «Aquí» (en
         la Mochila) solo sale con algo y cierra la ventana antes de actuar; cabe en 640x448 sin tapar chat ni
         radar; `/menus` da lo mismo como lista con las otras pestañas al final.
+  - [ ] Mochila: las 10 fichas, nombres y «EN MANO» se leen bien; el clic responde en toda la ficha, también sobre el
+        nombre; la caña y el pescado se ven bien colocados en la mano (si no, ajustar `Hand::draw`), desaparecen al
+        subir a un vehículo y vuelven al bajar, al reaparecer y al reconectar.
   - [ ] Ficha del vehículo (N al volante o junto a uno): un clic apaga el motor al volante y abre los seguros a pie;
         lo imposible sale en gris y al tocarlo dice por qué; se actualiza tras cada acción; un ajeno solo enseña
         modelo y «Cerrado, no es tuyo»; cerrar desde dentro no echa a nadie. Ver en cliente: que conducir con el
@@ -90,19 +93,22 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
   - [ ] Tarjetas de GPS y Vehículos: los modelos de edificio (hospital, aeropuerto, ayuntamiento, comisaría) se
         ven enteros y reconocibles; si salen cortados o vacíos, ajustar `Place::zoom` o el modelo. Pulsar marca
         el sitio, avisa y cierra; «Quitar marca» aparece solo con marca activa.
-  - [ ] Central de reparto: F junto al icono abre la ventana (nada se abre solo al pisar). Con `Prueba2` (nueva)
-        sale solo «Empezar»; con otro personaje, tres tarjetas con tipo, destino, distancia y paga.
-  - [ ] Cada tipo de pedido se puede completar: normal; urgente (el texto dice el tiempo que queda);
-        frágil (siempre llega «como nuevo»: aún no se cuentan los golpes); ruta (al llegar a una parada
-        marca la siguiente y solo paga la última). Entregar es automático al llegar a la marca.
-  - [ ] Con un paquete en marcha, «Reparto: marcar/dejar» está en N → Aquí; F en la central no cambia nada.
-  - [ ] Almacén de alimentos y concesionario/depósito: F junto al icono abre su ventana; en el almacén la
-        ventana vuelve tras cada caja; «Llevar comida» sigue funcionando.
+  - [ ] Central de trabajo: F junto al icono abre la ventana con los tres trabajos, su paga y a quién invitar.
+  - [ ] Basurero: bajar junto al contenedor y quedarse 3 s; autobús y camión: detener el vehículo. Sale el aviso,
+        se marca la parada siguiente. Tras la última, «Vuelve a la central»: al detenerse frente a ella se cobra,
+        el vehículo desaparece y quedas a pie cerca del icono.
+  - [ ] En equipo: el invitado acepta, sube al vehículo y cobra un 25 % más; si se aleja, cobra menos.
+  - [ ] Con una ruta en curso, Tablón (y N → Aquí) ofrece «Marcar» y «Dejar»; dejar pide confirmación.
+  - [ ] Alejarse más de 40 m del vehículo (o entrar a un interior) abre una cuenta atrás de 2:00 y lo marca en el
+        radar; volver la quita; a cero, el trabajo se cancela y el vehículo desaparece.
+  - [ ] Si el vehículo explota, se cancela al momento. Si lo conduce otro, se le saca.
+  - [ ] Al salir del servidor se cancela: al volver, F en la central ofrece los trabajos desde cero.
+  - [ ] Concesionario y depósito: F junto al icono abre su ventana.
   - [ ] Tiendas: en un 24/7, el bar, la hamburguesería y la pizzería, F en el icono del mostrador abre la
         tienda (en dos puertas distintas al mismo interior); la posición (sacada de Optimus) cae donde
         está la caja; en la puerta de salida gana la puerta. Tienda de armas (mostrador en 296.4, -38.5) y de ropa (probador en 207.3, -100.3): igual, y
         sin F en cualquier parte; comprar lejos del mostrador dice «Acércate al mostrador.».
-  - [ ] Líneas de rol automáticas («* Nombre mete el paquete en la moto *»…) a quien está cerca, como
+  - [ ] Líneas de rol automáticas («* Nombre abre las puertas del autobús *»…) a quien está cerca, como
         /me; como mucho una cada 3 s; no salen si el servidor rechaza la acción.
   - [ ] Morir, subir a un vehículo o abrir una ventana con F pulsada no deja acciones a medias.
   - [ ] Paga por jugar: andar un rato, esperar al guardado (30 s) y ver que suma; quieto no suma. Para

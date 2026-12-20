@@ -12,8 +12,7 @@ const read = (env) =>
       ['-e', `
         const jobs = require('./dist/jobs/job.rules');
         console.log(JSON.stringify({
-          depot: jobs.DEPOT, stops: jobs.DESTINATIONS, pier: jobs.FISHING_SPOT, pierRadius: jobs.FISHING_RADIUS,
-          warehouse: require('./dist/supply/supply.rules').WAREHOUSE,
+          depot: jobs.DEPOT, stops: require('./dist/work/work.rules').STOPS, far: require('./dist/work/work.rules').FAR_STOPS, pier: jobs.FISHING_SPOT, pierRadius: jobs.FISHING_RADIUS,
           hospital: require('./dist/character/character.rules').HOSPITAL.position,
           places: require('./dist/vehicles/vehicle.rules').PLACES,
           neighbours: require('./dist/neighbours/neighbours.rules').NEIGHBOURS.map((n) => ({ name: n.name, ...n.position })),
@@ -32,12 +31,12 @@ const airport = read({ AIRPORT_TEST: 'true' });
 const DOOR_REACH = 1.8;
 
 test('with the test on, every place is at the airport, in production too; off, the city is as always', () => {
-  const all = [airport.depot, airport.pier, airport.warehouse, airport.hospital, ...airport.stops,
+  const all = [airport.depot, airport.pier, airport.hospital, ...airport.stops, ...airport.far,
     ...airport.places.map((p) => p.position), ...airport.neighbours, ...airport.doors];
   for (const p of all) {
     assert.ok(p.x > 1585 && p.x < 1758 && p.y > -2336 && p.y < -2239 && p.z > 13 && p.z < 14, JSON.stringify(p));
   }
-  assert.ok(apart(city.warehouse, airport.warehouse) > 500);
+  assert.ok(apart(city.pier, airport.pier) > 500);
   assert.deepEqual(read({ AIRPORT_TEST: 'true', RP_ENV: 'production' }), airport);
   assert.deepEqual(read({ RP_ENV: 'production' }), city);
 });
@@ -45,7 +44,7 @@ test('with the test on, every place is at the airport, in production too; off, t
 test('there is a door to every interior', () => assert.deepEqual(airport.inside, airport.interiors));
 
 test('nothing takes the F key from something else', () => {
-  const spots = [airport.depot, airport.warehouse, ...airport.places.map((p) => p.position)];
+  const spots = [airport.depot, ...airport.places.map((p) => p.position)];
   for (const [i, door] of airport.doors.entries()) {
     for (const other of airport.doors.slice(i + 1)) assert.ok(apart(door, other) > 2 * DOOR_REACH, door.name);
     for (const spot of spots) assert.ok(apart(door, spot) > 3 + DOOR_REACH, door.name);
@@ -80,8 +79,6 @@ test('the game server has the same numbers', () => {
     return { x, y, z };
   };
   const number = (name) => parseFloat(source.match(new RegExp(`${name} = ([\\d.]+)f`))[1]);
-  assert.deepEqual(point('kCityWarehouse'), city.warehouse);
-  assert.deepEqual(point('kTestWarehouse'), airport.warehouse);
   assert.deepEqual(point('kCityPier'), city.pier);
   assert.deepEqual(point('kTestPier'), airport.pier);
   assert.equal(number('kCityPierRadius'), city.pierRadius);

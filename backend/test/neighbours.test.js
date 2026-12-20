@@ -67,14 +67,14 @@ test('they ask for the errand, follow it up and thank for it', { skip }, async (
   const ask = await call(board, 'Talk', { ...me, neighbour: 'chucho', at: at(chucho) });
   assert.ok(ask.errandLines.includes(require('../dist/errands/errands.rules').errandOf('chucho_tres').asks));
   assert.equal(ask.skin, 29);
-  assert.equal(ask.errand.title, 'Tres direcciones');
+  assert.equal(ask.errand.title, 'Doble viaje');
   assert.equal(Number(ask.errand.pay), 130);
-  assert.equal(ask.markName, 'Central de reparto');
+  assert.equal(ask.markName, 'Central de trabajo');
   assert.ok(ask.mark.x !== 0);
 
-  await sql("INSERT INTO facts (character_id, kind, amount) VALUES ($1, 'delivery', 1)", [me.characterId]);
+  await sql("INSERT INTO facts (character_id, kind, amount) VALUES ($1, 'truck', 1)", [me.characterId]);
   const going = await call(board, 'Talk', { ...me, neighbour: 'chucho', at: at(chucho) });
-  assert.ok(going.errandLines.some((l) => /Reparte 3 paquetes/i.test(l)), 'speaks of what is left');
+  assert.ok(going.errandLines.some((l) => /Haz 2 viajes de camión/i.test(l)), 'speaks of what is left');
 
   const other = await call(board, 'Talk', { ...me, neighbour: 'ivan', at: at(N.neighbourOf('ivan')) });
   assert.ok(other.errandLines.some((l) => /Hoy no tengo nada/.test(l)));

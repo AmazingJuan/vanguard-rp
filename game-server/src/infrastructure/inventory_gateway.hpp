@@ -23,6 +23,7 @@ struct ItemResult {
     std::string itemName;
     int skin = 0;  // to put on, when not zero
     rp::common::Progress progress;  // levels gained, errands done
+    int handModel = 0;  // what is in the hand now
 };
 
 struct Shop {
@@ -36,10 +37,9 @@ struct Shop {
 class InventoryGateway {
 public:
     explicit InventoryGateway(const Rpc& rpc);
-    std::vector<rp::domain::Item> inventory(const rp::domain::Credentials& who,
-                                            const std::string& characterId);
+    rp::domain::Bag inventory(const rp::domain::Credentials& who, const std::string& characterId);
     ItemResult use(const rp::domain::Credentials& who, const std::string& characterId,
-                   const std::string& item);
+                   const std::string& item, float health, float armour);
     ItemResult give(const rp::domain::Credentials& who, const std::string& characterId,
                     const std::string& item, const std::string& targetId);
     ItemResult drop(const rp::domain::Credentials& who, const std::string& characterId,
@@ -71,13 +71,13 @@ private:
         rpc_.call(*stub_, method, request, r);
         return {r.status() == rp::common::STATUS_CODE_OK, r.message(), r.heal(), r.armor(), r.cash(),
                 r.ground_changed(), r.item_name(), r.skin(),
-                r.progress()};
+                r.progress(), r.hand_model()};
     }
 
     template <typename List>
     static std::vector<rp::domain::Item> items(const List& list) {
         std::vector<rp::domain::Item> out;
-        for (const auto& i : list) out.push_back({i.key(), i.name(), i.quantity(), i.usable(), i.price(), i.model()});
+        for (const auto& i : list) out.push_back({i.key(), i.name(), i.quantity(), i.usable(), i.price(), i.model(), 1.0f, 1, i.held()});
         return out;
     }
 

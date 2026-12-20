@@ -1,8 +1,7 @@
 // Load on the backend as the game server would put it there: PLAYERS people playing for
 // MINUTES. It creates real accounts, so point it at a throwaway environment (infra/load-test.sh).
-const { auth, characters, economy, inventory, jobs, supply, ops, call, player } = require('../test/support');
+const { auth, characters, economy, inventory, work, ops, call, player } = require('../test/support');
 const { DEPOT } = require('../dist/jobs/job.rules');
-const { WAREHOUSE } = require('../dist/supply/supply.rules');
 
 const PLAYERS = Number(process.env.PLAYERS ?? 50);
 const MINUTES = Number(process.env.MINUTES ?? 1);
@@ -30,10 +29,9 @@ const actions = [
   (me) => timed(characters, 'SaveCharacterState', { ...me, health: 90, armor: 0, transform: { position: DEPOT } }),
   (me) => timed(economy, 'GetBalance', me),
   (me) => timed(inventory, 'GetInventory', me),
-  (me) => timed(supply, 'Harvest', { ...me, at: WAREHOUSE }),
   async (me) => {
-    await timed(jobs, 'StartDelivery', { ...me, at: DEPOT });
-    await timed(jobs, 'CancelDelivery', { ...me, at: DEPOT });
+    await timed(work, 'Start', { ...me, at: DEPOT, kind: 'bus' });
+    await timed(work, 'Leave', me);
   },
   (me) => timed(auth, 'Heartbeat', { sessions: [{ accountId: me.accountId, sessionToken: me.sessionToken }] }),
 ];

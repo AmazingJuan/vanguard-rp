@@ -1,7 +1,12 @@
-import { PoolClient } from 'pg';
+import { PoolClient, QueryResultRow } from 'pg';
 import { Rejected } from '../common/rejected';
 import { Status } from '../common/status';
-import { ItemType, itemType } from './items';
+import { BAG_SLOTS, fitsPocket, ItemType, itemType, slotsUsed } from './items';
+
+/// The database, inside a transaction or not.
+interface Reader {
+  query<T extends QueryResultRow>(text: string, params?: unknown[]): Promise<{ rows: T[] }>;
+}
 
 /// Changes to what a character carries. Lock the character first (lockPockets):
 /// it is what keeps two requests from using or receiving the same thing.
@@ -17,8 +22,16 @@ export function known(key: string): ItemType {
   return type;
 }
 
-export async function add(client: PoolClient, characterId: string, key: string, full = 'No te cabe más') {
+export async function add(client: PoolClient, characterId: string, key: string, full = 'No te cabe más', noRoom = 'Tu mochila está llena') {
   const type = known(key);
+  const carried = await client.query<{ item: string }>('SELECT item FROM inventory_items WHERE character_id = $1', [characterId]);
+  const keys = carried.rows.map((r) => r.item);
+  // Who carried more than fits before there were slots keeps it all, but takes no more kinds.
+  if (!keys.includes(key) && slotsUsed([...keys, key]) > Math.max(BAG_SLOTS, slotsUsed(keys))) {
+    throw new Rejected(Status.VALIDATION_ERROR, noRoom);
+  }
+  const bulky = !fitsPocket(type);
+  if (bulky && (await heldBy(client, characterId))) throw new Rejected(Status.VALIDATION_ERROR, 'Necesitas las manos libres');
   const res = await client.query(
     `INSERT INTO inventory_items (character_id, item, quantity) VALUES ($1, $2, 1)
      ON CONFLICT (character_id, item) DO UPDATE SET quantity = inventory_items.quantity + 1
@@ -26,6 +39,7 @@ export async function add(client: PoolClient, characterId: string, key: string, 
     [characterId, key, type.max],
   );
   if (res.rowCount === 0) throw new Rejected(Status.VALIDATION_ERROR, full);
+  if (bulky) await hold(client, characterId, key);
 }
 
 export async function remove(client: PoolClient, characterId: string, key: string) {
@@ -41,4 +55,49 @@ export async function remove(client: PoolClient, characterId: string, key: strin
       : 'DELETE FROM inventory_items WHERE character_id = $1 AND item = $2',
     [characterId, key],
   );
+}
+
+/// The thing in the hand, if any.
+export async function heldBy(db: Reader, characterId: string): Promise<string | undefined> {
+  const res = await db.query<{ item: string }>('SELECT item FROM held_items WHERE character_id = $1', [characterId]);
+  return res.rows[0]?.item;
+}
+
+/// How what is in the hand looks; 0 with nothing in it.
+export async function handModel(db: Reader, characterId: string): Promise<number> {
+  return itemType((await heldBy(db, characterId)) ?? '')?.model ?? 0;
+}
+
+async function hold(client: PoolClient, characterId: string, key: string) {
+  await client.query(
+    `INSERT INTO held_items (character_id, item) VALUES ($1, $2)
+     ON CONFLICT (character_id) DO UPDATE SET item = EXCLUDED.item`,
+    [characterId, key],
+  );
+}
+
+/// Takes something they carry to the hand, in place of what was there. Does nothing if it already is.
+export async function equip(client: PoolClient, characterId: string, key: string, missing?: string) {
+  const type = known(key);
+  const has = await client.query('SELECT 1 FROM inventory_items WHERE character_id = $1 AND item = $2', [characterId, key]);
+  if (!has.rows[0]) throw new Rejected(Status.NOT_FOUND, missing ?? `No tienes ${type.name.toLowerCase()}`);
+  const held = await heldBy(client, characterId);
+  if (held === key) return;
+  if (held) requirePocket(held);
+  await hold(client, characterId, key);
+}
+
+/// Takes something from the bag to the hand, or puts it back if it was already there.
+export async function toggleHand(client: PoolClient, characterId: string, key: string) {
+  if ((await heldBy(client, characterId)) !== key) return equip(client, characterId, key);
+  requirePocket(key);
+  await client.query('DELETE FROM held_items WHERE character_id = $1', [characterId]);
+}
+
+/// What is in the hand can go back to the bag.
+function requirePocket(key: string) {
+  const type = itemType(key);
+  if (type && !fitsPocket(type)) {
+    throw new Rejected(Status.VALIDATION_ERROR, `${type.name}: no cabe en la mochila, suéltalo antes`);
+  }
 }
