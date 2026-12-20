@@ -4,6 +4,7 @@
 
 #include <Server/Components/Dialogs/dialogs.hpp>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -45,8 +46,13 @@ public:
     /// Whether a question or one of our windows is up for this player.
     /// Asks the server which dialog is up: ours may have been replaced by another one unanswered.
     bool isOpen(IPlayer& player) const;
+    /// Choosing closes it, unless it has a name to `stay` under: then it remains, and calling this again with the
+    /// same name changes its rows where they are.
     void list(IPlayer& player, const std::string& title, const std::vector<std::string>& rows,
-              Handler onChoose);
+              Handler onChoose, const std::string& stay = {});
+    /// Whether the list that stays under that name is still up; and taking it down.
+    bool staying(IPlayer& player, const std::string& name) const;
+    void finish(IPlayer& player, const std::string& name);
     void input(IPlayer& player, const std::string& title, const std::string& body, Handler onAccept);
 
     /// A yes or no question; `onYes` runs only on yes.
@@ -63,6 +69,13 @@ private:
         std::string title;
         std::vector<std::string> rows;
         Handler onChoose;
+        std::string stay;
+    };
+
+    struct Staying {
+        std::string name;
+        std::size_t page;
+        std::uint64_t serial;  // of the window
     };
 
     /// A column in the middle of the screen.
@@ -83,6 +96,7 @@ private:
     IDialogsComponent*& component_;  // cleared by the component if it goes away
     Panels& panels_;
     std::unordered_map<int, Open> open_;
+    std::unordered_map<int, Staying> staying_;
     int next_ = 0;
 };
 
