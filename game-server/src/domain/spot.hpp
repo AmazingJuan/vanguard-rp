@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "domain/theme.hpp"
 
@@ -40,6 +41,22 @@ inline bool within(const SpotShape& s, const Where& at) {
 inline float distanceTo(const SpotShape& s, const Where& at) {
     const float dx = at.x - s.x, dy = at.y - s.y, dz = at.z - s.z;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+/// For each marker wanted now, which of those already up is the same one, or -1 to put it up. Each is used once.
+/// What stays must not be touched: taking a marker down and up again makes it blink on every screen.
+inline std::vector<int> markersKept(const std::vector<std::string>& up, const std::vector<std::string>& wanted) {
+    std::vector<bool> used(up.size(), false);
+    std::vector<int> out;
+    for (const auto& key : wanted) {
+        int found = -1;
+        for (std::size_t i = 0; i < up.size() && found < 0; ++i) {
+            if (!used[i] && up[i] == key) found = static_cast<int>(i);
+        }
+        if (found >= 0) used[found] = true;
+        out.push_back(found);
+    }
+    return out;
 }
 
 /// The floating text of a place: its name and one line of what it does.

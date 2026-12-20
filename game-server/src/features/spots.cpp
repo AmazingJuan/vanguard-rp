@@ -47,27 +47,49 @@ bool Spots::busy(IPlayer& player) {
     return false;
 }
 
+std::string Spots::keyOf(const Def& def) {
+    std::string key = def.label;
+    for (const float part : {def.position.x, def.position.y, def.position.z, def.labelRange}) {
+        key += '|' + std::to_string(part);
+    }
+    return key + '|' + std::to_string(def.world) + '|' + std::to_string(def.model);
+}
+
+Spots::Marker Spots::putUp(const Def& def) {
+    Marker marker{keyOf(def)};
+    // Type 1 shows the model and nothing happens on touching it. Not "static":
+    // open.mp never releases static pickups.
+    if (IPickup* p = pickups_->create(def.model, 1, def.position, def.world, false)) marker.pickup = p->getID();
+    const auto text = rp::domain::utf8ToClient(def.label);
+    if (ITextLabel* l = labels_->create(StringView(text.data(), text.size()), Colour::White(),
+                                        {def.position.x, def.position.y, def.position.z + 0.6f},
+                                        def.labelRange, def.world, true)) {
+        marker.label = l->getID();
+    }
+    return marker;
+}
+
 void Spots::build() {
     for (auto& [name, group] : groups_) {
         if (!group.dirty || !pickups_ || !labels_) continue;
         group.dirty = false;
-        for (int id : group.pickups) pickups_->release(id);
-        for (int id : group.labels) labels_->release(id);
-        group.pickups.clear();
-        group.labels.clear();
-        for (const auto& def : group.defs) {
-            // Type 1 shows the model and nothing happens on touching it. Not "static":
-            // open.mp never releases static pickups.
-            if (IPickup* p = pickups_->create(def.model, 1, def.position, def.world, false)) {
-                group.pickups.push_back(p->getID());
-            }
-            const auto text = rp::domain::utf8ToClient(def.label);
-            if (ITextLabel* l = labels_->create(StringView(text.data(), text.size()), Colour::White(),
-                                                {def.position.x, def.position.y, def.position.z + 0.6f},
-                                                def.labelRange, def.world, true)) {
-                group.labels.push_back(l->getID());
-            }
+        std::vector<std::string> up, wanted;
+        for (const auto& marker : group.markers) up.push_back(marker.key);
+        for (const auto& def : group.defs) wanted.push_back(keyOf(def));
+        const auto kept = rp::domain::markersKept(up, wanted);
+
+        std::vector<bool> stays(up.size(), false);
+        for (const int i : kept) if (i >= 0) stays[i] = true;
+        for (std::size_t i = 0; i < up.size(); ++i) {
+            if (stays[i]) continue;
+            if (group.markers[i].pickup >= 0) pickups_->release(group.markers[i].pickup);
+            if (group.markers[i].label >= 0) labels_->release(group.markers[i].label);
         }
+        std::vector<Marker> markers;
+        for (std::size_t i = 0; i < kept.size(); ++i) {
+            markers.push_back(kept[i] >= 0 ? group.markers[kept[i]] : putUp(group.defs[i]));
+        }
+        group.markers = std::move(markers);
     }
 }
 

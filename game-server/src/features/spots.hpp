@@ -53,9 +53,16 @@ public:
     void onTick(TimePoint) override { build(); }
 
 private:
+    /// What is in the world for a spot; -1 for what could not be made.
+    struct Marker {
+        std::string key;  // everything that is seen of it
+        int pickup = -1;
+        int label = -1;
+    };
+
     struct Group {
         std::vector<Def> defs;
-        std::vector<int> pickups, labels;
+        std::vector<Marker> markers;
         bool dirty = false;
     };
 
@@ -63,7 +70,10 @@ private:
     static rp::domain::SpotShape shapeOf(const Def& def);
     bool busy(IPlayer& player);
 
-    /// Puts up the markers of the groups that changed.
+    static std::string keyOf(const Def& def);
+    Marker putUp(const Def& def);
+
+    /// Puts up the markers that are new in the groups that changed, and takes down those that are gone.
     void build();
 
     PlayerTasks& tasks_;

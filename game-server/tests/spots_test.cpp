@@ -25,6 +25,14 @@ TEST(Spots, TheActionIsOfferedOnlyInsideItsRadius) {
     EXPECT_FLOAT_EQ(distanceTo(spot, at(1.5f)), 1.5f);
 }
 
+TEST(Spots, OnlyTheMarkersThatChangedAreTouched) {
+    using Kept = std::vector<int>;
+    EXPECT_EQ(markersKept({"a", "b", "c"}, {"a", "c"}), (Kept{0, 2})) << "picking one up leaves the others";
+    EXPECT_EQ(markersKept({"a"}, {"new", "a"}), (Kept{-1, 0}));
+    EXPECT_EQ(markersKept({"a", "a"}, {"a", "a", "a"}), (Kept{0, 1, -1})) << "two equal things are two markers";
+    EXPECT_EQ(markersKept({"a"}, {}), Kept{});
+}
+
 TEST(Spots, EachWorldHasItsOwnCounterAndAnyWorldMatchesAll) {
     const SpotShape mine{0, 0, 0, 17, 1001, 1.8f};
     EXPECT_TRUE(within(mine, at(1.0f, 0, 17, 1001)));
