@@ -86,6 +86,9 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
   - [ ] Mochila: las 10 fichas, nombres y «EN MANO» se leen bien; el clic responde en toda la ficha, también sobre el
         nombre; la caña y el pescado se ven bien colocados en la mano (si no, ajustar `Hand::draw`), desaparecen al
         subir a un vehículo y vuelven al bajar, al reaparecer y al reconectar.
+  - [ ] Recarga: el contador incluye desde el principio los cargadores de la mochila; al vaciar uno, el juego recarga con el arma en la mano y la mochila tiene uno menos; soltar un cargador lo baja
+  - [ ] Cajas: `/armas` las crea llenas o vacías; F abre la del suelo; sacar, meter y «Cargar en brazos»; con ella no se
+        dispara, corre ni conduce; F la deja; cae al subir a un vehículo, morir o desconectarse, con todo dentro
   - [ ] Armas: `/armas` crea; clic en el arma la saca y la guarda; la rueda cambia entre corta, larga y puños; la larga se ve
         bien en la espalda (si no, `Weapons::showBack`); las balas de la ficha bajan al disparar y se conservan al
         reconectar; al morir cae la que estaba fuera; nadie es expulsado por el anticheat con un arma legítima; los
