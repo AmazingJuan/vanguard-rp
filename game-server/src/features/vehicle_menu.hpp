@@ -24,6 +24,7 @@ namespace rp::features {
 class Dialogs;
 class Gps;
 class Hand;
+class Weapons;
 class Hud;
 class PersonalWindow;
 class PlayerTasks;
@@ -36,7 +37,8 @@ class Vehicles;
 class VehicleMenu final : public Feature {
 public:
     VehicleMenu(PlayerTasks& tasks, rp::infrastructure::VehicleGateway& gateway, Vehicles& vehicles, Spots& spots,
-                Dialogs& dialogs, Hud& hud, Gps& gps, RoleplayChat& chat, PersonalWindow& personal, Hand& hand);
+                Dialogs& dialogs, Hud& hud, Gps& gps, RoleplayChat& chat, PersonalWindow& personal, Hand& hand,
+                Weapons& weapons);
     void attach() override;
 
     /// The places go up once the backend has said where they are.
@@ -101,6 +103,7 @@ private:
     RoleplayChat& chat_;
     PersonalWindow& personal_;
     Hand& hand_;
+    Weapons& weapons_;
     bool signed_ = false;
 };
 

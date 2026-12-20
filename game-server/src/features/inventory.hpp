@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -32,13 +33,14 @@ class PlayerTasks;
 class Respawn;
 class RoleplayChat;
 class Spots;
+class Weapons;
 
 /// The bag section of the personal window (N key), things lying around and the shops behind some doors (their counters are spots).
 class Inventory final : public Feature, public PlayerChangeEventHandler, public PlayerTextEventHandler {
 public:
     Inventory(PlayerTasks& tasks, rp::infrastructure::InventoryGateway& inventory, Spots& spots, Dialogs& dialogs,
               Panels& panels, Interaction& interaction, Hud& hud, Doors& doors, Respawn& respawn, RoleplayChat& chat,
-              PersonalWindow& personal, Hand& hand);
+              PersonalWindow& personal, Hand& hand, Weapons& weapons);
     void attach() override;
     void detach() override;
 
@@ -73,6 +75,8 @@ private:
     void give(IPlayer& player, rp::core::SessionTicket ticket, const std::string& key, const Neighbour& other,
               std::size_t page);
     void drop(IPlayer& player, rp::core::SessionTicket ticket, const std::string& key, std::size_t page);
+    /// What to run before moving this item: the bullets spent are written down first.
+    std::function<void()> before(IPlayer& player, rp::core::SessionTicket ticket, const std::string& key);
     void pickUp(IPlayer& player, rp::core::SessionTicket ticket, int groundId);
     void openShop(rp::core::SessionTicket ticket, int doorId, bool selling = false, int chosen = 0);
     void showShop(IPlayer& player, int doorId, rp::infrastructure::Shop shop, bool selling, int chosen);
@@ -98,6 +102,7 @@ private:
     RoleplayChat& chat_;
     PersonalWindow& personal_;
     Hand& hand_;
+    Weapons& weapons_;
     std::vector<rp::domain::GroundItem> ground_;
     unsigned shopsSeen_ = 0;
     TimePoint nextRefresh_{};

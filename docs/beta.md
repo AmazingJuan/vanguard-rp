@@ -86,6 +86,10 @@ Mensaje para `#reglas` (las mismas que `/reglas` en el juego):
   - [ ] Mochila: las 10 fichas, nombres y «EN MANO» se leen bien; el clic responde en toda la ficha, también sobre el
         nombre; la caña y el pescado se ven bien colocados en la mano (si no, ajustar `Hand::draw`), desaparecen al
         subir a un vehículo y vuelven al bajar, al reaparecer y al reconectar.
+  - [ ] Armas: `/armas` crea; clic en el arma la saca y la guarda; la rueda cambia entre corta, larga y puños; la larga se ve
+        bien en la espalda (si no, `Weapons::showBack`); las balas de la ficha bajan al disparar y se conservan al
+        reconectar; al morir cae la que estaba fuera; nadie es expulsado por el anticheat con un arma legítima; los
+        iconos de los cargadores (modelos 19995 y 19832, de memoria) se reconocen.
   - [ ] Ficha del vehículo (N al volante o junto a uno): un clic apaga el motor al volante y abre los seguros a pie;
         lo imposible sale en gris y al tocarlo dice por qué; se actualiza tras cada acción; un ajeno solo enseña
         modelo y «Cerrado, no es tuyo»; cerrar desde dentro no echa a nadie. Ver en cliente: que conducir con el

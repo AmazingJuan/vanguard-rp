@@ -1,14 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { PoolClient } from 'pg';
-import { Caller, CallerService } from '../auth/caller.service';
+import { Caller, CallerService, Character } from '../auth/caller.service';
 import { Rejected, refusal } from '../common/rejected';
 import { Status } from '../common/status';
 import { charge, lockBalances, reward } from '../economy/ledger';
 import { record } from '../facts/facts';
 import { DatabaseService } from '../infrastructure/database.service';
 import { CLOTHES_SHOP, OUTFIT_PREFIX, OUTFITS, outfitOf } from './clothes';
-import { BAG_SLOTS, FOOD, GROUND_TTL_MINUTES, isFish, itemType, shopOf, slotsUsed } from './items';
+import { carriedWeapons, draw, makeWeapon, RoundsLeft, saveRounds, useMagazine } from './armoury';
+import { BAG_SLOTS, FOOD, groundMinutes, isFish, isMagazine, itemType, shopOf, slotsUsed } from './items';
 import { add, handModel, heldBy, known, lockPockets, remove, toggleHand } from './pockets';
+import { CREATE_LEVEL, MAGAZINES, WEAPONS } from './weapons.rules';
 
 export interface ItemRequest extends Caller {
   item: string;
@@ -46,10 +48,71 @@ export class InventoryService {
     }
   }
 
-  /// One click: what can be consumed is, and anything else goes to the hand or back to the bag.
+  /// The weapons someone carries, after writing down the bullets the game saw them spend.
+  async syncWeapons(req: Caller & { left?: RoundsLeft[] }) {
+    try {
+      const who = await this.callers.require(req);
+      const weapons = await this.db.withTransaction(async (client) => {
+        await lockPockets(client, [who.id]);
+        await saveRounds(client, who.id, req.left ?? []);
+        return carriedWeapons(client, who.id);
+      });
+      return {
+        status: Status.OK,
+        weapons: weapons.map(({ item, rounds, loads, type }) => ({
+          key: item,
+          name: type.name,
+          gameId: type.gameId,
+          model: type.model,
+          long: type.long,
+          rounds,
+          loads,
+          magazine: MAGAZINES[type.magazine].rounds,
+        })),
+      };
+    } catch (err) {
+      return refusal(err);
+    }
+  }
+
+  /// What the staff can make out of nothing.
+  async creatable(req: Caller) {
+    try {
+      this.requireStaff(await this.callers.require(req));
+      return {
+        status: Status.OK,
+        items: [...Object.entries(WEAPONS), ...Object.entries(MAGAZINES)].map(([key, { name, model }]) => ({ key, name, model })),
+      };
+    } catch (err) {
+      return refusal(err);
+    }
+  }
+
+  /// It goes to their own bag, and the record keeps who made it.
+  create(req: ItemRequest) {
+    return this.change(req, [], async (client, me, who) => {
+      this.requireStaff(who);
+      const key = isMagazine(req.item) ? req.item : await makeWeapon(client, req.item, me);
+      await add(client, me, key);
+      await client.query(
+        `INSERT INTO audit_logs (event_type, actor_character_id, target_character_id, metadata)
+         VALUES ('ADMIN_CREATE_ITEM', $1, $1, $2)`,
+        [me, JSON.stringify({ item: key })],
+      );
+      return { itemName: known(key).name };
+    });
+  }
+
+  private requireStaff(who: Character) {
+    if (who.staffLevel < CREATE_LEVEL) throw new Rejected(Status.FORBIDDEN, 'No tienes permiso');
+  }
+
+  /// One click: what can be consumed is, a weapon is drawn, a magazine goes in its weapon, and anything else goes to the hand or back to the bag.
   use(req: ItemRequest) {
     return this.change(req, [], async (client, me) => {
       const type = known(req.item);
+      if (type.weapon) return { itemName: await draw(client, me, req.item), handModel: 0 };
+      if (isMagazine(req.item)) return { itemName: await useMagazine(client, me, req.item) };
       if (!type.heal && !type.armor) {
         await toggleHand(client, me, req.item);
         return { itemName: type.name };
@@ -79,8 +142,9 @@ export class InventoryService {
       if (!at) throw new Rejected(Status.VALIDATION_ERROR, 'Falta el sitio');
       await remove(client, me, req.item);
       await client.query(
-        `INSERT INTO ground_items (item, x, y, z, interior, virtual_world) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [req.item, at.x, at.y, at.z, req.at?.interior ?? 0, req.at?.virtualWorld ?? 0],
+        `INSERT INTO ground_items (item, x, y, z, interior, virtual_world, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW() + make_interval(mins => $7))`,
+        [req.item, at.x, at.y, at.z, req.at?.interior ?? 0, req.at?.virtualWorld ?? 0, groundMinutes(req.item)],
       );
       return { groundChanged: true, itemName: known(req.item).name };
     });
@@ -90,9 +154,8 @@ export class InventoryService {
     return this.change(req, [], async (client, me) => {
       // Deleting it is what claims it: only one of two people gets the row.
       const res = await client.query<{ item: string }>(
-        `DELETE FROM ground_items
-         WHERE id = $1 AND dropped_at > NOW() - make_interval(mins => $2) RETURNING item`,
-        [req.groundId, GROUND_TTL_MINUTES],
+        'DELETE FROM ground_items WHERE id = $1 AND expires_at > NOW() RETURNING item',
+        [req.groundId],
       );
       if (!res.rows[0]) throw new Rejected(Status.NOT_FOUND, 'Ya no está');
       await add(client, me, res.rows[0].item);
@@ -101,9 +164,7 @@ export class InventoryService {
   }
 
   async ground() {
-    await this.db.query('DELETE FROM ground_items WHERE dropped_at <= NOW() - make_interval(mins => $1)', [
-      GROUND_TTL_MINUTES,
-    ]);
+    await this.db.query('DELETE FROM ground_items WHERE expires_at <= NOW()');
     const res = await this.db.query<{
       id: number; item: string; x: number; y: number; z: number; interior: number; virtual_world: number;
     }>('SELECT * FROM ground_items ORDER BY id');
@@ -165,14 +226,14 @@ export class InventoryService {
   private async change(
     req: Caller,
     others: string[],
-    work: (client: PoolClient, characterId: string) => Promise<object>,
+    work: (client: PoolClient, characterId: string, who: Character) => Promise<object>,
   ) {
     try {
       const who = await this.callers.require(req);
       const targets = (await Promise.all(others.map((id) => this.callers.find(id)))).flatMap((c) => c?.id ?? []);
       return await this.db.withTransaction(async (client) => {
         await lockPockets(client, [who.id, ...targets]);
-        const result = await work(client, who.id);
+        const result = await work(client, who.id, who);
         const { cash } = await lockBalances(client, who.id);
         return { status: Status.OK, message: '', cash, handModel: await handModel(client, who.id), ...result };
       });

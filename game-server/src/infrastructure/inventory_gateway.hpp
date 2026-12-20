@@ -7,6 +7,7 @@
 #include "domain/character.hpp"
 #include "domain/door.hpp"
 #include "domain/item.hpp"
+#include "domain/weapon.hpp"
 #include "inventory/inventory.grpc.pb.h"
 
 namespace rp::infrastructure {
@@ -49,6 +50,13 @@ public:
     Shop shop(const rp::domain::Credentials& who, const std::string& characterId, int doorId);
     ItemResult trade(bool buying, const rp::domain::Credentials& who, const std::string& characterId,
                      int doorId, const std::string& item);
+
+    /// Writes down the bullets left and returns what they carry.
+    std::vector<rp::domain::Weapon> syncWeapons(const rp::domain::Credentials& who, const std::string& characterId,
+                                                const std::vector<rp::domain::Weapon>& left);
+    /// What the staff can make (in `forSale`), or why not.
+    Shop creatable(const rp::domain::Credentials& who, const std::string& characterId);
+    ItemResult create(const rp::domain::Credentials& who, const std::string& characterId, const std::string& item);
 
 private:
     using Stub = rp::inventory::InventoryService::Stub;

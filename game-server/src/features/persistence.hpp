@@ -3,7 +3,9 @@
 #include <sdk.hpp>
 
 #include <chrono>
+#include <functional>
 #include <optional>
+#include <utility>
 
 #include "character/character.pb.h"
 #include "core/session_registry.hpp"
@@ -33,6 +35,12 @@ public:
     void onTick(TimePoint now) override;
     void onLeave(IPlayer& player, const rp::core::PlayerSession& session) override;
 
+    /// Something else to save when they leave, while their session is still good. `what` is asked on the main
+    /// thread; what it returns runs off it.
+    void alsoSave(std::function<std::function<void()>(IPlayer&, const rp::core::PlayerSession&)> what) {
+        also_ = std::move(what);
+    }
+
 private:
     static constexpr std::chrono::seconds kSaveEvery{30};
 
@@ -48,6 +56,7 @@ private:
     rp::infrastructure::AccountGateway& accounts_;
     rp::infrastructure::CharacterGateway& characters_;
     TimePoint lastSave_{};
+    std::function<std::function<void()>(IPlayer&, const rp::core::PlayerSession&)> also_;
 };
 
 }  // namespace rp::features

@@ -115,7 +115,7 @@ test('ten different things fill the bag, and all the fish is one of them', { ski
   const me = await player();
   assert.equal(slotsUsed(['fish', 'big_fish', 'fish_dorado_l', 'soda', 'gone']), 2);
   const doorId = await newShop();
-  const kinds = Object.keys(ITEMS).filter((k) => !k.startsWith('fish') && k !== 'big_fish');
+  const kinds = Object.keys(ITEMS).filter((k) => !k.startsWith('fish') && k !== 'big_fish' && !k.startsWith('mag_'));
   for (const key of kinds.filter((k) => k !== 'soda')) await put(me, key);
   await put(me, 'fish');
   await put(me, 'fish_dorado_l');

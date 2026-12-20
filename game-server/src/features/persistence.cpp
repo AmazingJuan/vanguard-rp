@@ -39,7 +39,13 @@ void Persistence::onLeave(IPlayer& player, const rp::core::PlayerSession& sessio
     // One job, so the save happens while the session is still valid.
     tasks_.io.dispatch(
         [this, who = credentials(session), character = session.characterId(),
-         state = snapshot(player, session)] {
+         state = snapshot(player, session),
+         also = also_ && !session.characterId().empty() ? also_(player, session) : std::function<void()>()] {
+            try {
+                if (also) also();
+            } catch (const std::exception&) {
+                // The character is worth saving even when this was not possible.
+            }
             if (state) characters_.saveCharacter(who, character, *state);
             accounts_.logout(who.accountId, who.token);
         },

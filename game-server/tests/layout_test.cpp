@@ -216,6 +216,12 @@ TEST(Bag, TheCornerOfACardSaysHowManyAndWhatIsInTheHand) {
     EXPECT_EQ(rp::domain::bagCaption(item), "EN MANO x3");
     item.held = false;
     EXPECT_EQ(rp::domain::bagCaption(item), "x3");
+    item = {};
+    item.quantity = 1;
+    item.held = true;
+    item.detail = "150 balas";
+    EXPECT_EQ(rp::domain::bagCaption(item), "EN MANO 150 balas");
+    EXPECT_LE(textWidth(rp::domain::bagCaption(item).size(), 0.9f), bagCard(0).w - 4.0f);
 }
 
 TEST(Layout, TheBoardKeepsInsideTheSharedFrame) {

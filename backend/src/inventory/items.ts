@@ -1,4 +1,5 @@
 import { isSpeciesItem, itemTypes } from '../jobs/species.rules';
+import { MAGAZINES, Weapon, weaponOf } from './weapons.rules';
 
 /// The catalogue: what exists, how much fits in a pocket and what it does.
 export interface ItemType {
@@ -8,6 +9,7 @@ export interface ItemType {
   heal?: number;
   armor?: number;
   size?: number; // 1 when not said; above POCKET_SIZE it is only carried in the hands
+  weapon?: Weapon; // one of a kind, with its serial number in the key
   spared?: boolean; // not spent on someone who would get nothing from it
 }
 
@@ -39,10 +41,16 @@ export const ITEMS: Record<string, ItemType> = {
   big_fish: { name: 'Pez grande', max: 10, model: 1604 },
   // One item per species and size (see jobs/species.rules.ts): they stack by what they are worth.
   ...fishItems.items,
+  ...Object.fromEntries(Object.entries(MAGAZINES).map(([key, { name, model }]) => [key, { name, model, max: 5 }])),
 };
 
-export const itemType = (key: string): ItemType | undefined =>
-  Object.hasOwn(ITEMS, key) ? ITEMS[key] : undefined;
+export const isMagazine = (key: string) => Object.hasOwn(MAGAZINES, key);
+
+export function itemType(key: string): ItemType | undefined {
+  if (Object.hasOwn(ITEMS, key)) return ITEMS[key];
+  const weapon = weaponOf(key);
+  return weapon && { name: weapon.name, model: weapon.model, max: 1, size: 2, weapon };
+}
 
 interface Shop {
   sells: Record<string, number>; // item -> price
@@ -66,5 +74,6 @@ export const SHOPS: Record<string, Shop> = {
 export const shopOf = (interior: string): Shop | undefined =>
   Object.hasOwn(SHOPS, interior) ? SHOPS[interior] : undefined;
 
-/// How long a dropped item stays in the world.
-export const GROUND_TTL_MINUTES = 60;
+/// How long a dropped thing stays in the world, in minutes. Each one is a marker every client is
+/// told about, and there is room for about a thousand: nothing may lie there for ever.
+export const groundMinutes = (key: string) => (itemType(key)?.weapon || isMagazine(key) ? 24 * 60 : 60);

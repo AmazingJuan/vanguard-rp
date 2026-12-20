@@ -4,6 +4,7 @@
 #include "features/dialogs.hpp"
 #include "features/gps.hpp"
 #include "features/hand.hpp"
+#include "features/weapons.hpp"
 #include "features/hud.hpp"
 #include "features/item_grid.hpp"
 #include "features/personal_window.hpp"
@@ -17,9 +18,10 @@
 namespace rp::features {
 
 VehicleMenu::VehicleMenu(PlayerTasks& tasks, rp::infrastructure::VehicleGateway& gateway, Vehicles& vehicles, Spots& spots,
-                         Dialogs& dialogs, Hud& hud, Gps& gps, RoleplayChat& chat, PersonalWindow& personal, Hand& hand)
+                         Dialogs& dialogs, Hud& hud, Gps& gps, RoleplayChat& chat, PersonalWindow& personal, Hand& hand,
+                         Weapons& weapons)
     : tasks_(tasks), gateway_(gateway), vehicles_(vehicles), spots_(spots), dialogs_(dialogs), hud_(hud),
-      gps_(gps), chat_(chat), personal_(personal), hand_(hand) {}
+      gps_(gps), chat_(chat), personal_(personal), hand_(hand), weapons_(weapons) {}
 
 void VehicleMenu::attach() {
     // The N key lands here at a vehicle's wheel or next to one; far from all of them it opens the bag.
@@ -455,9 +457,15 @@ void VehicleMenu::trunk(IPlayer& player, rp::core::SessionTicket ticket, int id,
 
 void VehicleMenu::move(IPlayer& player, rp::core::SessionTicket ticket, int id, const std::string& item, bool intoTrunk) {
     tasks_.run(ticket,
-        [this, t = target(player, ticket, id), item, intoTrunk] { return gateway_.moveTrunk(t, item, intoTrunk); },
-        [this, id](IPlayer& p, rp::core::SessionTicket t, rp::vehicles::VehicleResult result) {
+        // The bullets spent are written down before the weapon leaves their hands.
+        [this, t = target(player, ticket, id), item, intoTrunk,
+         save = rp::domain::isWeapon(item) ? weapons_.saver(player, *tasks_.sessions.find(ticket)) : std::function<void()>()] {
+            if (save) save();
+            return gateway_.moveTrunk(t, item, intoTrunk);
+        },
+        [this, id, item](IPlayer& p, rp::core::SessionTicket t, rp::vehicles::VehicleResult result) {
             settle(p, result, false);
+            if (rp::domain::isWeapon(item)) weapons_.sync(t);
             if (result.status() == rp::common::STATUS_CODE_OK) trunk(p, t, id, false);  // keep it open
         });
 }

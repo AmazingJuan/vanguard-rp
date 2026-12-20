@@ -5,6 +5,7 @@
 #include "domain/interaction_rank.hpp"
 #include "features/gps.hpp"
 #include "features/hand.hpp"
+#include "features/weapons.hpp"
 #include "features/hud.hpp"
 #include "features/interaction.hpp"
 #include "features/panels.hpp"
@@ -16,8 +17,8 @@
 namespace rp::features {
 
 Fishing::Fishing(PlayerTasks& tasks, rp::infrastructure::JobGateway& jobs,
-                 Hand& hand, Interaction& interaction, Hud& hud, Gps& gps, SkillBar& bar, Panels& panels, RoleplayChat& chat)
-    : tasks_(tasks), jobs_(jobs), hand_(hand), interaction_(interaction), hud_(hud), gps_(gps), bar_(bar), panels_(panels),
+                 Hand& hand, Weapons& weapons, Interaction& interaction, Hud& hud, Gps& gps, SkillBar& bar, Panels& panels, RoleplayChat& chat)
+    : tasks_(tasks), jobs_(jobs), hand_(hand), weapons_(weapons), interaction_(interaction), hud_(hud), gps_(gps), bar_(bar), panels_(panels),
       chat_(chat) {}
 
 void Fishing::attach() {
@@ -107,6 +108,7 @@ void Fishing::cast(IPlayer& player, rp::core::SessionTicket ticket) {
                 PlayerTasks::fail(p, cast.message() + ".");
                 return;
             }
+            weapons_.putAway(p);
             hand_.hold(p, cast.hand_model());
             castOff(p, t);
         });

@@ -214,6 +214,7 @@ Por ahora la comida no se agota.
 | `/reportar id motivo` | Avisar al staff (también con **F** junto a la persona) |
 | `/reportes` | Staff: cola de reportes; ir, observar o cerrar |
 | `/espectar id`, `/espectar` | Staff: observar a alguien y volver |
+| `/armas` | Staff (nivel 2 o más): crear armas y cargadores en la propia mochila |
 | `/historial nombre` | Staff: sanciones y trampas de una cuenta |
 | `/vigilar nombre motivo`, `/novigilar nombre`, `/vigilados` | Staff: lista de vigilancia; avisa al entrar |
 | `/bannick nombre horas motivo`, `/desban nombre` | Staff (rango 2): suspender o perdonar, conectado o no |

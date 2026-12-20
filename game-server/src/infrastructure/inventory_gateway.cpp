@@ -58,7 +58,7 @@ std::vector<rp::domain::GroundItem> InventoryGateway::ground() {
     std::vector<rp::domain::GroundItem> out;
     for (const auto& g : response.items()) {
         const auto& p = g.at().position();
-        out.push_back({g.id(), g.name(), g.model(),
+        out.push_back({g.id(), g.item(), g.name(), g.model(),
                        {p.x(), p.y(), p.z(), 0.0f, g.at().interior(), g.at().virtual_world()}});
     }
     return out;
@@ -82,6 +82,41 @@ ItemResult InventoryGateway::trade(bool buying, const rp::domain::Credentials& w
     request.set_door_id(doorId);
     request.set_item(item);
     return itemCall(buying ? &Stub::Buy : &Stub::Sell, request);
+}
+
+std::vector<rp::domain::Weapon> InventoryGateway::syncWeapons(const rp::domain::Credentials& who,
+                                                              const std::string& characterId,
+                                                              const std::vector<rp::domain::Weapon>& left) {
+    rp::inventory::SyncWeaponsRequest request;
+    fill(request, who, characterId);
+    for (const auto& w : left) {
+        auto* row = request.add_left();
+        row->set_item(w.key);
+        row->set_rounds(w.rounds);
+        row->set_loads(w.loads);
+    }
+    rp::inventory::SyncWeaponsResponse response;
+    rpc_.call(*stub_, &Stub::SyncWeapons, request, response);
+    Rpc::requireOk(response.status());
+    std::vector<rp::domain::Weapon> out;
+    for (const auto& w : response.weapons()) {
+        out.push_back({w.key(), w.name(), w.game_id(), w.model(), w.long_(), w.rounds(), w.loads(), w.magazine()});
+    }
+    return out;
+}
+
+Shop InventoryGateway::creatable(const rp::domain::Credentials& who, const std::string& characterId) {
+    rp::inventory::InventoryRequest request;
+    fill(request, who, characterId);
+    rp::inventory::InventoryResponse response;
+    rpc_.call(*stub_, &Stub::ListCreatable, request, response);
+    if (response.status() != rp::common::STATUS_CODE_OK) return {response.message(), {}, {}};
+    return {{}, items(response.items()), {}};
+}
+
+ItemResult InventoryGateway::create(const rp::domain::Credentials& who, const std::string& characterId,
+                                    const std::string& item) {
+    return itemCall(&Stub::CreateItem, itemRequest(who, characterId, item));
 }
 
 rp::inventory::ItemRequest InventoryGateway::itemRequest(const rp::domain::Credentials& who,

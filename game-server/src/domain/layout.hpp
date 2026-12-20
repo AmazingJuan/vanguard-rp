@@ -179,7 +179,7 @@ struct DrawBudget {
     static constexpr int kNotices = 3;
     static constexpr int kFrame = 5 + 6 * 2;  // window (5) and up to six tabs of two
     static constexpr int kGridCards = 8 * 5;  // model, name bar, stripe, name, caption
-    static constexpr int kBagBody = 10 * 3 + 2 + 1 + 3 * 2 + 2 + 1 + 1 + 1 + 6 * 2;  // cards (model, name, corner), two strips, the one in the hand, modes, page, hint, slots, "Aquí"
+    static constexpr int kBagBody = 10 * 3 + 2 + 2 + 3 * 2 + 2 + 1 + 1 + 1 + 6 * 2;  // cards (model, name, corner), two strips, the marks of the thing in the hand and the weapon out, modes, page, hint, slots, "Aquí"
     static constexpr int kGpsBody = kGridCards + 1 + 2 + 2;     // grid, mark's name, page and clear buttons
     static constexpr int kVehicleBody = 1 + 10 + 1 + 12 * 2;  // portrait, facts (two bars), reason, twelve buttons
     static constexpr int kVehiclesBody = kGridCards + 2 + 2;  // grid, two lines of help, the page button

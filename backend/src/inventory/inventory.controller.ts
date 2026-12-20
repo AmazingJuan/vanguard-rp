@@ -2,6 +2,7 @@ import { Controller, UseGuards } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
 import { Caller } from '../auth/caller.service';
 import { ServerSecretGuard } from '../infrastructure/server-secret.guard';
+import { RoundsLeft } from './armoury';
 import { InventoryService, ItemRequest, TradeRequest } from './inventory.service';
 
 @Controller()
@@ -32,6 +33,21 @@ export class InventoryController {
   @GrpcMethod('InventoryService', 'PickUp')
   pickUp(data: Caller & { groundId: number }) {
     return this.inventory.pickUp(data);
+  }
+
+  @GrpcMethod('InventoryService', 'SyncWeapons')
+  syncWeapons(data: Caller & { left?: RoundsLeft[] }) {
+    return this.inventory.syncWeapons(data);
+  }
+
+  @GrpcMethod('InventoryService', 'ListCreatable')
+  creatable(data: Caller) {
+    return this.inventory.creatable(data);
+  }
+
+  @GrpcMethod('InventoryService', 'CreateItem')
+  create(data: ItemRequest) {
+    return this.inventory.create(data);
   }
 
   @GrpcMethod('InventoryService', 'ListGround')

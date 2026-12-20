@@ -17,6 +17,11 @@ service InventoryService {
   rpc GetShop (ShopRequest) returns (ShopResponse);
   rpc Buy (TradeRequest) returns (ItemResult);
   rpc Sell (TradeRequest) returns (ItemResult);
+  // Writes down the bullets spent and answers with the weapons they carry.
+  rpc SyncWeapons (SyncWeaponsRequest) returns (SyncWeaponsResponse);
+  // Staff only: what can be made, and making one, which goes to their own bag.
+  rpc ListCreatable (InventoryRequest) returns (InventoryResponse);
+  rpc CreateItem (ItemRequest) returns (ItemResult);
 }
 
 message Item {
@@ -41,6 +46,36 @@ message InventoryResponse {
   int32 slots_used = 3;
   int32 slots = 4;
   int32 hand_model = 5;  // 0 with nothing in the hand
+  string message = 6;    // why not, when refused
+}
+
+message RoundsLeft {
+  string item = 1;
+  int32 rounds = 2;
+  int32 loads = 3;  // as last told by the backend: an old count is ignored
+}
+
+message SyncWeaponsRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  repeated RoundsLeft left = 4;
+}
+
+message Weapon {
+  string key = 1;       // ends in ":" and the serial number
+  string name = 2;
+  int32 game_id = 3;    // the game's weapon number
+  int32 model = 4;
+  bool long = 5;        // seen on the back
+  int32 rounds = 6;
+  int32 loads = 7;      // magazines loaded since it was made
+  int32 magazine = 8;   // bullets each one adds
+}
+
+message SyncWeaponsResponse {
+  rp.common.StatusCode status = 1;
+  repeated Weapon weapons = 2;
 }
 
 message ItemRequest {

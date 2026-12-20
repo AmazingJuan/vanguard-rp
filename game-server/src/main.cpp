@@ -53,6 +53,7 @@
 #include "features/townsfolk.hpp"
 #include "features/vehicle_menu.hpp"
 #include "features/vehicles.hpp"
+#include "features/weapons.hpp"
 #include "features/work.hpp"
 #include "features/world_time.hpp"
 #include "infrastructure/account_gateway.hpp"
@@ -132,8 +133,12 @@ public:
 
         // Order matters on leave: persistence reads the player before others forget them.
         features_.push_back(std::make_unique<rp::features::SessionKeeper>(*tasks_, *accounts_));
-        features_.push_back(std::make_unique<rp::features::Persistence>(*tasks_, *accounts_, *characters_));
-        features_.push_back(std::make_unique<rp::features::Anticheat>(*tasks_, *admin_));
+        auto persistence = std::make_unique<rp::features::Persistence>(*tasks_, *accounts_, *characters_);
+        auto anticheat = std::make_unique<rp::features::Anticheat>(*tasks_, *admin_);
+        auto& saving = *persistence;
+        auto& watching = *anticheat;
+        features_.push_back(std::move(persistence));
+        features_.push_back(std::move(anticheat));
         features_.push_back(std::make_unique<rp::features::Telemetry>(*tasks_, *rpc_));
         auto panels = std::make_unique<rp::features::Panels>(*tasks_, textDraws_, dialogs_);
         auto dialogs = std::make_unique<rp::features::Dialogs>(*tasks_, dialogs_, *panels);
@@ -169,8 +174,14 @@ public:
         auto hand = std::make_unique<rp::features::Hand>(*tasks_);
         auto& holding = *hand;
         features_.push_back(std::move(hand));
+        auto weapons = std::make_unique<rp::features::Weapons>(*tasks_, *inventory_, holding, *hud, *dialogs);
+        auto& armed = *weapons;
+        saving.alsoSave([&armed](IPlayer& p, const rp::core::PlayerSession& s) { return armed.saver(p, s); });
+        watching.weapons([&armed](IPlayer& p, int weapon, TimePoint now) { return armed.allows(p, weapon, now); },
+                         [&armed](IPlayer& p) { armed.restore(p); });
+        features_.push_back(std::move(weapons));
         auto inventory = std::make_unique<rp::features::Inventory>(*tasks_, *inventory_, placing, *dialogs, *panels,
-                                                                   *interaction, *hud, *doors, wardrobe, talking, *personal, holding);
+                                                                   *interaction, *hud, *doors, wardrobe, talking, *personal, holding, armed);
         auto work = std::make_unique<rp::features::Work>(*tasks_, *work_, vehicles_, placing, *interaction, *dialogs,
                                                          *hud, *gps, *panels, talking);
         auto& working = *work;
@@ -185,7 +196,7 @@ public:
         features_.push_back(std::move(work));
         features_.push_back(std::move(guide));
         auto skillBar = std::make_unique<rp::features::SkillBar>(*tasks_);
-        auto fishing = std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, holding, *interaction, *hud, *gps, *skillBar,
+        auto fishing = std::make_unique<rp::features::Fishing>(*tasks_, *jobs_, holding, armed, *interaction, *hud, *gps, *skillBar,
                                                                *panels, talking);
         // Nothing starts under someone who is fishing or in a skill test.
         placing.blockWhen([&f = *fishing](IPlayer& p) { return f.busy(p); });
@@ -196,7 +207,7 @@ public:
         // F gets into a vehicle by itself: with one this close we do nothing (rp::domain::actionFor).
         interaction->vehicleDistance([&c = *cars](IPlayer& p) { return c.nearestAny(p, rp::domain::kVehicleReach); });
         features_.push_back(std::make_unique<rp::features::VehicleMenu>(*tasks_, *vehicleGateway_, *cars, placing,
-                                                                        *dialogs, *hud, *gps, talking, *personal, holding));
+                                                                        *dialogs, *hud, *gps, talking, *personal, holding, armed));
         features_.push_back(std::move(cars));
         features_.push_back(std::make_unique<rp::features::Teleport>(*tasks_, *admin_, *dialogs, *gps));
         auto help = std::make_unique<rp::features::Help>(*tasks_, *doors, *gps, *personal);

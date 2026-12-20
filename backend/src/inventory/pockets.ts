@@ -4,7 +4,7 @@ import { Status } from '../common/status';
 import { BAG_SLOTS, fitsPocket, ItemType, itemType, slotsUsed } from './items';
 
 /// The database, inside a transaction or not.
-interface Reader {
+export interface Reader {
   query<T extends QueryResultRow>(text: string, params?: unknown[]): Promise<{ rows: T[] }>;
 }
 
@@ -30,6 +30,9 @@ export async function add(client: PoolClient, characterId: string, key: string, 
   if (!keys.includes(key) && slotsUsed([...keys, key]) > Math.max(BAG_SLOTS, slotsUsed(keys))) {
     throw new Rejected(Status.VALIDATION_ERROR, noRoom);
   }
+  if (type.weapon && keys.some((k) => itemType(k)?.weapon?.long === type.weapon!.long)) {
+    throw new Rejected(Status.VALIDATION_ERROR, `Solo se puede llevar un arma ${type.weapon.long ? 'larga' : 'corta'}`);
+  }
   const bulky = !fitsPocket(type);
   if (bulky && (await heldBy(client, characterId))) throw new Rejected(Status.VALIDATION_ERROR, 'Necesitas las manos libres');
   const res = await client.query(
@@ -42,13 +45,13 @@ export async function add(client: PoolClient, characterId: string, key: string, 
   if (bulky) await hold(client, characterId, key);
 }
 
-export async function remove(client: PoolClient, characterId: string, key: string) {
+export async function remove(client: PoolClient, characterId: string, key: string, missing?: string) {
   const type = known(key);
   const res = await client.query<{ quantity: number }>(
     'SELECT quantity FROM inventory_items WHERE character_id = $1 AND item = $2',
     [characterId, key],
   );
-  if (!res.rows[0]) throw new Rejected(Status.NOT_FOUND, `No tienes ${type.name.toLowerCase()}`);
+  if (!res.rows[0]) throw new Rejected(Status.NOT_FOUND, missing ?? `No tienes ${type.name.toLowerCase()}`);
   await client.query(
     res.rows[0].quantity > 1
       ? 'UPDATE inventory_items SET quantity = quantity - 1 WHERE character_id = $1 AND item = $2'
@@ -90,7 +93,14 @@ export async function equip(client: PoolClient, characterId: string, key: string
 /// Takes something from the bag to the hand, or puts it back if it was already there.
 export async function toggleHand(client: PoolClient, characterId: string, key: string) {
   if ((await heldBy(client, characterId)) !== key) return equip(client, characterId, key);
-  requirePocket(key);
+  await emptyHand(client, characterId);
+}
+
+/// Puts what is in the hand back in the bag, if there is anything.
+export async function emptyHand(client: PoolClient, characterId: string) {
+  const held = await heldBy(client, characterId);
+  if (!held) return;
+  requirePocket(held);
   await client.query('DELETE FROM held_items WHERE character_id = $1', [characterId]);
 }
 

@@ -28,6 +28,7 @@ namespace rp::features {
 
 class Gps;
 class Hand;
+class Weapons;
 class Hud;
 class Interaction;
 class Panels;
@@ -40,7 +41,7 @@ class RoleplayChat;
 class Fishing final : public Feature, public PlayerChangeEventHandler,
                 public PlayerDamageEventHandler, public PlayerTextEventHandler {
 public:
-    Fishing(PlayerTasks& tasks, rp::infrastructure::JobGateway& jobs, Hand& hand,
+    Fishing(PlayerTasks& tasks, rp::infrastructure::JobGateway& jobs, Hand& hand, Weapons& weapons,
             Interaction& interaction, Hud& hud, Gps& gps, SkillBar& bar, Panels& panels, RoleplayChat& chat);
 
     /// Whether the line is in the water (the fight, the wait): nothing else should start meanwhile.
@@ -106,6 +107,7 @@ private:
     PlayerTasks& tasks_;
     rp::infrastructure::JobGateway& jobs_;
     Hand& hand_;
+    Weapons& weapons_;
     Interaction& interaction_;
     Hud& hud_;
     Gps& gps_;

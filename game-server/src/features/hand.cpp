@@ -12,6 +12,12 @@ void Hand::detach() { tasks_.core.getPlayers().getPlayerChangeDispatcher().remov
 
 void Hand::onPlayerStateChange(IPlayer& player, PlayerState, PlayerState) { draw(player); }
 
+void Hand::weaponOut(IPlayer& player, bool out) {
+    if (out) armed_.insert(player.getID());
+    else armed_.erase(player.getID());
+    draw(player);
+}
+
 void Hand::hold(IPlayer& player, int model) {
     auto& held = held_[player.getID()];
     if (held == model) return;
@@ -24,7 +30,7 @@ void Hand::draw(IPlayer& player) {
     auto* objects = queryExtension<IPlayerObjectData>(player);
     if (it == held_.end() || !objects) return;
     const int model = it->second;
-    if (!model || player.getState() != PlayerState_OnFoot) {
+    if (!model || armed_.count(player.getID()) || player.getState() != PlayerState_OnFoot) {
         if (objects->hasAttachedObject(kSlot)) objects->removeAttachedObject(kSlot);
         return;
     }

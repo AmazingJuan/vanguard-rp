@@ -42,11 +42,12 @@ bool Anticheat::onPlayerUpdate(IPlayer& player, TimePoint now) {
             caught(player, "vida", "vida o chaleco sin motivo", now, false);
         }
     }
-    // Nothing on this server hands out weapons or jetpacks yet.
-    if (const auto weapon = player.getArmedWeapon()) {
+    if (const int weapon = static_cast<int>(player.getArmedWeapon()); weapon && !(allowed_ && allowed_(player, weapon, now))) {
         player.resetWeapons();
+        if (restore_) restore_(player);
         caught(player, "armas", "arma " + std::to_string(weapon), now);
     }
+    // Nothing on this server hands out jetpacks.
     if (player.getAction() == SpecialAction_Jetpack) {
         player.setAction(SpecialAction_None);
         caught(player, "jetpack", "jetpack", now);

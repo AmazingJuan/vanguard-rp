@@ -17,6 +17,7 @@ struct Item {
     float zoom = 1.0f;  // of the preview: above 1 shows more of it (buildings)
     int colour = 1;     // of the preview, when it is a vehicle
     bool held = false;  // in the hand
+    std::string detail;  // instead of how many: the bullets of a weapon
 };
 
 /// Everything someone carries.
@@ -32,7 +33,7 @@ enum class BagMode { Use, Give, Drop };
 
 /// The corner of a card: how many, and whether it is the one in the hand.
 inline std::string bagCaption(const Item& item) {
-    const std::string many = item.quantity > 1 ? "x" + std::to_string(item.quantity) : "";
+    const std::string many = !item.detail.empty() ? item.detail : item.quantity > 1 ? "x" + std::to_string(item.quantity) : "";
     if (!item.held) return many;
     return many.empty() ? "EN MANO" : "EN MANO " + many;
 }
@@ -47,6 +48,7 @@ inline const char* bagHint(BagMode mode) {
 
 struct GroundItem {
     int id;
+    std::string key;
     std::string name;
     int model;
     Spot at;
