@@ -35,6 +35,16 @@ export class InventoryController {
     return this.inventory.pickUp(data);
   }
 
+  @GrpcMethod('InventoryService', 'OpenCrate')
+  crate(data: Caller & { groundId: number }) {
+    return this.inventory.crate(data);
+  }
+
+  @GrpcMethod('InventoryService', 'MoveCrate')
+  moveCrate(data: Caller & { groundId: number; into: boolean; quantity: number }) {
+    return this.inventory.moveCrate(data);
+  }
+
   @GrpcMethod('InventoryService', 'SyncWeapons')
   syncWeapons(data: Caller & { left?: RoundsLeft[] }) {
     return this.inventory.syncWeapons(data);

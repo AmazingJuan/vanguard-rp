@@ -31,9 +31,6 @@ export const WEAPONS: Record<string, Weapon> = {
   m4: { name: 'M4', gameId: 31, model: 356, long: true, magazine: 'mag_m4' },
 };
 
-/// How many magazines' worth of bullets a weapon takes. Loading adds them: none is lost.
-export const MAGAZINES_INSIDE = 3;
-
 /// Staff level needed to make weapons and magazines out of nothing.
 export const CREATE_LEVEL = 2;
 
@@ -46,5 +43,3 @@ export function weaponOf(key: string): Weapon | undefined {
   const kind = KEY.exec(key)?.[1];
   return kind && Object.hasOwn(WEAPONS, kind) ? WEAPONS[kind] : undefined;
 }
-
-export const capacityOf = (weapon: Weapon) => MAGAZINES[weapon.magazine].rounds * MAGAZINES_INSIDE;

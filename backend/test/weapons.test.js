@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { inventory, vehicles, call, player, staffPlayer, sql } = require('./support');
 const { itemType, slotsUsed } = require('../dist/inventory/items');
-const { WEAPONS, MAGAZINES, capacityOf, weaponKey, weaponOf } = require('../dist/inventory/weapons.rules');
+const { WEAPONS, MAGAZINES, weaponKey, weaponOf } = require('../dist/inventory/weapons.rules');
 
 const skip = !process.env.DATABASE_URL;
 const at = { position: { x: 900, y: 900, z: 9 } };
@@ -22,7 +22,6 @@ async function armed(...kinds) {
 test('every weapon has its magazine and fits the bag; its key says what it is', () => {
   for (const [kind, w] of Object.entries(WEAPONS)) {
     assert.ok(itemType(w.magazine), kind);
-    assert.ok(capacityOf(w) >= MAGAZINES[w.magazine].rounds);
     assert.equal(weaponOf(weaponKey(kind, 7)), w);
     assert.ok(w.name.length <= 20 && MAGAZINES[w.magazine].name.length <= 20, 'the name fits its card');
   }
@@ -37,7 +36,7 @@ test('only staff of some rank makes weapons, each with its own serial number and
     assert.equal((await call(inventory, 'ListCreatable', who)).status, 11);
     assert.deepEqual(await bag(who), []);
   }
-  assert.equal((await call(inventory, 'ListCreatable', a)).items.length, 12);
+  assert.equal((await call(inventory, 'ListCreatable', a)).items.length, 12 + 24, 'weapons, magazines, and crates full and empty');
   const [[mine], [other]] = [await sync(a), await sync(b)];
   assert.notEqual(mine.key, other.key);
   assert.deepEqual([mine.gameId, mine.rounds, mine.magazine], [22, 0, 17]);
@@ -71,30 +70,42 @@ test('drawing empties the hand and loads an empty weapon; without magazines it s
   assert.equal((await item(me, 'UseItem', gun.key)).status, 1, 'with bullets in, none is needed');
 });
 
-test('a magazine adds its bullets up to the limit, and none is lost', { skip }, async () => {
-  const me = await armed('pistol', 'mag_pistol', 'mag_pistol', 'mag_pistol', 'mag_pistol', 'mag_ak47');
-  assert.equal((await item(me, 'UseItem', 'mag_ak47')).status, 6, 'no weapon for it');
-  for (let i = 0; i < 3; i += 1) assert.equal((await item(me, 'UseItem', 'mag_pistol')).status, 1);
-  assert.equal((await item(me, 'UseItem', 'mag_pistol')).status, 6);
-  assert.equal((await bag(me)).find((i) => i.key === 'mag_pistol').quantity, 1);
-  assert.deepEqual((await sync(me)).map((w) => [w.rounds, w.loads]), [[51, 3]]);
+test('magazines stay in the bag until shot: an empty weapon takes one, and each one used leaves', { skip }, async () => {
+  const me = await armed('pistol', 'mag_pistol', 'mag_pistol', 'mag_pistol', 'mag_ak47');
+  const magazines = async () => (await bag(me)).find((i) => i.key === 'mag_pistol')?.quantity ?? 0;
+  let [gun] = await sync(me);
+  assert.deepEqual([gun.rounds, gun.loads, gun.spare], [17, 1, 2], 'only those of its own count');
+  assert.match((await item(me, 'UseItem', 'mag_pistol')).message, /solo al disparar/);
+  const next = { item: gun.key, rounds: 12, loads: 2 };
+  [gun] = await sync(me, [next]);
+  assert.deepEqual([gun.rounds, gun.loads, gun.spare, await magazines()], [12, 2, 1, 1]);
+  [gun] = await sync(me, [next]);
+  assert.deepEqual([gun.rounds, gun.loads, gun.spare], [12, 2, 1], 'told twice, taken once');
+  [gun] = await sync(me, [{ ...next, rounds: 18, loads: 3 }]);
+  assert.deepEqual([gun.rounds, gun.loads, gun.spare], [12, 2, 1], 'more than a magazine holds');
+  [gun] = await sync(me, [{ ...next, rounds: 0, loads: 3 }]);
+  assert.deepEqual([gun.rounds, gun.loads, gun.spare, await magazines()], [0, 3, 0, 0]);
+  assert.match((await item(me, 'UseItem', gun.key)).message, /Cargador de pistola/);
+});
+
+test('a magazine that is no longer in the bag gives no bullets', { skip }, async () => {
+  const me = await armed('pistol', 'mag_pistol');
+  const [gun] = await sync(me);
+  const [after] = await sync(me, [{ item: gun.key, rounds: 17, loads: gun.loads + 1 }]);
+  assert.deepEqual([after.rounds, after.loads], [0, 2]);
 });
 
 test('bullets only go down, only in what one carries, and an old count is ignored', { skip }, async () => {
   const [me, other] = [await armed('pistol', 'mag_pistol', 'mag_pistol'), await player()];
-  await item(me, 'UseItem', 'mag_pistol');
   const [gun] = await sync(me);
-  assert.equal((await sync(me, [left(gun, 10)]))[0].rounds, 10);
-  assert.equal((await sync(me, [left(gun, 500)]))[0].rounds, 10);
-  assert.equal((await sync(me, [left(gun, -5)]))[0].rounds, 10);
+  for (const rounds of [10, 500, -5]) assert.equal((await sync(me, [left(gun, rounds)]))[0].rounds, 10);
   await sync(other, [left(gun, 0)]);
-  await item(me, 'UseItem', 'mag_pistol');
-  assert.equal((await sync(me, [left(gun, 3)]))[0].rounds, 27, 'counted before the last magazine');
+  await sync(me, [{ item: gun.key, rounds: 15, loads: 2 }]);
+  assert.equal((await sync(me, [left(gun, 3)]))[0].rounds, 15, 'counted before the last magazine');
 });
 
 test('a dropped weapon keeps its bullets and its number, and outlasts other things', { skip }, async () => {
   const [a, b] = [await armed('ak47', 'mag_ak47'), await player()];
-  await item(a, 'UseItem', 'mag_ak47');
   const [gun] = await sync(a);
   await sync(a, [left(gun, 12)]);
   assert.equal((await item(a, 'DropItem', gun.key, { at })).status, 1);
@@ -123,7 +134,6 @@ test('what expired is gone, but its number can still be looked up', { skip }, as
 
 test('a weapon goes in the trunk and comes out with its bullets', { skip }, async () => {
   const me = await armed('mp5', 'mag_mp5');
-  await item(me, 'UseItem', 'mag_mp5');
   const [gun] = await sync(me);
   const [{ id }] = await sql(
     `INSERT INTO vehicles (model_key, owner_character_id, x, y, z, angle, fuel)

@@ -12,6 +12,9 @@ service InventoryService {
   rpc GiveItem (ItemRequest) returns (ItemResult);
   rpc DropItem (ItemRequest) returns (ItemResult);
   rpc PickUp (PickUpRequest) returns (ItemResult);
+  // A crate on the ground: what is inside, and taking things out or putting them in.
+  rpc OpenCrate (PickUpRequest) returns (CrateResponse);
+  rpc MoveCrate (MoveCrateRequest) returns (CrateResponse);
   rpc ListGround (ListGroundRequest) returns (ListGroundResponse);
   // The shop behind a door; the game server checks the person is inside it.
   rpc GetShop (ShopRequest) returns (ShopResponse);
@@ -52,7 +55,7 @@ message InventoryResponse {
 message RoundsLeft {
   string item = 1;
   int32 rounds = 2;
-  int32 loads = 3;  // as last told by the backend: an old count is ignored
+  int32 loads = 3;  // an old count is ignored; a higher one means that many magazines of the bag went in
 }
 
 message SyncWeaponsRequest {
@@ -71,6 +74,7 @@ message Weapon {
   int32 rounds = 6;
   int32 loads = 7;      // magazines loaded since it was made
   int32 magazine = 8;   // bullets each one adds
+  int32 spare = 9;      // magazines for it in the bag
 }
 
 message SyncWeaponsResponse {
@@ -82,7 +86,7 @@ message ItemRequest {
   string account_id = 1;
   string session_token = 2;
   string character_id = 3;
-  string item = 4;
+  string item = 4;                   // DropItem: empty for what is in the hands
   string target_character_id = 5;    // GiveItem
   rp.common.Transform at = 6;        // DropItem
   float health = 7;                  // UseItem: so that nothing is wasted
@@ -94,6 +98,28 @@ message PickUpRequest {
   string session_token = 2;
   string character_id = 3;
   int32 ground_id = 4;
+}
+
+message MoveCrateRequest {
+  string account_id = 1;
+  string session_token = 2;
+  string character_id = 3;
+  int32 ground_id = 4;
+  bool into = 5;
+  int32 quantity = 6;  // at most; 0 puts in all they carry
+}
+
+message CrateResponse {
+  rp.common.StatusCode status = 1;
+  string message = 2;   // why not, or what was moved
+  string name = 3;
+  int32 model = 4;      // of what is inside
+  int32 count = 5;
+  int32 capacity = 6;
+  int32 carried = 7;    // how many of the same they carry
+  bool weapons = 8;     // it holds weapons, not magazines
+  string take_refusal = 9;  // why nothing can be taken out, if so
+  string put_refusal = 10;
 }
 
 message ItemResult {
@@ -117,6 +143,8 @@ message GroundItem {
   string name = 3;
   int32 model = 4;
   rp.common.Transform at = 5;
+  int32 count = 6;     // of a crate: how many things inside
+  int32 capacity = 7;  // 0 when it is not a crate
 }
 
 message ListGroundRequest {}

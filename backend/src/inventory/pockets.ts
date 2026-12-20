@@ -22,27 +22,36 @@ export function known(key: string): ItemType {
   return type;
 }
 
-export async function add(client: PoolClient, characterId: string, key: string, full = 'No te cabe más', noRoom = 'Tu mochila está llena') {
+const FULL = 'No te cabe más';
+const NO_SLOTS = 'Tu mochila está llena';
+
+/// Why one more of this cannot be carried, if there is a reason.
+export async function refusalToAdd(db: Reader, characterId: string, key: string, full = FULL, noRoom = NO_SLOTS): Promise<string | undefined> {
   const type = known(key);
-  const carried = await client.query<{ item: string }>('SELECT item FROM inventory_items WHERE character_id = $1', [characterId]);
+  const carried = await db.query<{ item: string; quantity: number }>(
+    'SELECT item, quantity FROM inventory_items WHERE character_id = $1',
+    [characterId],
+  );
   const keys = carried.rows.map((r) => r.item);
   // Who carried more than fits before there were slots keeps it all, but takes no more kinds.
-  if (!keys.includes(key) && slotsUsed([...keys, key]) > Math.max(BAG_SLOTS, slotsUsed(keys))) {
-    throw new Rejected(Status.VALIDATION_ERROR, noRoom);
-  }
+  if (!keys.includes(key) && slotsUsed([...keys, key]) > Math.max(BAG_SLOTS, slotsUsed(keys))) return noRoom;
   if (type.weapon && keys.some((k) => itemType(k)?.weapon?.long === type.weapon!.long)) {
-    throw new Rejected(Status.VALIDATION_ERROR, `Solo se puede llevar un arma ${type.weapon.long ? 'larga' : 'corta'}`);
+    return `Solo se puede llevar un arma ${type.weapon.long ? 'larga' : 'corta'}`;
   }
-  const bulky = !fitsPocket(type);
-  if (bulky && (await heldBy(client, characterId))) throw new Rejected(Status.VALIDATION_ERROR, 'Necesitas las manos libres');
-  const res = await client.query(
+  if (!fitsPocket(type) && (await heldBy(db, characterId))) return 'Necesitas las manos libres';
+  if ((carried.rows.find((r) => r.item === key)?.quantity ?? 0) >= type.max) return full;
+  return undefined;
+}
+
+export async function add(client: PoolClient, characterId: string, key: string, full = FULL, noRoom = NO_SLOTS) {
+  const refusal = await refusalToAdd(client, characterId, key, full, noRoom);
+  if (refusal) throw new Rejected(Status.VALIDATION_ERROR, refusal);
+  await client.query(
     `INSERT INTO inventory_items (character_id, item, quantity) VALUES ($1, $2, 1)
-     ON CONFLICT (character_id, item) DO UPDATE SET quantity = inventory_items.quantity + 1
-     WHERE inventory_items.quantity < $3`,
-    [characterId, key, type.max],
+     ON CONFLICT (character_id, item) DO UPDATE SET quantity = inventory_items.quantity + 1`,
+    [characterId, key],
   );
-  if (res.rowCount === 0) throw new Rejected(Status.VALIDATION_ERROR, full);
-  if (bulky) await hold(client, characterId, key);
+  if (!fitsPocket(known(key))) await hold(client, characterId, key);
 }
 
 export async function remove(client: PoolClient, characterId: string, key: string, missing?: string) {
@@ -108,6 +117,6 @@ export async function emptyHand(client: PoolClient, characterId: string) {
 function requirePocket(key: string) {
   const type = itemType(key);
   if (type && !fitsPocket(type)) {
-    throw new Rejected(Status.VALIDATION_ERROR, `${type.name}: no cabe en la mochila, suéltalo antes`);
+    throw new Rejected(Status.VALIDATION_ERROR, `${type.name}: no cabe en la mochila, déjala antes en el suelo`);
   }
 }

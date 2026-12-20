@@ -1,4 +1,5 @@
 import { isSpeciesItem, itemTypes } from '../jobs/species.rules';
+import { Crate, crateOf } from './crates.rules';
 import { MAGAZINES, Weapon, weaponOf } from './weapons.rules';
 
 /// The catalogue: what exists, how much fits in a pocket and what it does.
@@ -10,6 +11,7 @@ export interface ItemType {
   armor?: number;
   size?: number; // 1 when not said; above POCKET_SIZE it is only carried in the hands
   weapon?: Weapon; // one of a kind, with its serial number in the key
+  crate?: Crate; // one of a kind too, with things inside
   spared?: boolean; // not spent on someone who would get nothing from it
 }
 
@@ -22,8 +24,9 @@ export const fitsPocket = (type: ItemType) => (type.size ?? 1) <= POCKET_SIZE;
 export const isFish = (key: string) => key === 'fish' || key === 'big_fish' || isSpeciesItem(key);
 
 /// Slots taken by these things. All the fish goes in one bucket: there are thirty kinds of it.
+/// What is carried in the arms takes none.
 export const slotsUsed = (keys: string[]) =>
-  new Set(keys.filter((key) => itemType(key)).map((key) => (isFish(key) ? 'fish' : key))).size;
+  new Set(keys.filter((key) => itemType(key) && fitsPocket(itemType(key)!)).map((key) => (isFish(key) ? 'fish' : key))).size;
 
 const fishItems = itemTypes();
 
@@ -48,6 +51,8 @@ export const isMagazine = (key: string) => Object.hasOwn(MAGAZINES, key);
 
 export function itemType(key: string): ItemType | undefined {
   if (Object.hasOwn(ITEMS, key)) return ITEMS[key];
+  const crate = crateOf(key);
+  if (crate) return { name: crate.name, model: crate.model, max: 1, size: POCKET_SIZE + 1, crate };
   const weapon = weaponOf(key);
   return weapon && { name: weapon.name, model: weapon.model, max: 1, size: 2, weapon };
 }
@@ -76,4 +81,5 @@ export const shopOf = (interior: string): Shop | undefined =>
 
 /// How long a dropped thing stays in the world, in minutes. Each one is a marker every client is
 /// told about, and there is room for about a thousand: nothing may lie there for ever.
+/// For a crate see crateMinutes.
 export const groundMinutes = (key: string) => (itemType(key)?.weapon || isMagazine(key) ? 24 * 60 : 60);

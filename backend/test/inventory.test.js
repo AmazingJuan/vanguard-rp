@@ -141,11 +141,12 @@ test('a full bag takes more of the same but no other kind; big things need the h
     assert.equal(await pockets.heldBy(db, id), 'crate');
     await assert.rejects(pockets.toggleHand(db, id, 'crate'), /no cabe en la mochila/);
     await assert.rejects(pockets.toggleHand(db, id, 'thing_1'), /no cabe en la mochila/);
-    await assert.rejects(pockets.add(db, id, 'thing_9'), /llena/);
+    await pockets.add(db, id, 'thing_9'); // what is in the arms takes no slot
+    await assert.rejects(pockets.add(db, id, 'soda'), /llena/);
     await pockets.add(db, id, 'thing_1');
     await pockets.remove(db, id, 'crate');
     assert.equal(await pockets.heldBy(db, id), undefined);
-    await pockets.add(db, id, 'thing_9');
+    await assert.rejects(pockets.add(db, id, 'soda'), /llena/);
   } finally {
     await db.end();
   }
