@@ -103,7 +103,7 @@ tiene número de serie) y, al final, el barco de armas. El usuario las quiere mu
 
 ### Antes de subir a producción
 
-Fusionar con `main` despliega solo. Antes: pasos 1 a 3 confirmados, y permiso explícito del usuario para subir y abrir el PR.
+Fusionar con `main` ya no despliega: hay que hacerlo a mano. Antes: pasos 1 a 3 confirmados, y permiso explícito del usuario para subir y abrir el PR.
 La base de producción recibirá las migraciones 026 a 030 (`backend/migrations/`): ya no se editan.
 
 ### Trampas aprendidas

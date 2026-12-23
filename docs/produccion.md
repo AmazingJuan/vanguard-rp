@@ -28,8 +28,7 @@ en ese mismo paso, porque solo se suspenden si conservan la configurada. Si algu
 `git pull && ./deploy.sh`: copia la base, reconstruye y comprueba que el backend quede sano. Las
 personas conectadas se desconectan; su posición se guarda cada 30 s.
 
-Cada cambio que llega a `main` se despliega solo (trabajo `deploy` de `.github/workflows/ci.yml`), salvo si solo
-toca documentación.
+El despliegue automático desde `main` se quitó (proyecto en pausa): solo se actualiza a mano con el comando de arriba.
 
 ## Modo aeropuerto
 `AIRPORT_TEST: "true"` en `docker-compose.prod.yml` junta todos los sitios frente al aeropuerto y crea allí sus
