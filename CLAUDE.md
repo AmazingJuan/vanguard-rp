@@ -88,4 +88,4 @@ docker compose logs game | grep kick       # diagnóstico si el servidor expulsa
 ```
 
 - **Tests del backend (`npm test` en `backend/`):** ejecutar siempre contra un Postgres y backend **temporales**, nunca contra el volumen de la base en uso (`DATABASE_URL`, `BACKEND_ADDRESS`, `GRPC_SHARED_SECRET` largo; ver `backend/test/support.js`).
-- **Nota de CI / deploy:** cada merge a `main` despliega automáticamente a Oracle Cloud (`AIRPORT_TEST` y cuentas de prueba siguen activos durante la beta; ver `docs/produccion.md`).
+- **Nota de CI / deploy:** proyecto en pausa, sin despliegue automático; los merges a `main` solo compilan, prueban y publican imágenes (`AIRPORT_TEST` y cuentas de prueba siguen activos durante la beta; ver `docs/produccion.md`).
